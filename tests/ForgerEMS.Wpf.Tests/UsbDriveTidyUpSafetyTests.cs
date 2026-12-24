@@ -1,0 +1,160 @@
+using System;
+using System.IO;
+using System.Linq;
+using VentoyToolkitSetup.Wpf.Services;
+using Xunit;
+
+namespace ForgerEMS.Wpf.Tests;
+
+/// <summary>
+/// The tidy-up runs after Setup USB and Update Toolkit on the user's drive. Published previews
+/// moved every file in _logs and _reports and deleted all but the newest twelve.
+/// </summary>
+public sealed class UsbDriveTidyUpSafetyTests : IDisposable
+{
+    private readonly string _drive = Directory.CreateDirectory(
+        Path.Combine(Path.GetTempPath(), "forgerems-tidy-" + Guid.NewGuid().ToString("N"))).FullName;
+
+    public void Dispose() => Directory.Delete(_drive, recursive: true);
+
+    private string At(string relative) => Path.Combine(_drive, relative.Replace('/', Path.DirectorySeparatorChar));
+
+    private void Put(string relative, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(At(relative))!);
+        File.WriteAllText(At(relative), text);
+    }
+
+    private void AssertHolds(string relative, string text)
+    {
+        Assert.True(File.Exists(At(relative)), relative + " is gone");
+        Assert.Equal(text, File.ReadAllText(At(relative)));
+    }
+
+    [Theory]
+    [InlineData("_logs")]
+    [InlineData("_reports")]
+    [InlineData("_forgerems/logs")] // where the previews moved people's files
+    [InlineData("_forgerems/reports")]
+    public void SomeoneElsesFiles_AreNeverMovedOrDeleted(string folder)
+    {
+        for (var i = 0; i < 20; i++)
+        {
+            Put($"{folder}/client-photo-{i}.jpg", "photo " + i);
+        }
+
+        // The app creates both before it tidies, which is what set the old pruning off.
+        Directory.CreateDirectory(At("_logs"));
+        Directory.CreateDirectory(At("_reports"));
+
+        UsbRootPolisher.Polish(_drive);
+        UsbRootPolisher.Polish(_drive);
+
+        for (var i = 0; i < 20; i++)
+        {
+            AssertHolds($"{folder}/client-photo-{i}.jpg", "photo " + i);
+        }
+    }
+
+    [Fact]
+    public void ForgerEmsOwnLogs_AreStillMovedAndTrimmed()
+    {
+        for (var i = 10; i < 25; i++)
+        {
+            Put($"_logs/setup_202601{i}_120000.log", "log " + i);
+            File.SetLastWriteTimeUtc(At($"_logs/setup_202601{i}_120000.log"), new DateTime(2026, 1, i, 12, 0, 0, DateTimeKind.Utc));
+        }
+
+        UsbRootPolisher.Polish(_drive);
+
+        Assert.Empty(Directory.GetFiles(At("_logs"), "setup_*.log"));
+        Assert.Equal(UsbInternalLayout.RawLogRetentionCount, Directory.GetFiles(At("_forgerems/logs")).Length);
+        AssertHolds("_forgerems/logs/setup_20260124_120000.log", "log 24");
+    }
+
+    [Fact]
+    public void ADifferentFileAtTheDestination_IsNeverALicenceToDelete()
+    {
+        Put("_logs/update_20260101_120000.log", "the newer text");
+        Put("_forgerems/logs/update_20260101_120000.log", "the older text");
+        Put("ForgerEMS.updates.json", "{\"edited\":true}");
+        Put("_forgerems/metadata/ForgerEMS.updates.json", "{}");
+
+        UsbRootPolisher.Polish(_drive);
+
+        AssertHolds("_logs/update_20260101_120000.log", "the newer text");
+        AssertHolds("_forgerems/logs/update_20260101_120000.log", "the older text");
+        AssertHolds("ForgerEMS.updates.json", "{\"edited\":true}");
+    }
+
+    [Fact]
+    public void TheHealthReport_IsStillFiledAway()
+    {
+        Put("_reports/toolkit-health.json", "new");
+        Put("_forgerems/reports/toolkit-health.json", "old");
+
+        UsbRootPolisher.Polish(_drive);
+
+        Assert.False(File.Exists(At("_reports/toolkit-health.json")));
+        AssertHolds("_forgerems/reports/toolkit-health.json", "new");
+    }
+
+    [Fact]
+    public void OwnReadmeAndStartPage_Stay()
+    {
+        const string startPage = "<html><head><title>Read me first</title></head><body><a href=\"README.html\">My notes</a></body></html>";
+        const string readme = "My notes, which quote \"# ForgerEMS TechBench USB\" halfway through.";
+        Put("START-HERE.html", startPage);
+        Put("README.md", readme);
+
+        UsbRootPolisher.Polish(_drive);
+
+        AssertHolds("START-HERE.html", startPage);
+        AssertHolds("README.md", readme);
+    }
+
+    [Fact]
+    public void WhatAnOldBuildGenerated_IsStillRemoved()
+    {
+        Put("START-HERE.html", "<!DOCTYPE html><html><head><meta charset=\"utf-8\"/><meta http-equiv=\"refresh\" content=\"0; url=README.html\"/><title>ForgerEMS USB</title></head><body><p><a href=\"README.html\">Open ForgerEMS USB dashboard</a></p></body></html>");
+        Put("README.md", "# ForgerEMS TechBench USB\n\nGenerated.");
+
+        UsbRootPolisher.Polish(_drive);
+
+        Assert.False(File.Exists(At("START-HERE.html")));
+        Assert.False(File.Exists(At("README.md")));
+    }
+
+    [Fact]
+    public void GeneratedPages_NeverReplaceSomeoneElsesFile()
+    {
+        string[] pages =
+        {
+            "README.html", "_docs/start-here.html", "_docs/manual-media-guide.html",
+            "_docs/latest-updates.html", "_reports/index.html", "_logs/index.html"
+        };
+        foreach (var page in pages)
+        {
+            Put(page, "<html><head><title>Mine</title></head></html>");
+        }
+
+        var written = UsbHtmlDocumentationGenerator.GenerateAll(new UsbHtmlDocumentationRequest { UsbRoot = _drive, ProfileOptions = [] });
+
+        Assert.Empty(written);
+        foreach (var page in pages)
+        {
+            AssertHolds(page, "<html><head><title>Mine</title></head></html>");
+        }
+    }
+
+    [Fact]
+    public void GeneratedPages_AreRefreshed_IncludingOnesFromEarlierReleases()
+    {
+        Put("README.html", "<html><head>\n<title>ForgerEMS USB Dashboard</title>\n</head><body>old</body></html>");
+
+        var written = UsbHtmlDocumentationGenerator.GenerateAll(new UsbHtmlDocumentationRequest { UsbRoot = _drive, ProfileOptions = [] });
+
+        Assert.Equal(6, written.Count);
+        Assert.DoesNotContain(">old<", File.ReadAllText(At("README.html")), StringComparison.Ordinal);
+    }
+}

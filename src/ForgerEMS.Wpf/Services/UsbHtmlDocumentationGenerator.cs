@@ -47,6 +47,12 @@ public static class UsbHtmlDocumentationGenerator
 
     private static void WriteFile(string path, string html, List<string> written)
     {
+        // Refresh our own pages; a file of the same name that someone else wrote stays.
+        if (File.Exists(path) && !IsForgerEmsPage(path))
+        {
+            return;
+        }
+
         var directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrWhiteSpace(directory))
         {
@@ -55,6 +61,19 @@ public static class UsbHtmlDocumentationGenerator
 
         File.WriteAllText(path, html, Encoding.UTF8);
         written.Add(path);
+    }
+
+    /// <summary>Every page ForgerEMS has generated is titled "ForgerEMS USB …".</summary>
+    private static bool IsForgerEmsPage(string path)
+    {
+        try
+        {
+            return File.ReadAllText(path).Contains("<title>ForgerEMS USB", StringComparison.Ordinal);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static void AppendInvariant(StringBuilder sb, FormattableString line) =>

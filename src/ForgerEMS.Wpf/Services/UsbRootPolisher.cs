@@ -1,9 +1,20 @@
 using System.IO;
+using System.Text.RegularExpressions;
 
 namespace VentoyToolkitSetup.Wpf.Services;
 
-public sealed class UsbRootPolisher
+/// <summary>
+/// Tidies files ForgerEMS itself left on a toolkit drive. The drive belongs to the user: nothing
+/// is moved or removed unless its name or content shows ForgerEMS wrote it, and a file is never
+/// deleted to make room for a different one.
+/// </summary>
+public sealed partial class UsbRootPolisher
 {
+    [GeneratedRegex(@"^(setup|update)_\d{8}_\d{6}\.log$", RegexOptions.IgnoreCase)]
+    private static partial Regex OwnLogName();
+
+    private static readonly string[] OwnReportNames = { "toolkit-health.json", "toolkit-health.md" };
+
     public static void Polish(string usbRoot)
     {
         if (string.IsNullOrWhiteSpace(usbRoot) || !Directory.Exists(usbRoot))
@@ -59,15 +70,13 @@ public sealed class UsbRootPolisher
         foreach (var file in Directory.EnumerateFiles(visibleLogs))
         {
             var name = Path.GetFileName(file);
-            if (string.Equals(name, "index.html", StringComparison.OrdinalIgnoreCase))
+            if (OwnLogName().IsMatch(name))
             {
-                continue;
+                MoveForgerEmsOwnedFile(file, Path.Combine(internalLogs, name));
             }
-
-            MoveForgerEmsOwnedFile(file, Path.Combine(internalLogs, name));
         }
 
-        ApplyRetention(internalLogs, UsbInternalLayout.RawLogRetentionCount);
+        ApplyLogRetention(internalLogs, UsbInternalLayout.RawLogRetentionCount);
     }
 
     private static void ConsolidateVisibleReports(string usbRoot)
@@ -76,23 +85,11 @@ public sealed class UsbRootPolisher
         var internalReports = UsbInternalLayout.RawReportsDirectory(usbRoot);
         Directory.CreateDirectory(internalReports);
 
-        if (!Directory.Exists(visibleReports))
+        foreach (var name in OwnReportNames)
         {
-            return;
+            // The toolkit check rewrites these, so the newer one wins.
+            MoveForgerEmsOwnedFile(Path.Combine(visibleReports, name), Path.Combine(internalReports, name), replace: true);
         }
-
-        foreach (var file in Directory.EnumerateFiles(visibleReports))
-        {
-            var name = Path.GetFileName(file);
-            if (string.Equals(name, "index.html", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            MoveForgerEmsOwnedFile(file, Path.Combine(internalReports, name));
-        }
-
-        ApplyRetention(internalReports, UsbInternalLayout.RawReportRetentionCount);
     }
 
     private static void ConsolidateSupportDocs(string usbRoot)
@@ -159,7 +156,7 @@ public sealed class UsbRootPolisher
         try
         {
             var text = File.ReadAllText(path);
-            if (text.Contains(UsbInternalLayout.ForgerEmsGeneratedReadmeMarker, StringComparison.Ordinal))
+            if (text.TrimStart().StartsWith(UsbInternalLayout.ForgerEmsGeneratedReadmeMarker, StringComparison.Ordinal))
             {
                 File.Delete(path);
             }
@@ -180,8 +177,8 @@ public sealed class UsbRootPolisher
         try
         {
             var text = File.ReadAllText(path);
-            if (text.Contains("url=README.html", StringComparison.OrdinalIgnoreCase) ||
-                text.Contains("href=\"README.html\"", StringComparison.OrdinalIgnoreCase))
+            if (text.Contains("<title>ForgerEMS USB</title>", StringComparison.Ordinal) &&
+                text.Contains("url=README.html", StringComparison.OrdinalIgnoreCase))
             {
                 File.Delete(path);
             }
@@ -209,70 +206,57 @@ public sealed class UsbRootPolisher
         }
     }
 
-    private static void MoveForgerEmsOwnedFile(string sourcePath, string destinationPath)
+    private static void MoveForgerEmsOwnedFile(string sourcePath, string destinationPath, bool replace = false)
     {
         if (!File.Exists(sourcePath))
         {
             return;
         }
 
-        var destinationDirectory = Path.GetDirectoryName(destinationPath);
-        if (!string.IsNullOrWhiteSpace(destinationDirectory))
-        {
-            Directory.CreateDirectory(destinationDirectory);
-        }
-
-        if (File.Exists(destinationPath))
-        {
-            try
-            {
-                File.Delete(sourcePath);
-            }
-            catch
-            {
-                // keep legacy duplicate if destination already holds the canonical copy
-            }
-
-            return;
-        }
-
         try
         {
-            File.Move(sourcePath, destinationPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
+            if (!replace && File.Exists(destinationPath))
+            {
+                // Only an identical copy is redundant; anything else stays where it is.
+                if (File.ReadAllBytes(sourcePath).AsSpan().SequenceEqual(File.ReadAllBytes(destinationPath)))
+                {
+                    File.Delete(sourcePath);
+                }
+
+                return;
+            }
+
+            File.Move(sourcePath, destinationPath, overwrite: replace);
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            try
-            {
-                File.Copy(sourcePath, destinationPath, overwrite: false);
-                File.Delete(sourcePath);
-            }
-            catch
-            {
-                // best effort migration
-            }
+            // Tidying is optional; the file stays where it was.
         }
     }
 
-    private static void ApplyRetention(string directory, int keepCount)
+    private static void ApplyLogRetention(string directory, int keepCount)
     {
         if (!Directory.Exists(directory) || keepCount <= 0)
         {
             return;
         }
 
-        var files = Directory.EnumerateFiles(directory)
+        // Only ForgerEMS's own logs: earlier releases moved other people's files in here.
+        var stale = Directory.EnumerateFiles(directory)
+            .Where(path => OwnLogName().IsMatch(Path.GetFileName(path)))
             .Select(path => new FileInfo(path))
             .OrderByDescending(info => info.LastWriteTimeUtc)
+            .Skip(keepCount)
             .ToList();
 
-        foreach (var stale in files.Skip(keepCount))
+        foreach (var file in stale)
         {
             try
             {
-                stale.Delete();
+                file.Delete();
             }
-            catch
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // best effort retention
             }
