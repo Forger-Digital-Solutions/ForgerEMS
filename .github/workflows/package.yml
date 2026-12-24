@@ -1,20 +1,24 @@
 name: package
 
-# Manual build of both desktop downloads from one commit, for testing.
+# Builds both desktop downloads and checks the Windows one on a real Windows
+# runner: install, launch, screenshots, keyboard order, self-test, uninstall.
 # Unsigned, uploaded as workflow artifacts only. It cannot publish: release.yml
 # builds the signed Windows candidate and promote-release.yml publishes it.
 on:
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  # Pull requests already run linux.yml on its own.
   linux:
+    if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/linux.yml
 
   windows:
-    name: Build, test and package (Windows, unsigned)
+    name: Package and install test (Windows, unsigned)
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
@@ -36,11 +40,25 @@ jobs:
       - name: Build installer and portable ZIP
         run: .\tools\build-release.ps1 -UnsignedCandidate
 
+      # Windows PowerShell, which ships the UI Automation assemblies.
+      - name: Install, run, photograph and uninstall
+        shell: powershell
+        run: .\tools\ci\Test-WindowsPackage.ps1
+
+      # build.yml runs the tests on pull requests.
       - name: Test
+        if: github.event_name == 'workflow_dispatch'
         run: dotnet test .\ForgerEMS.sln -c Release
 
       - name: Add release notes
         run: Copy-Item ".\docs\RELEASE_NOTES_v$((Get-Content .\VERSION -Raw).Trim()).md" .\release\current\
+
+      - name: Upload screenshots and install log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: forgerems-windows-evidence
+          path: ci-evidence/**
 
       - name: Upload packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

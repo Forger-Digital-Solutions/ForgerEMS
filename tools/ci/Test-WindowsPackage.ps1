@@ -1,0 +1,193 @@
+#requires -Version 5.1
+<#
+.SYNOPSIS
+Installs, runs, photographs and removes a built ForgerEMS Windows package on a disposable CI runner.
+
+.DESCRIPTION
+Checks CHECKSUMS.sha256, self-tests the portable ZIP, installs the setup program
+silently, self-tests the installed app, drives the real window through UI
+Automation (terms, every page, keyboard order), saves screenshots, then
+uninstalls. Screenshots are also printed to the log as base64 so they can be
+reviewed where artifact download is not possible.
+
+Never run this on a workstation you care about: it installs and uninstalls ForgerEMS.
+#>
+param(
+    [string]$ReleaseRoot = 'release\current',
+    [string]$OutputDir = 'ci-evidence'
+)
+
+Set-StrictMode -Version 2
+$ErrorActionPreference = 'Stop'
+$repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$version = (Get-Content (Join-Path $repo 'VERSION') -Raw).Trim()
+$release = (Resolve-Path (Join-Path $repo $ReleaseRoot)).Path
+$out = Join-Path $repo $OutputDir
+New-Item -ItemType Directory -Force $out | Out-Null
+$installer = Join-Path $release "ForgerEMS-Setup-v$version.exe"
+$zip = Join-Path $release "ForgerEMS-v$version.zip"
+$report = Join-Path $env:LOCALAPPDATA 'ForgerEMS\Runtime\diagnostics\published-self-test.txt'
+$script:failures = New-Object System.Collections.Generic.List[string]
+
+function Step($text) { Write-Host "== $text" }
+function Check([bool]$ok, [string]$text) {
+    if ($ok) { Write-Host "PASS  $text" } else { Write-Host "FAIL  $text"; $script:failures.Add($text) }
+}
+
+Step "Checksums"
+foreach ($line in Get-Content (Join-Path $release 'CHECKSUMS.sha256')) {
+    if ($line -notmatch '^([0-9a-fA-F]{64})\s+\*?(.+)$') { continue }
+    $expected = $Matches[1]; $file = Join-Path $release $Matches[2].Trim()
+    $actual = (Get-FileHash $file -Algorithm SHA256).Hash
+    Check ($actual -eq $expected) "checksum $($Matches[2])"
+}
+
+function Invoke-SelfTest([string]$exe, [string]$label) {
+    if (Test-Path $report) { Remove-Item $report -Force }
+    $p = Start-Process $exe -ArgumentList '--self-test' -PassThru
+    if (-not $p.WaitForExit(180000)) { $p.Kill(); Check $false "$label self-test finished within 3 minutes"; return }
+    Check ($p.ExitCode -eq 0) "$label self-test exit code $($p.ExitCode)"
+    Check (Test-Path $report) "$label self-test wrote its report"
+    if (Test-Path $report) {
+        Get-Content $report | Select-String 'BackendDiagnostic|PowerShellSucceeded|AppSemanticVersionLabel' | ForEach-Object { Write-Host "      $_" }
+        Check ([bool](Select-String -Path $report -Pattern 'PowerShellSucceeded: True' -Quiet)) "$label ran the bundled backend with Windows PowerShell"
+    }
+}
+
+Step "Portable ZIP"
+$zipDir = Join-Path $env:RUNNER_TEMP 'fems-zip'
+Expand-Archive $zip -DestinationPath $zipDir -Force
+$portable = Get-ChildItem $zipDir -Recurse -Filter ForgerEMS.exe | Select-Object -First 1
+Check ($null -ne $portable) 'ZIP contains ForgerEMS.exe'
+Invoke-SelfTest $portable.FullName 'portable'
+
+Step "Silent install"
+$appDir = Join-Path $env:ProgramFiles 'ForgerEMS'
+$log = Join-Path $out 'install.log'
+$p = Start-Process $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"" -PassThru -Wait
+Check ($p.ExitCode -eq 0) "installer exit code $($p.ExitCode)"
+$exe = Join-Path $appDir 'ForgerEMS.exe'
+Check (Test-Path $exe) 'installed ForgerEMS.exe exists'
+$info = (Get-Item $exe).VersionInfo
+Write-Host "      ProductVersion=$($info.ProductVersion) FileVersion=$($info.FileVersion)"
+Check ($info.ProductVersion -like "$version*") 'installed executable carries the VERSION number'
+$entry = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' | Get-ItemProperty | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'ForgerEMS*' }
+Check ($null -ne $entry) 'appears in installed programs'
+Invoke-SelfTest $exe 'installed'
+
+Step "Real window"
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "      resolution unchanged: $($_.Exception.Message)" }
+Start-Sleep -Seconds 3
+$screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+Write-Host "      screen $($screen.Width)x$($screen.Height)"
+
+$AE = [System.Windows.Automation.AutomationElement]
+$Scope = [System.Windows.Automation.TreeScope]
+function Condition($property, $value) { New-Object System.Windows.Automation.PropertyCondition($property, $value) }
+function Find-All($from, $type) { $from.FindAll($Scope::Descendants, (Condition $AE::ControlTypeProperty $type)) }
+function Find-Id($from, $id) { $from.FindFirst($Scope::Descendants, (Condition $AE::AutomationIdProperty $id)) }
+function Find-Name($from, $name) { $from.FindFirst($Scope::Descendants, (Condition $AE::NameProperty $name)) }
+function Get-Label($element) {
+    if ($element.Current.Name) { return $element.Current.Name }
+    $texts = Find-All $element ([System.Windows.Automation.ControlType]::Text)
+    return (($texts | ForEach-Object { $_.Current.Name }) -join ' ')
+}
+function Invoke-Element($element) { $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 800 }
+function Wait-For([scriptblock]$probe, [int]$seconds) {
+    $until = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $until) { $value = & $probe; if ($value) { return $value }; Start-Sleep -Milliseconds 500 }
+    return $null
+}
+
+$app = Start-Process $exe -PassThru
+$window = Wait-For { $AE::RootElement.FindFirst($Scope::Children, (Condition $AE::ProcessIdProperty $app.Id)) } 90
+Check ($null -ne $window) 'main window appeared'
+if ($null -eq $window) { throw 'No window; nothing more to inspect.' }
+Start-Sleep -Seconds 6
+try { $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized) } catch { Write-Host "      not maximized: $($_.Exception.Message)" }
+Start-Sleep -Seconds 2
+
+$codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+$quality = New-Object System.Drawing.Imaging.EncoderParameters(1)
+$quality.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]72)
+function Save-Shot($name) {
+    Start-Sleep -Seconds 2
+    $r = $window.Current.BoundingRectangle
+    $x = [Math]::Max(0, [int]$r.X); $y = [Math]::Max(0, [int]$r.Y)
+    $w = [Math]::Min([int]$r.Width, $screen.Width - $x); $h = [Math]::Min([int]$r.Height, $screen.Height - $y)
+    $bitmap = New-Object System.Drawing.Bitmap($w, $h)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.CopyFromScreen($x, $y, 0, 0, $bitmap.Size)
+    $path = Join-Path $out "$name.jpg"
+    $bitmap.Save($path, $codec, $quality)
+    $graphics.Dispose(); $bitmap.Dispose()
+    Write-Host "      saved $name.jpg ${w}x$h"
+}
+
+Save-Shot '00-terms'
+$boxes = @(Find-All $window ([System.Windows.Automation.ControlType]::CheckBox) | Where-Object { (Get-Label $_) -match 'agree|understand' })
+Check ($boxes.Count -eq 2) "terms dialog has its two check boxes ($($boxes.Count) found)"
+foreach ($box in $boxes) { $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle() }
+$accept = Find-Name $window 'Accept and continue'
+Check ($null -ne $accept) 'Accept and continue button'
+if ($accept) { Invoke-Element $accept }
+$dismiss = Wait-For { Find-Name $window 'Close for now' } 20
+if ($dismiss) { Save-Shot '01-welcome'; Invoke-Element $dismiss }
+
+$pages = @(
+    @('NavOverviewButton', '02-overview'), @('NavUsbButton', '03-usb-builder'), @('NavPortUsbIntelligenceButton', '04-usb-intelligence'),
+    @('NavToolkitButton', '05-toolkit'), @('NavDriverHubButton', '06-driver-hub'), @('NavSettingsButton', '07-settings'))
+foreach ($page in $pages) {
+    $button = Find-Id $window $page[0]
+    Check ($null -ne $button) "navigation $($page[0])"
+    if ($button) { Invoke-Element $button; Start-Sleep -Seconds 2; Save-Shot $page[1] }
+}
+
+Step "Keyboard order from the Overview button"
+$overview = Find-Id $window 'NavOverviewButton'
+Invoke-Element $overview
+$overview.SetFocus()
+$order = @()
+foreach ($i in 1..14) {
+    [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
+    Start-Sleep -Milliseconds 350
+    $focused = $AE::FocusedElement
+    $order += "$($focused.Current.ControlType.ProgrammaticName -replace 'ControlType.','') '$(Get-Label $focused)'"
+}
+$order | ForEach-Object { Write-Host "      Tab -> $_" }
+Check (($order | Select-Object -Unique).Count -ge 6) 'Tab moves through distinct controls'
+Save-Shot '08-keyboard-focus'
+
+Step "Smallest window"
+try {
+    $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Normal)
+    $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern).Resize(1100, 700)
+    Invoke-Element (Find-Id $window 'NavToolkitButton')
+    Save-Shot '09-toolkit-minimum'
+} catch { Write-Host "      resize not available: $($_.Exception.Message)" }
+
+Check (-not $app.HasExited) 'app still running after the tour'
+if (-not $app.HasExited) { $app.CloseMainWindow() | Out-Null; if (-not $app.WaitForExit(30000)) { $app.Kill(); Check $false 'app closed when asked' } }
+$crashes = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime'; Level = 2; StartTime = (Get-Date).AddMinutes(-30) } -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'ForgerEMS' })
+Check ($crashes.Count -eq 0) 'no .NET crash events for ForgerEMS'
+
+Step "Silent uninstall"
+$uninstaller = Join-Path $appDir 'unins000.exe'
+$p = Start-Process $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+Check ($p.ExitCode -eq 0) "uninstaller exit code $($p.ExitCode)"
+$gone = Wait-For { -not (Test-Path $exe) } 90
+Check ([bool]$gone) 'program files removed'
+Check (Test-Path (Join-Path $env:LOCALAPPDATA 'ForgerEMS')) 'user data kept'
+
+Step "Screenshots as text"
+foreach ($shot in Get-ChildItem $out -Filter *.jpg | Sort-Object Name) {
+    Write-Host "@@SHOT $($shot.Name) BEGIN"
+    $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($shot.FullName))
+    for ($i = 0; $i -lt $text.Length; $i += 4000) { Write-Host "@@B64 $($text.Substring($i, [Math]::Min(4000, $text.Length - $i)))" }
+    Write-Host "@@SHOT $($shot.Name) END"
+}
+
+Step "Result"
+if ($script:failures.Count -gt 0) { $script:failures | ForEach-Object { Write-Host "FAILED: $_" }; exit 1 }
+Write-Host 'All Windows package checks passed.'

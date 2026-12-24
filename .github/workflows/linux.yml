@@ -60,6 +60,41 @@ jobs:
           sudo apt-get remove -y forgerems
           test ! -e /opt/forgerems
 
+      - name: Test the portable archive and the AppImage (with FUSE)
+        run: |
+          sudo apt-get install -y libfuse2t64
+          cd release/linux
+          ./ForgerEMS-v*-x86_64.AppImage --self-test
+          work=$(mktemp -d)
+          tar -xzf ForgerEMS-v*-linux-x64.tar.gz -C "$work"
+          HOME="$work/home" "$work"/ForgerEMS-v*-linux-x64/install.sh
+          "$work/home/.local/bin/forgerems" --self-test
+          HOME="$work/home" "$work/home/.local/opt/forgerems/uninstall.sh" --purge
+          test ! -e "$work/home/.local/opt/forgerems"
+
+      # What the download page may claim: these distributions install and start it.
+      - name: Test on Ubuntu 22.04, Debian 12 and Fedora
+        run: |
+          for image in ubuntu:22.04 debian:12; do
+            docker run --rm -v "$PWD/release/linux:/pkg:ro" "$image" sh -euc '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -y -qq /pkg/forgerems_*_amd64.deb xvfb xauth fonts-dejavu-core >/dev/null
+              . /etc/os-release; echo "== $PRETTY_NAME"
+              forgerems --self-test
+              code=0; xvfb-run -a timeout 20 forgerems || code=$?
+              test "$code" -eq 124; echo "window stayed open"
+              apt-get remove -y -qq forgerems >/dev/null; test ! -e /opt/forgerems'
+          done
+          docker run --rm -v "$PWD/release/linux:/pkg:ro" fedora:latest sh -euc '
+            dnf install -y -q xorg-x11-server-Xvfb xorg-x11-xauth libicu openssl-libs fontconfig freetype libX11 libICE libSM util-linux tar gzip dejavu-sans-fonts >/dev/null
+            . /etc/os-release; echo "== $PRETTY_NAME"
+            mkdir /tmp/fems; tar -xzf /pkg/ForgerEMS-v*-linux-x64.tar.gz -C /tmp/fems
+            cd /tmp/fems/ForgerEMS-v*-linux-x64
+            ./app/forgerems --self-test
+            code=0; xvfb-run -a timeout 20 ./app/forgerems || code=$?
+            test "$code" -eq 124; echo "window stayed open"'
+
       - name: Add release notes
         run: cp "docs/RELEASE_NOTES_LINUX_v$(tr -d '[:space:]' < VERSION).md" release/linux/
 
