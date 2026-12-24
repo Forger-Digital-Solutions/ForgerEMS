@@ -1,78 +1,97 @@
-# Stable release: what is still needed
+# Stable release 1.3.1
 
 Written 2026-12-24. `v1.3.0-preview.1` is published and labelled a preview.
-**ForgerEMS has never had a stable release**, and none can be produced yet.
+**ForgerEMS has never had a stable release.** 1.3.1 is prepared as the first and
+is not published.
 
-## Unsigned distribution, as it stands
+## Can it ship unsigned?
 
-- The Windows installer, the portable ZIP and `ForgerEMS.exe` inside it carry no
-  Authenticode signature. Windows shows an unknown publisher and SmartScreen may
-  warn. The Linux packages have no signature either.
-- `CHECKSUMS.sha256` and `CHECKSUMS-linux.sha256` show that a download is intact.
-  They do not prove who built it.
-- This is stated in the release notes, on the release page, on the website and in
-  the README.
+It can be done honestly. It is your decision, because it changes this
+repository's rule that unsigned builds are never published as releases.
 
-## Blockers
+What unsigned costs users:
 
-| # | Requirement | State |
+- Windows shows an unknown publisher, and SmartScreen may warn.
+- Nothing in the file itself proves who made it.
+
+What still protects them:
+
+- SHA-256 checksums on the release, and again on the website, which is deployed
+  from a separate repository.
+- A [GitHub build attestation](https://github.com/actions/attest-build-provenance)
+  for every file, free for public repositories. `gh attestation verify <file> -R
+  Forger-Digital-Solutions/ForgerEMS` confirms this repository's workflow built
+  it. It does not remove Windows warnings.
+- The in-app updater checks the hash and `release.json`, and installs nothing by
+  itself.
+- Optional, in the repository settings: immutable releases, so published files
+  cannot be replaced.
+
+**Policy this branch proposes** (in effect once merged): an unsigned stable
+release is allowed only when `stable-release.yml` built it from `main`, the
+acceptance criteria below are met, you tick the acknowledgement, and the release
+page and website say it is unsigned. It is never described as signed or
+certified. `release.yml` and `promote-release.yml` remain the signed path.
+
+## Signing without spending
+
+Checked 2026-12-24 with web search. Confirm on the provider's pages before acting.
+
+| Route | Cost | Fit |
 | --- | --- | --- |
-| 1 | A code-signing identity | None. Needs a purchase and identity validation by you. |
-| 2 | A pipeline that can use it | `release.yml` expects an exportable PFX (`FORGEREMS_SIGNING_PFX_BASE64`). Publicly trusted keys issued since June 2023 must be held in hardware or a cloud HSM, so a newly bought certificate cannot be loaded that way. |
-| 3 | Certificate name `Forger Digital Solutions` | The certification script requires exactly this name, so a certificate in a personal name fails. It needs an organisation registered under that name. |
-| 4 | Signed gate receipts | Build, signing, lifecycle and security receipts for the exact signed bytes, each signed by a pinned identity (`FORGEREMS_RECEIPT_SIGNER_THUMBPRINT`). None has been produced for any version. Lifecycle needs a licensed Windows 10 or 11 machine or VM. |
-| 5 | Physical checks | Drive checks on real USB hardware, Windows and Linux. None reported. |
-| 6 | Version number | See below. |
+| [Microsoft Store](https://learn.microsoft.com/en-us/windows/apps/publish/faq/get-started-with-the-microsoft-store), as an MSIX package | Free: [registration is free for individuals](https://blogs.windows.com/windowsdeveloper/2025/09/10/free-developer-registration-for-individual-developers-on-microsoft-store/) and [companies](https://blogs.windows.com/windowsdeveloper/2026/05/07/publish-to-microsoft-store-as-a-company-now-with-free-registration-and-faster-onboarding/), and Microsoft signs MSIX packages | **The one free route found.** A second channel: it signs the Store package, not the GitHub downloads. Needs MSIX packaging, and administrator and drive access must be tried inside it. |
+| [SignPath Foundation](https://signpath.org/terms) | Free | Not eligible: requires an open-source licence for every component. ForgerEMS is proprietary. |
+| [Azure Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/faq) | About $10 a month | [Free, trial and sponsored subscriptions are not supported](https://learn.microsoft.com/en-us/azure/artifact-signing/faq), so free Azure credit does not pay for it. Individuals only in the US and Canada. Reports differ on how much business history an organisation needs. |
+| OV certificate from a CA | About $300 to $500 a year | Keys must stay in hardware or a cloud HSM. |
 
-CI covers build, tests, install, upgrade from 1.2.4, uninstall and a self-test on
-Windows Server. That is good evidence, but it is not a signed receipt and not a
-consumer desktop.
+No sponsorship or credit programme that signs proprietary software for free was
+found. Nothing was bought or applied for.
 
-### Version number
+The signed pipeline still needs work when you choose a paid route: it expects an
+exportable certificate file, and requires the certificate name
+`Forger Digital Solutions`.
 
-The preview already calls itself `1.3.0`, so the in-app updater would **not**
-offer a stable release also numbered `1.3.0` to preview users. Either:
+## Acceptance criteria
 
-- release stable as **1.3.1** (recommended): preview users are offered it; or
-- keep 1.3.0 and tell preview users to download and install it themselves.
-
-## Signing options
-
-Checked 2026-12-24. Confirm prices and eligibility with the provider before
-buying. Nothing has been purchased.
-
-| Option | Cost | Effect on this repository |
+| # | Criterion | How it is met |
 | --- | --- | --- |
-| [Azure Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/overview) | About $10 a month | Keys held by Azure, works from GitHub Actions. Certificates [renew daily and last 72 hours](https://learn.microsoft.com/en-us/azure/trusted-signing/concept-trusted-signing-cert-management), so thumbprint pinning in the two workflows and the certification script must become identity pinning. Eligibility depends on country and organisation. |
-| OV certificate from a CA, with its cloud signing service | [About $300 to $500 a year](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options) | Thumbprint pinning keeps working. `release.yml` needs the provider's signing step. [Certificates last at most 460 days](https://cabforum.org/working-groups/code-signing/requirements/). |
-| Microsoft Store, as an MSIX package | Signing is free | A different package and channel. ForgerEMS needs administrator rights and drive access, which have not been tried in MSIX. Submitting the current EXE installer would still need your own certificate. |
+| 1 | All checks on the release commit pass | CI |
+| 2 | Every Windows and Linux file present, unchanged, correctly labelled | `tools/release/release_set.py`, run by every publishing path |
+| 3 | Windows: install, upgrade from 1.2.4 and 1.3.0-preview.1, uninstall, settings and reports kept | `windows-install-test.yml` on Server 2022, Server 2025, Windows 11 on Arm |
+| 4 | Linux: install and start on the listed distributions | `linux.yml` |
+| 5 | Drive features, including a fake-capacity drive | `tools/ci/test-virtual-usb.sh` (virtual drives) |
+| 6 | **A real USB stick on Windows and on Linux** | You |
+| 7 | **An x64 Windows 10 or 11 desktop** | You |
+| 8 | **Unsigned stable accepted** | You |
 
-Free programmes for open-source projects do not apply: the licence is proprietary.
+CI results are recorded on the pull request.
 
-**Recommendation:** check whether your business qualifies for Azure Artifact
-Signing. If it does, it is the cheapest route, and the pinning change is ordinary
-engineering work.
+## Your checks (about 30 minutes)
 
-## Ready now
+Use a USB stick with nothing on it you need. Download the candidate from the
+`stable-release` run's artifacts.
 
-- The preview path (build, test, draft, publish, website) has run end to end.
-- `release.yml` builds the Linux packages and `promote-release.yml` attaches
-  them, so a stable release keeps the Linux downloads.
-- The website records a stable tag and labels it "Stable release" (tried with a
-  made-up `v1.3.1`; all 1100 site tests passed).
+1. Windows 10 or 11 PC: run the installer over your current version. Confirm the
+   top bar says 1.3.1 and your settings are still there.
+2. Plug in the stick. Confirm it is listed and your system drive is not offered.
+3. Run the speed check, then **Full Free-Space Validation** on a small stick.
+4. USB Builder: build the toolkit layout, or install Ventoy if you use it.
+5. Uninstall, and confirm the program is gone.
+6. On a Linux machine: install the `.deb` or run the AppImage, and repeat 2 and 3.
 
-## Still to change when a signed build exists
+## Publishing, once the criteria are met
 
-- `release.yml`: the signing step for the chosen provider.
-- Website `scripts/sync-forgerems-release.mjs`: it always records "Unsigned
-  binaries". It should read the signed state of the release.
-- Website `src/pages/forged.astro`: one sentence says "unsigned preview binaries".
+1. Merge the pull request.
+2. Actions, `stable-release`, run on `main` with both boxes ticked. It builds,
+   tests and creates a **draft**.
+3. Review and publish the draft. `verify-release` then checks the public files.
+   The signed `release` workflow will also start and fail for lack of a
+   certificate; it publishes nothing.
+4. In the website repository:
+   `node scripts/sync-forgerems-release.mjs v1.3.1`, then merge that change.
 
-## Order of work
+## Version numbers
 
-1. Choose a signing provider and complete identity validation (you).
-2. Adapt the pipeline to it; produce a signed candidate.
-3. Run the lifecycle checks on a licensed Windows machine and sign the receipts.
-4. Try both platforms with real USB drives.
-5. Set the version, tag, run `release.yml`, then `promote-release.yml`.
-6. Record the release on the website.
+The published preview calls itself `1.3.0`, so a stable 1.3.0 would not be
+offered to its users. That is why stable is 1.3.1. Preview builds now carry their
+label, so this cannot recur. Do not publish another preview numbered 1.3.0.
