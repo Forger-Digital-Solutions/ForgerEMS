@@ -162,7 +162,7 @@ public sealed class DriveValidationService : IDriveValidationService
                         regions, false,
                         temp,
                         $"I/O error while writing region {i + 1}: {ex.Message}",
-                        "Failed verification — do not trust this drive for a toolkit.");
+                        IoFailureSummary(target));
                 }
 
                 writeWatch.Stop();
@@ -253,7 +253,7 @@ public sealed class DriveValidationService : IDriveValidationService
                         regions, false,
                         temp,
                         $"I/O error while reading region {i + 1}: {ex.Message}",
-                        "Failed verification — do not trust this drive for a toolkit.");
+                        IoFailureSummary(target));
                 }
             }
 
@@ -417,6 +417,16 @@ public sealed class DriveValidationService : IDriveValidationService
             };
         }
     }
+
+    /// <summary>
+    /// A drive that has gone is still a failed check, since a bad one can drop off by itself,
+    /// but the person who pulled it out should be told that is what was seen.
+    /// </summary>
+    private static string IoFailureSummary(UsbTargetInfo target) =>
+        Directory.Exists(target.RootPath)
+            ? "Failed verification — do not trust this drive for a toolkit."
+            : "The drive disconnected before the check finished. If you unplugged it, plug it in and run the check again. " +
+              "If you did not, do not trust this drive.";
 
     private static long? AvailableBytes(string rootPath)
     {

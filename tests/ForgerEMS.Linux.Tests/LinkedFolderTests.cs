@@ -36,3 +36,44 @@ public sealed class LinkedFolderTests : IDisposable
         Assert.Single(Directory.GetFileSystemEntries(elsewhere));
     }
 }
+
+/// <summary>Pulling the stick mid-check must be reported as that, not as a bad drive.</summary>
+public sealed class DisconnectedDriveTests
+{
+    [Theory]
+    [InlineData(DriveValidationPhase.WritingSample)]
+    [InlineData(DriveValidationPhase.ReadingSample)]
+    public async Task ADisconnect_IsReportedAsADisconnect(DriveValidationPhase during)
+    {
+        var drive = Directory.CreateTempSubdirectory("forgerems-unplug-").FullName;
+        try
+        {
+            var result = await new DriveValidationService().RunAsync(
+                new UsbTargetInfo
+                {
+                    RootPath = drive,
+                    FileSystem = "exfat",
+                    TotalBytes = 32_000_000_000,
+                    FreeBytes = 8_000_000_000,
+                    IsLikelyUsb = true,
+                    IsRemovableMedia = true
+                },
+                new DriveValidationOptions { Mode = DriveValidationMode.QuickSafeCheck },
+                onProgress: progress =>
+                {
+                    if (progress.Phase == during && progress.SampleIndex == 2 && Directory.Exists(drive))
+                    {
+                        Directory.Delete(drive, recursive: true);
+                    }
+                });
+
+            Assert.Equal(DriveValidationStatus.Failed, result.Status);
+            Assert.Contains("disconnected", result.Summary, StringComparison.OrdinalIgnoreCase);
+            Assert.False(Directory.Exists(drive), "the check must not recreate a folder where the drive was");
+        }
+        finally
+        {
+            if (Directory.Exists(drive)) Directory.Delete(drive, recursive: true);
+        }
+    }
+}
