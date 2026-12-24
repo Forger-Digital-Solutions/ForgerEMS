@@ -77,8 +77,8 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 | --- | --- |
 | Pull request | [#18](https://github.com/Forger-Digital-Solutions/forger-digital-solutions.github.io/pull/18), draft |
 | Changed | ForgerEMS page rebuilt; release facts across the site read from one file; sync script; dependency fix |
-| Release recorded | Commit `b522d48`: five files with sizes and SHA-256 |
-| Checks with the published release | Locally: 1100 of 1100 tests, validation and 26 browser checks pass. GitHub: running |
+| Release recorded | Head `37ba503`: five files with sizes and SHA-256 |
+| Checks with the published release | Locally: 1100 of 1100 tests, validation and 26 browser checks pass. On GitHub: all checks pass, including 231 of 231 browser tests |
 | Browser checks (Chromium, 360 to 1920 px) | No overflow, console errors or serious accessibility findings; all images load |
 | Download links | All five on the rebuilt page serve their files to a normal download request |
 | Deployment | Not deployed |
@@ -95,6 +95,8 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 5. The website could not deploy: advisories published after its last deploy fail
    its security gate.
 6. Two misses in the version bump, caught by CI.
+7. A website browser test expected the 1.2.4 hash, so recording the new release
+   failed it. It now reads the release data and checks every file.
 
 ## Security
 
