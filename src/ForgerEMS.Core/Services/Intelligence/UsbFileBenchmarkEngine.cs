@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using VentoyToolkitSetup.Wpf.Models;
+using VentoyToolkitSetup.Wpf.Services.Storage;
 
 namespace VentoyToolkitSetup.Wpf.Services.Intelligence;
 
@@ -64,6 +65,7 @@ public static class UsbFileBenchmarkEngine
                 }
 
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+                stream.Flush(flushToDisk: true);
             }
 
             writeWatch.Stop();
@@ -76,32 +78,13 @@ public static class UsbFileBenchmarkEngine
             var offsets = BuildRandomReadOffsets(targetBytes, buffer.Length);
             var readBytes = 0L;
             var readWatch = Stopwatch.StartNew();
-            await using (var stream = new FileStream(
-                             path,
-                             FileMode.Open,
-                             FileAccess.Read,
-                             FileShare.Read,
-                             buffer.Length,
-                             FileOptions.Asynchronous | FileOptions.RandomAccess))
+            await using (var reader = MediaReader.Open(path, buffer.Length))
             {
                 foreach (var offset in offsets)
                 {
-                    stream.Seek(offset, SeekOrigin.Begin);
-                    var remaining = Math.Min(buffer.Length, targetBytes - offset);
-                    while (remaining > 0)
-                    {
-                        var read = await stream.ReadAsync(
-                                      buffer.AsMemory(0, (int)Math.Min(buffer.Length, remaining)),
-                                      cancellationToken)
-                                  .ConfigureAwait(false);
-                        if (read <= 0)
-                        {
-                            break;
-                        }
-
-                        readBytes += read;
-                        remaining -= read;
-                    }
+                    reader.Seek(offset);
+                    var wanted = (int)Math.Min(buffer.Length, targetBytes - offset);
+                    readBytes += await reader.ReadAsync(buffer, wanted, cancellationToken).ConfigureAwait(false);
                 }
             }
 

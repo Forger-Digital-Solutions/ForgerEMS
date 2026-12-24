@@ -97,6 +97,9 @@ public sealed record DriveValidationEvidence
 
     public int SuspiciousAliasCount { get; init; }
 
+    /// <summary>True when every read-back came from the device rather than the file cache.</summary>
+    public bool ReadsBypassedCache { get; init; }
+
     public string TempFolder { get; init; } = string.Empty;
 
     public string CleanupStatus { get; init; } = string.Empty;

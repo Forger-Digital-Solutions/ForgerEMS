@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using VentoyToolkitSetup.Wpf.Models;
+using VentoyToolkitSetup.Wpf.Services.Storage;
 
 namespace VentoyToolkitSetup.Wpf.Services.DriveValidation;
 
@@ -90,6 +91,7 @@ public sealed class DriveValidationService : IDriveValidationService
         var samplesWritten = 0;
         var samplesVerified = 0;
         var slowWarning = false;
+        var allReadsFromMedia = true;
         var blockSize = Math.Clamp(options.BlockSizeBytes, 64 * 1024, 4 * 1024 * 1024);
         var buffer = new byte[blockSize];
         var total = plan.Samples.Count;
@@ -157,8 +159,9 @@ public sealed class DriveValidationService : IDriveValidationService
                 readWatch.Start();
                 try
                 {
-                    var (verified, head, mismatch) = await VerifySampleAsync(path, sample, buffer, cancellationToken)
+                    var (verified, head, mismatch, fromMedia) = await VerifySampleAsync(path, sample, buffer, cancellationToken)
                         .ConfigureAwait(false);
+                    allReadsFromMedia &= fromMedia;
                     readWatch.Stop();
                     readRegionWatch.Stop();
                     region.ReadMs = readRegionWatch.ElapsedMilliseconds;
@@ -279,6 +282,18 @@ public sealed class DriveValidationService : IDriveValidationService
 
             var detail = BuildDetail(status, aliasCount, mismatchCount, writeMbps, readMbps, options.Mode);
             detail += $" · total {overall.ElapsedMilliseconds} ms (write {writeWatch.ElapsedMilliseconds} ms · read {readWatch.ElapsedMilliseconds} ms · cleanup {cleanupWatch.ElapsedMilliseconds} ms)";
+            if (!allReadsFromMedia)
+            {
+                detail += Environment.NewLine +
+                          "This volume did not allow uncached reads, so data may have been read back from memory. " +
+                          "Treat a pass as weak evidence.";
+                if (status == DriveValidationStatus.Passed)
+                {
+                    status = DriveValidationStatus.PassedWithWarnings;
+                    summary = "No errors found, but the read-back could not be confirmed to come from the drive.";
+                }
+            }
+
             if (cleanup.LeftoverPaths.Count > 0)
             {
                 detail += Environment.NewLine + "Leftover temp paths: " +
@@ -309,6 +324,7 @@ public sealed class DriveValidationService : IDriveValidationService
                     MismatchCount = mismatchCount,
                     IoErrorCount = ioErrors,
                     SuspiciousAliasCount = aliasCount,
+                    ReadsBypassedCache = allReadsFromMedia,
                     CleanupStatus = cleanup.Status,
                     LeftoverTempPaths = cleanup.LeftoverPaths,
                     Regions = snapshot.Regions,
@@ -477,9 +493,12 @@ public sealed class DriveValidationService : IDriveValidationService
         }
 
         await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+
+        // Push the data to the device so the read-back cannot be served from memory.
+        stream.Flush(flushToDisk: true);
     }
 
-    private static async Task<(bool Ok, byte[] Head, int MismatchBlocks)> VerifySampleAsync(
+    private static async Task<(bool Ok, byte[] Head, int MismatchBlocks, bool FromMedia)> VerifySampleAsync(
         string path,
         DriveValidationSample sample,
         byte[] buffer,
@@ -488,17 +507,11 @@ public sealed class DriveValidationService : IDriveValidationService
         var headLen = Math.Min(512, buffer.Length);
         var head = new byte[headLen];
         var mismatchBlocks = 0;
-        await using var stream = new FileStream(
-            path,
-            FileMode.Open,
-            FileAccess.Read,
-            FileShare.Read,
-            buffer.Length,
-            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await using var reader = MediaReader.Open(path, buffer.Length);
 
-        if (stream.Length != sample.ByteLength)
+        if (reader.Length != sample.ByteLength)
         {
-            return (false, head, mismatchBlocks + 1);
+            return (false, head, mismatchBlocks + 1, reader.BypassesCache);
         }
 
         var remaining = sample.ByteLength;
@@ -507,18 +520,7 @@ public sealed class DriveValidationService : IDriveValidationService
         {
             var count = (int)Math.Min(buffer.Length, remaining);
 
-            var totalRead = 0;
-            while (totalRead < count)
-            {
-                var read = await stream.ReadAsync(buffer.AsMemory(totalRead, count - totalRead), cancellationToken)
-                    .ConfigureAwait(false);
-                if (read <= 0)
-                {
-                    break;
-                }
-
-                totalRead += read;
-            }
+            var totalRead = await reader.ReadAsync(buffer, count, cancellationToken).ConfigureAwait(false);
 
             if (totalRead <= 0)
             {
@@ -552,7 +554,7 @@ public sealed class DriveValidationService : IDriveValidationService
             blockIndex++;
         }
 
-        return (mismatchBlocks == 0, head, mismatchBlocks);
+        return (mismatchBlocks == 0, head, mismatchBlocks, reader.BypassesCache);
     }
 
     private static DriveValidationResult BuildFailed(
