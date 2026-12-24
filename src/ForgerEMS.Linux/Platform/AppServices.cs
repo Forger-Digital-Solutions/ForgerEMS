@@ -21,9 +21,10 @@ public sealed class DesktopShell : IDesktopShell
 
     public async Task<bool> OpenAsync(string target)
     {
-        // Only web links and existing local paths; never an arbitrary scheme.
+        // Only https links and existing folders. Never another scheme, and never a
+        // file: opening one from a removable drive could run it.
         var isWeb = Uri.TryCreate(target, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
-        if (!isWeb && !Directory.Exists(target) && !File.Exists(target))
+        if (!isWeb && !Directory.Exists(target))
         {
             return false;
         }

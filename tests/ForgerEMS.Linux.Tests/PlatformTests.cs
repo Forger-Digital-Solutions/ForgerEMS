@@ -51,7 +51,7 @@ public sealed class PlatformTests
     }
 
     [Fact]
-    public async Task Shell_OnlyOpensHttpsLinksAndExistingPaths()
+    public async Task Shell_OnlyOpensHttpsLinksAndFolders()
     {
         var runner = new RecordingRunner();
         var shell = new DesktopShell(runner);
@@ -59,6 +59,8 @@ public sealed class PlatformTests
         Assert.False(await shell.OpenAsync("file:///etc/passwd"));
         Assert.False(await shell.OpenAsync("http://insecure.example"));
         Assert.False(await shell.OpenAsync("/definitely/not/here"));
+        using var folder = new TempFolder();
+        Assert.False(await shell.OpenAsync(folder.Write("autorun.desktop", "[Desktop Entry]")));
         Assert.True(await shell.OpenAsync("https://example.com/a?b=c&d=e"));
         Assert.Equal(new[] { "https://example.com/a?b=c&d=e" }, Assert.Single(runner.Calls).Arguments);
     }
