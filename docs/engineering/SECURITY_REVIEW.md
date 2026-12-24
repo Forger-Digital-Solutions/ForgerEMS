@@ -8,7 +8,7 @@ review plus automated checks, not a penetration test.
 | Check | Result |
 | --- | --- |
 | `dotnet list package --vulnerable --include-transitive` on both solutions | No known vulnerable packages |
-| `tools/check-secrets.ps1` | One hit, a false positive: `FORGEREMS-V1.2.4-FINAL-REPORT.md:57` matches an `sk-` pattern inside the words "disk-recreating". The same hit exists on the starting commit. |
+| `tools/check-secrets.ps1` | One hit, a false positive: line 57 of `FORGEREMS-V1.2.4-FINAL-REPORT.md` matches an API-key pattern inside an ordinary hyphenated word. The same hit exists on the starting commit. |
 
 ## Defect found and fixed
 

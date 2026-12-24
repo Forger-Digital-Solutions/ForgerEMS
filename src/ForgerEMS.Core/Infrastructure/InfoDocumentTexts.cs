@@ -61,7 +61,7 @@ public static class InfoDocumentTexts
             ForgerEMS remains usable without donating. If Forger Digital Solutions configures a public support link, Settings / Help can open it; the application never collects payment information. Donations are voluntary and do not purchase ownership, guaranteed features, priority support, investment returns, or equity.
 
             WHAT THIS BUILD IS
-            ForgerEMS v1.2.4 is a Windows technician utility suite for local-device support workflows, safer Ventoy-oriented USB maintenance media, Dr. Forge Intake, Driver Hub/vendor guidance, USB/port mapping, drive validation, battery health and system specs summaries, and safe removable-target benchmarks.
+            ForgerEMS v{appVersion} is a Windows technician utility suite for local-device support workflows, safer Ventoy-oriented USB maintenance media, Dr. Forge Intake, Driver Hub/vendor guidance, USB/port mapping, drive validation, battery health and system specs summaries, and safe removable-target benchmarks.
 
             CORE AREAS (honest maturity)
             • USB Builder — Beta: removable targets only; blocks Windows/system/internal OS drives and unsafe partitions.

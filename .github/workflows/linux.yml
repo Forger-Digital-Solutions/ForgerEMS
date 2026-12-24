@@ -104,7 +104,7 @@ jobs:
             test "$code" -eq 124; echo "window stayed open"'
 
       - name: Add release notes
-        run: cp "docs/RELEASE_NOTES_LINUX_v$(tr -d '[:space:]' < VERSION).md" release/linux/
+        run: cp "docs/RELEASE_NOTES_v$(tr -d "[:space:]" < VERSION).md" release/linux/
 
       - name: Upload packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

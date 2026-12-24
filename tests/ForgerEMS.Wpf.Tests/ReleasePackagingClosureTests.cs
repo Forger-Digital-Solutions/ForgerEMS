@@ -203,7 +203,7 @@ public sealed class ReleasePackagingClosureTests
     {
         // Build the packaged file set: docs/<name> + root SECURITY.md/README.md.
         var packaged = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var doc in ExpectedDocs.Append("RELEASE_NOTES_v1.2.4.md"))
+        foreach (var doc in ExpectedDocs.Append("RELEASE_NOTES_v1.3.0.md"))
         {
             packaged.Add("docs/" + doc);
         }

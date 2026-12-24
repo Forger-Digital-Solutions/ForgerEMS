@@ -101,8 +101,8 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>Always</CopyToPublishDirectory>
     </Content>
-    <Content Include="..\..\docs\RELEASE_NOTES_v1.2.4.md">
-      <Link>docs\RELEASE_NOTES_v1.2.4.md</Link>
+    <Content Include="..\..\docs\RELEASE_NOTES_v$(ForgerEMSReleaseVersion).md">
+      <Link>docs\RELEASE_NOTES_v$(ForgerEMSReleaseVersion).md</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>Always</CopyToPublishDirectory>
     </Content>

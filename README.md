@@ -93,6 +93,10 @@ The standalone installer is the installed-app path and includes a license/terms 
 
 ---
 
+## Next release: ForgerEMS v1.3.0 (not yet published)
+
+See the [v1.3.0 release notes](docs/RELEASE_NOTES_v1.3.0.md). It is the first release with a Linux download.
+
 ## ForgerEMS for Linux (not yet published)
 
 A native x86-64 Linux app now lives in `src/ForgerEMS.Linux`. It builds to a `.deb`, an AppImage and a portable `.tar.gz`; no Linux download has been published yet.
@@ -101,7 +105,7 @@ A native x86-64 Linux app now lives in `src/ForgerEMS.Linux`. It builds to a `.d
 tools/linux/build-linux-release.sh
 ```
 
-It does not install Ventoy and has fewer features than the Windows app. See the [release notes](docs/RELEASE_NOTES_LINUX_v1.2.4.md) and the [cross-platform matrix](docs/CROSS_PLATFORM_FEATURE_MATRIX.md).
+It does not install Ventoy and has fewer features than the Windows app. See the [release notes](docs/RELEASE_NOTES_v1.3.0.md) and the [cross-platform matrix](docs/CROSS_PLATFORM_FEATURE_MATRIX.md).
 
 ---
 

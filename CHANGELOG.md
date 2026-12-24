@@ -1,15 +1,16 @@
 # Changelog
 
-## Unreleased
-
-Not released. The version is still 1.2.4; choose the next number before publishing.
+## v1.3.0 (not yet published)
 
 - **Fixed:** drive validation and benchmark read speeds could be served from the operating system's file cache instead of the drive.
 - **Added:** a native Linux app (Avalonia) with `.deb`, AppImage and `.tar.gz` packaging.
 - **Changed:** the Windows interface was rebuilt on a new design system, with an Overview page. The painted background with non-working tool buttons was removed.
 - **Changed:** shared logic moved to `ForgerEMS.Core`; the Linux projects have their own solution, `ForgerEMS.Linux.sln`.
 - **Accessibility:** higher-contrast input borders; keyboard focus handling in the Linux app.
-- **CI:** Linux build and package workflow, and a manual workflow that builds both downloads without publishing.
+- **Fixed:** screen readers could reach the navigation but nothing on any Windows page.
+- **Fixed:** on Fedora 45 the Linux app aborted; it now names the missing OpenSSL package.
+- **Changed:** built on .NET 10; .NET 8 left support on 10 November 2026.
+- **CI:** the Windows installer is installed, driven and removed on a real runner; Linux packages are started on Ubuntu, Debian and Fedora.
 
 ## v1.2.4 — Public Preview v1.2.4-preview.1 (2026-10-08)
 
