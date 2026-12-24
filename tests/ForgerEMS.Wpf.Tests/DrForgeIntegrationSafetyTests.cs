@@ -46,7 +46,7 @@ public sealed class DrForgeIntegrationSafetyTests
         ["src", "ForgerEMS.Wpf", "ViewModels", "MainViewModel.cs"],
         ["src", "ForgerEMS.Wpf", "MainWindow.xaml"],
         ["src", "ForgerEMS.Wpf", "MainWindow.xaml.cs"],
-        ["src", "ForgerEMS.Wpf", "Infrastructure", "InfoDocumentTexts.cs"],
+        ["src", "ForgerEMS.Core", "Infrastructure", "InfoDocumentTexts.cs"],
         ["tools", "build-release.ps1"],
         ["tools", "Validate-ForgerEMSRelease.ps1"],
         ["installer", "ForgerEMS.iss"]

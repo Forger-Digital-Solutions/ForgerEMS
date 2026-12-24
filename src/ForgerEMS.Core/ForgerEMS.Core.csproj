@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Platform-neutral logic shared by the Windows (WPF) and Linux (Avalonia) apps.
+    Nothing here may reference WPF, WinForms or Avalonia types. Windows-only calls
+    must be guarded at run time and fail closed elsewhere.
+
+    Namespaces intentionally keep their original names (VentoyToolkitSetup.Wpf.* and
+    ForgerEMS.Wpf.Services.*) so moving a file here changes no calling code.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>ForgerEMS.Core</AssemblyName>
+    <Product>ForgerEMS</Product>
+    <Company>Forger Digital Solutions</Company>
+    <Version>$(ForgerEMSReleaseVersion)</Version>
+    <AssemblyVersion>$(ForgerEMSReleaseVersion).0</AssemblyVersion>
+    <FileVersion>$(ForgerEMSReleaseVersion).0</FileVersion>
+    <InformationalVersion>$(ForgerEMSReleaseVersion)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ForgerEMS" />
+    <InternalsVisibleTo Include="ForgerEMS.Wpf.Tests" />
+  </ItemGroup>
+
+</Project>

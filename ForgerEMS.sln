@@ -14,6 +14,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556F}") = "ForgerEMS.Wpf.Tests", "tes
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{E4067E00-3E6A-4B93-9F9F-C2AC13F26F68}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ForgerEMS.Core", "src\ForgerEMS.Core\ForgerEMS.Core.csproj", "{6732958A-B7BD-4765-A8BC-9F9CD3EC5DD8}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -42,11 +44,24 @@ Global
 		{590A6AD3-3E1D-4E06-8610-2B8D41926F2E}.Release|x64.Build.0 = Release|Any CPU
 		{590A6AD3-3E1D-4E06-8610-2B8D41926F2E}.Release|x86.ActiveCfg = Release|Any CPU
 		{590A6AD3-3E1D-4E06-8610-2B8D41926F2E}.Release|x86.Build.0 = Release|Any CPU
+		{6732958A-B7BD-4765-A8BC-9F9CD3EC5DD8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6732958A-B7BD-4765-A8BC-9F9CD3EC5DD8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6732958A-B7BD-4765-A8BC-9F9CD3EC5DD8}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{6732958A-B7BD-4765-A8BC-9F9CD3EC5DD8}.Debug|x64.Build.0 = Debug|Any CPU
+		{6732958A-B7BD-4765-A8BC-9F9CD3EC5DD8}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{6732958A-B7BD-4765-A8BC-9F9CD3EC5DD8}.Debug|x86.Build.0 = Debug|Any CPU
+		{6732958A-B7BD-4765-A8BC-9F9CD3EC5DD8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6732958A-B7BD-4765-A8BC-9F9CD3EC5DD8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6732958A-B7BD-4765-A8BC-9F9CD3EC5DD8}.Release|x64.ActiveCfg = Release|Any CPU
+		{6732958A-B7BD-4765-A8BC-9F9CD3EC5DD8}.Release|x64.Build.0 = Release|Any CPU
+		{6732958A-B7BD-4765-A8BC-9F9CD3EC5DD8}.Release|x86.ActiveCfg = Release|Any CPU
+		{6732958A-B7BD-4765-A8BC-9F9CD3EC5DD8}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{590A6AD3-3E1D-4E06-8610-2B8D41926F2E} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{6732958A-B7BD-4765-A8BC-9F9CD3EC5DD8} = {E4067E00-3E6A-4B93-9F9F-C2AC13F26F68}
 	EndGlobalSection
 EndGlobal

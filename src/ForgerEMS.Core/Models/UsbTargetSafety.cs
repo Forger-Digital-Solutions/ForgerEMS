@@ -104,12 +104,40 @@ public static class UsbTargetSafety
         return true;
     }
 
+    /// <summary>Linux mount points that belong to the running system and must never be written to.</summary>
+    private static readonly string[] ProtectedUnixRoots = { "/boot", "/etc", "/home", "/opt", "/root", "/srv", "/usr", "/var" };
+
     public static bool IsProtectedSystemDrive(UsbTargetInfo target)
     {
+        if (target.RootPath.StartsWith('/'))
+        {
+            return IsProtectedUnixMountPoint(target.RootPath);
+        }
+
         var driveLetter = string.IsNullOrWhiteSpace(target.DriveLetter)
             ? target.RootPath.Trim().TrimEnd('\\', ':')
             : target.DriveLetter.Trim().TrimEnd(':');
 
         return string.Equals(driveLetter, "C", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>True for "/" and for system directories or anything mounted beneath them.</summary>
+    public static bool IsProtectedUnixMountPoint(string mountPoint)
+    {
+        var path = mountPoint.TrimEnd('/');
+        if (path.Length == 0)
+        {
+            return true;
+        }
+
+        foreach (var root in ProtectedUnixRoots)
+        {
+            if (path.Equals(root, StringComparison.Ordinal) || path.StartsWith(root + "/", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
