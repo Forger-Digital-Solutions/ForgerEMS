@@ -149,10 +149,16 @@ function Get-FrontProcess {
     [void][Ci.Win32]::GetWindowThreadProcessId([Ci.Win32]::GetForegroundWindow(), [ref]$id)
     Get-Process -Id $id -ErrorAction SilentlyContinue
 }
-# A fresh Windows 11 account opens its first-sign-in privacy screen over everything, which
-# would receive the key presses and fill the screenshots. Close it first.
-Get-Process WWAHost, CloudExperienceHost, UserOOBEBroker -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Start-Sleep -Seconds 2
+# A fresh Windows 11 account opens its first-sign-in privacy screen, then the Start menu, over
+# everything; they would receive the key presses and fill the screenshots. Close them first.
+function Clear-WindowsOverlays {
+    Get-Process WWAHost, CloudExperienceHost, UserOOBEBroker, SearchHost, StartMenuExperienceHost -ErrorAction SilentlyContinue |
+        Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+    Start-Sleep -Seconds 1
+}
+Clear-WindowsOverlays
 Write-Host "      in front before launch: $((Get-FrontProcess).ProcessName)"
 
 $app = Start-Process $exe -PassThru
@@ -162,9 +168,14 @@ if ($null -eq $window) { throw 'No window; nothing more to inspect.' }
 Start-Sleep -Seconds 6
 try { $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized) } catch { Write-Host "      not maximized: $($_.Exception.Message)" }
 Start-Sleep -Seconds 2
-[void][Ci.Win32]::SetForegroundWindow([System.IntPtr]$window.Current.NativeWindowHandle)
-Start-Sleep -Seconds 1
-$front = Get-FrontProcess
+foreach ($attempt in 1..5) {
+    [void][Ci.Win32]::SetForegroundWindow([System.IntPtr]$window.Current.NativeWindowHandle)
+    Start-Sleep -Seconds 1
+    $front = Get-FrontProcess
+    if ($front -and $front.Id -eq $app.Id) { break }
+    Write-Host "      attempt ${attempt}: $($front.ProcessName) is in front"
+    Clear-WindowsOverlays
+}
 Check ($null -ne $front -and $front.Id -eq $app.Id) "ForgerEMS is the window in front (found: $($front.ProcessName))"
 
 $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
