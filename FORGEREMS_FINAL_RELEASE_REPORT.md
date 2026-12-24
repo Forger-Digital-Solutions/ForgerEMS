@@ -13,7 +13,7 @@ Everything up to those steps is done and waiting for the owner's approval.
 | Website page and download data | **Completed**, not deployed |
 | Stable release | **Blocked**: no code-signing certificate |
 | Merge, release, deployment | **Waiting for approval** |
-| Physical USB drives, a Windows 10/11 desktop, the live website | **Unverified** |
+| Physical USB drives, a Windows 10/11 desktop, the website after deployment | **Unverified** |
 
 ## Repository
 
@@ -78,7 +78,7 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 | Browser checks (Chromium, 360 to 1920 px) | No overflow, console errors or serious accessibility findings; all images load |
 | Downloads | The current preview's two files were downloaded and match the site's SHA-256. The new files do not exist yet. |
 | Deployment | Not deployed |
-| Live URL | `https://forgerdigitalsolutions.com/forgerems/`, **not checked**: this environment cannot reach the site |
+| Live URL | `https://forgerdigitalsolutions.com/forgerems/`: checked before deployment. It serves `v1.2.4-preview.1`, and its two download links and hashes match the published files |
 
 ## Defects found in this phase, all fixed
 
