@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using Avalonia;
@@ -21,6 +22,13 @@ internal static class Program
         if (args.Contains("--self-test"))
         {
             return SelfTest();
+        }
+
+        if (!OpenSslCheck.IsAvailable())
+        {
+            Console.Error.WriteLine(OpenSslCheck.Help);
+            ShowSystemDialog(OpenSslCheck.Help);
+            return 3;
         }
 
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")) &&
@@ -48,6 +56,14 @@ internal static class Program
     /// <summary>Checks an installed package without opening a window.</summary>
     private static int SelfTest()
     {
+        if (!OpenSslCheck.IsAvailable())
+        {
+            // Everything after this hashes or connects somewhere and would abort.
+            Console.WriteLine($"FAIL  OpenSSL: {OpenSslCheck.Help}");
+            return 1;
+        }
+
+        Console.WriteLine("PASS  OpenSSL: available");
         var services = AppServices.CreateDefault();
         var drives = services.Drives.ScanAsync().GetAwaiter().GetResult();
 
@@ -65,6 +81,34 @@ internal static class Program
         Check("drive listing", drives.Error is null, drives.Error ?? $"{drives.Volumes.Count} removable volume(s)");
         Check("system information", services.SystemInfo.Read().Any(s => s.Rows.Count > 0), "readable");
         return failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>A launcher from the desktop shows no terminal, so say it in a window if a helper exists.</summary>
+    private static void ShowSystemDialog(string message)
+    {
+        foreach (var (tool, arguments) in new[]
+                 {
+                     ("zenity", new[] { "--error", "--no-markup", "--text=" + message }),
+                     ("kdialog", new[] { "--error", message })
+                 })
+        {
+            try
+            {
+                var start = new ProcessStartInfo(tool) { UseShellExecute = false };
+                foreach (var argument in arguments)
+                {
+                    start.ArgumentList.Add(argument);
+                }
+
+                using var dialog = Process.Start(start);
+                dialog?.WaitForExit();
+                return;
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                // Not installed; try the next one.
+            }
+        }
     }
 
     private static void WriteCrashReport(Exception exception)

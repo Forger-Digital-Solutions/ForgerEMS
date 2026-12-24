@@ -86,11 +86,19 @@ jobs:
               test "$code" -eq 124; echo "window stayed open"
               apt-get remove -y -qq forgerems >/dev/null; test ! -e /opt/forgerems'
           done
+          # Fedora 45 ships OpenSSL 4 only, which .NET cannot load: the app must say so,
+          # and must work once the compatibility package is installed.
           docker run --rm -v "$PWD/release/linux:/pkg:ro" fedora:latest sh -euc '
-            dnf install -y -q xorg-x11-server-Xvfb xorg-x11-xauth libicu openssl-libs fontconfig freetype libX11 libICE libSM util-linux tar gzip dejavu-sans-fonts >/dev/null
+            dnf install -y -q xorg-x11-server-Xvfb xorg-x11-xauth libicu fontconfig freetype libX11 libICE libSM util-linux tar gzip dejavu-sans-fonts >/dev/null
             . /etc/os-release; echo "== $PRETTY_NAME"
+            ls /usr/lib64/libssl.so*
             mkdir /tmp/fems; tar -xzf /pkg/ForgerEMS-v*-linux-x64.tar.gz -C /tmp/fems
             cd /tmp/fems/ForgerEMS-v*-linux-x64
+            if [ ! -e /usr/lib64/libssl.so.3 ]; then
+              code=0; ./app/forgerems --self-test > missing.txt || code=$?
+              cat missing.txt; test "$code" -eq 1; grep -q "openssl3-libs" missing.txt
+              dnf install -y -q openssl3-libs >/dev/null
+            fi
             ./app/forgerems --self-test
             code=0; xvfb-run -a timeout 20 ./app/forgerems || code=$?
             test "$code" -eq 124; echo "window stayed open"'
