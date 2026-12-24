@@ -54,7 +54,7 @@ public sealed class MainWindowXamlLoadTests
     }
 
     [Fact]
-    public void MainWindow_TabStrip_ContainsExactlyTheSixKeptTabsInOrder()
+    public void MainWindow_TabStrip_ContainsExactlyTheKeptTabsInOrder()
     {
         var xamlPath = FindRepoFile("src", "ForgerEMS.Wpf", "MainWindow.xaml");
         var text = File.ReadAllText(xamlPath);
@@ -66,11 +66,12 @@ public sealed class MainWindowXamlLoadTests
 
         var expected = new[]
         {
+            "Overview",
             "USB Builder",
             "Port / USB Intelligence",
-            "▤  Toolkit Manager",
-            "▥  Driver Hub",
-            "☰  Settings"
+            "Toolkit Manager",
+            "Driver Hub",
+            "Settings"
         };
 
         Assert.Equal(expected, headers);
@@ -101,7 +102,7 @@ public sealed class MainWindowXamlLoadTests
         // read-only Dr. Forge Intake bridge live in Toolkit Manager after the
         // heavy System Intelligence tab was removed.
         var text = LoadMainWindowXaml();
-        var toolkit = ExtractTab(text, "▤  Toolkit Manager");
+        var toolkit = ExtractTab(text, "Toolkit Manager");
 
         Assert.Contains("Content=\"Create Support Bundle\"", toolkit, StringComparison.Ordinal);
         Assert.Contains("ExportSupportBundleCommand", toolkit, StringComparison.Ordinal);
@@ -190,8 +191,9 @@ public sealed class MainWindowXamlLoadTests
         Assert.Contains("Beta issue? Send logs/screenshots", supportBlock, StringComparison.Ordinal);
         Assert.Contains("SupportEmailDoNotSecretsText", supportBlock, StringComparison.Ordinal);
         Assert.Contains("ProductBannerText", supportBlock, StringComparison.Ordinal);
-        Assert.Contains("TextWrapping=\"NoWrap\"", supportBlock, StringComparison.Ordinal);
-        Assert.Contains("TextTrimming=\"CharacterEllipsis\"", supportBlock, StringComparison.Ordinal);
+        // The navigation rail is narrow: support copy wraps so none of it is cut off.
+        Assert.Contains("TextWrapping=\"Wrap\"", supportBlock, StringComparison.Ordinal);
+        Assert.DoesNotContain("TextTrimming", supportBlock, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -223,7 +225,7 @@ public sealed class MainWindowXamlLoadTests
     {
         var xamlPath = FindRepoFile("src", "ForgerEMS.Wpf", "MainWindow.xaml");
         var text = File.ReadAllText(xamlPath);
-        var settingsStart = text.IndexOf("<TabItem Header=\"☰  Settings\">", StringComparison.Ordinal);
+        var settingsStart = text.IndexOf("<TabItem Header=\"Settings\">", StringComparison.Ordinal);
         Assert.True(settingsStart >= 0);
         var settings = text[settingsStart..];
 
@@ -290,10 +292,11 @@ public sealed class MainWindowXamlLoadTests
                 Assert.NotNull(mainWindow.TryFindResource("SecondaryButtonStyle"));
                 Assert.NotNull(mainWindow.TryFindResource("FooterButtonStyle"));
 
-                // Sidebar navigation accessibility: all five screens must be
+                // Sidebar navigation accessibility: all six screens must be
                 // keyboard-reachable tab stops with glyph-free automation names.
                 var navExpectations = new (string Name, string AutomationName)[]
                 {
+                    ("NavOverviewButton", "Overview"),
                     ("NavUsbButton", "USB Builder"),
                     ("NavPortUsbIntelligenceButton", "Port / USB Intelligence"),
                     ("NavToolkitButton", "Toolkit Manager"),

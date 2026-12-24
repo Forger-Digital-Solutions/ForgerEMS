@@ -15,23 +15,22 @@ public sealed class DriverHubUiContractTests
         var codeBehind = File.ReadAllText(FindRepoFile("src", "ForgerEMS.Wpf", "MainWindow.xaml.cs"));
 
         Assert.Contains("NavDriverHubButton", xaml, StringComparison.Ordinal);
-        Assert.Contains("Content=\"▥  Driver Hub\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("<TabItem Header=\"▥  Driver Hub\">", xaml, StringComparison.Ordinal);
+        Assert.Contains("Content=\"Driver Hub\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("<TabItem Header=\"Driver Hub\">", xaml, StringComparison.Ordinal);
         Assert.Contains("NavDriverHubButton", codeBehind, StringComparison.Ordinal);
-        Assert.Single(AllIndexesOf(xaml, "<TabItem Header=\"▥  Driver Hub\">"));
+        Assert.Single(AllIndexesOf(xaml, "<TabItem Header=\"Driver Hub\">"));
     }
 
     [Fact]
     public void MainWindow_DriverHubCopyAndControlsExist()
     {
         var xaml = LoadMainWindowXaml();
-        var tabStart = xaml.IndexOf("<TabItem Header=\"▥  Driver Hub\">", StringComparison.Ordinal);
+        var tabStart = xaml.IndexOf("<TabItem Header=\"Driver Hub\">", StringComparison.Ordinal);
         Assert.True(tabStart >= 0);
-        var tabEnd = xaml.IndexOf("<TabItem Header=\"☰  Settings\">", tabStart, StringComparison.Ordinal);
+        var tabEnd = xaml.IndexOf("<TabItem Header=\"Settings\">", tabStart, StringComparison.Ordinal);
         Assert.True(tabEnd > tabStart);
         var tab = xaml[tabStart..tabEnd];
 
-        Assert.Contains("Text=\"Driver Hub\"", tab, StringComparison.Ordinal);
         Assert.Contains("Official driver apps, OEM support, GPU tools, firmware guidance, and Linux driver help.", tab, StringComparison.Ordinal);
         Assert.Contains("Official links only • No auto BIOS flashing • No driver installs without your action", tab, StringComparison.Ordinal);
         Assert.Contains("Recommended for this PC", tab, StringComparison.Ordinal);
@@ -83,9 +82,9 @@ public sealed class DriverHubUiContractTests
         // belong in the visible action row. Copy Link / Add Shortcut helper actions must be
         // tucked into the overflow popup so the card stays uncluttered.
         var xaml = LoadMainWindowXaml();
-        var tabStart = xaml.IndexOf("<TabItem Header=\"▥  Driver Hub\">", StringComparison.Ordinal);
+        var tabStart = xaml.IndexOf("<TabItem Header=\"Driver Hub\">", StringComparison.Ordinal);
         Assert.True(tabStart >= 0);
-        var tabEnd = xaml.IndexOf("<TabItem Header=\"☰  Settings\">", tabStart, StringComparison.Ordinal);
+        var tabEnd = xaml.IndexOf("<TabItem Header=\"Settings\">", tabStart, StringComparison.Ordinal);
         Assert.True(tabEnd > tabStart);
         var tab = xaml[tabStart..tabEnd];
 
@@ -106,9 +105,9 @@ public sealed class DriverHubUiContractTests
         // the catalog and is gated by DriverHubUrlSafety. This prevents a stray 404 link from
         // being baked into the tab itself.
         var xaml = LoadMainWindowXaml();
-        var tabStart = xaml.IndexOf("<TabItem Header=\"▥  Driver Hub\">", StringComparison.Ordinal);
+        var tabStart = xaml.IndexOf("<TabItem Header=\"Driver Hub\">", StringComparison.Ordinal);
         Assert.True(tabStart >= 0);
-        var tabEnd = xaml.IndexOf("<TabItem Header=\"☰  Settings\">", tabStart, StringComparison.Ordinal);
+        var tabEnd = xaml.IndexOf("<TabItem Header=\"Settings\">", tabStart, StringComparison.Ordinal);
         Assert.True(tabEnd > tabStart);
         var tab = xaml[tabStart..tabEnd];
 

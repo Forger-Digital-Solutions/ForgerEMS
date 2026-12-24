@@ -8,48 +8,24 @@
         MinHeight="560"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResizeWithGrip"
-        Background="{DynamicResource WindowBackgroundBrush}"
-        FontFamily="Segoe UI">
+        Background="{DynamicResource AppBackgroundBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="Segoe UI"
+        UseLayoutRounding="True">
     <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- Self-contained so the window can be constructed without the application resources. -->
+                <ResourceDictionary Source="Themes/Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
-        <Style x:Key="WizardBtn" TargetType="Button">
-            <Setter Property="Padding" Value="12,8" />
+        <Style x:Key="WizardBtn" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
             <Setter Property="Margin" Value="0,0,8,8" />
             <Setter Property="MinWidth" Value="100" />
-            <Setter Property="Foreground" Value="#FFF5F5F5" />
-            <Setter Property="Background" Value="#FF2A2F3A" />
-            <Setter Property="BorderBrush" Value="#FF4B6CB7" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#FF343B4A" />
-                    <Setter Property="BorderBrush" Value="#FF6C8FE8" />
-                </Trigger>
-                <Trigger Property="IsPressed" Value="True">
-                    <Setter Property="Background" Value="#FF1F242E" />
-                </Trigger>
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Opacity" Value="0.45" />
-                </Trigger>
-            </Style.Triggers>
         </Style>
-        <Style x:Key="WizardPrimaryBtn" TargetType="Button" BasedOn="{StaticResource WizardBtn}">
-            <Setter Property="Background" Value="#FF1F5E4B" />
-            <Setter Property="BorderBrush" Value="#FF3AD49A" />
-            <Setter Property="Foreground" Value="#FFFFFFFF" />
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#FF28765F" />
-                    <Setter Property="BorderBrush" Value="#FF63E6B6" />
-                </Trigger>
-                <Trigger Property="IsPressed" Value="True">
-                    <Setter Property="Background" Value="#FF174637" />
-                </Trigger>
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Opacity" Value="0.45" />
-                </Trigger>
-            </Style.Triggers>
+        <Style x:Key="WizardPrimaryBtn" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="MinWidth" Value="100" />
         </Style>
 
         <!-- Region tile style: keyed by the VM's StatusToken via DataTriggers. -->
@@ -59,34 +35,35 @@
             <Setter Property="Margin" Value="2" />
             <Setter Property="CornerRadius" Value="3" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Background" Value="#FF2A2F3A" />
-            <Setter Property="BorderBrush" Value="#FF4B6CB7" />
+            <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderStrongBrush}" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding StatusToken}" Value="Active">
-                    <Setter Property="Background" Value="#FF1B4B7A" />
-                    <Setter Property="BorderBrush" Value="#FF67B7E8" />
+                    <Setter Property="Background" Value="{StaticResource RunningBorder}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource BusyBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding StatusToken}" Value="Passed">
-                    <Setter Property="Background" Value="#FF1F5E4B" />
-                    <Setter Property="BorderBrush" Value="#FF3AD49A" />
+                    <Setter Property="Background" Value="{StaticResource ReadyBorder}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource GoodBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding StatusToken}" Value="Warning">
-                    <Setter Property="Background" Value="#FF7A5A1B" />
-                    <Setter Property="BorderBrush" Value="#FFFBBF24" />
+                    <Setter Property="Background" Value="{StaticResource WarningBorder}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource AttentionBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding StatusToken}" Value="Failed">
-                    <Setter Property="Background" Value="#FF7A2222" />
-                    <Setter Property="BorderBrush" Value="#FFEF6B6B" />
+                    <Setter Property="Background" Value="{StaticResource ProblemBorder}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource ProblemBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding StatusToken}" Value="Cancelled">
-                    <Setter Property="Background" Value="#FF22272F" />
-                    <Setter Property="BorderBrush" Value="#FF7E8898" />
+                    <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+                    <Setter Property="BorderBrush" Value="{StaticResource BorderStrongBrush}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        </ResourceDictionary>
     </Window.Resources>
 
-    <Border Padding="20" Background="{DynamicResource PanelBackgroundBrush}" BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="1" CornerRadius="10" Margin="16">
+    <Border Padding="20" Background="{DynamicResource PanelBackgroundBrush}" BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="1" CornerRadius="6" Margin="16">
         <DockPanel>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
@@ -103,13 +80,16 @@
                         <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource HeroTextBrush}" Text="Step 1 — Select target" />
                         <TextBlock Margin="0,4,0,10" Foreground="{DynamicResource PanelTextBrush}" TextWrapping="Wrap"
                                    Text="Choose the USB drive you want to validate. Unsafe targets (system drives, EFI partitions, undersized companion volumes) are blocked." />
-                        <ListBox MinHeight="200"
+                        <Grid>
+                        <ListBox x:Name="TargetList"
+                                 AutomationProperties.Name="USB drives that can be validated"
+                                 MinHeight="200"
                                  ItemsSource="{Binding Targets}"
                                  SelectedItem="{Binding SelectedTarget, Mode=TwoWay}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <Border Margin="0,2" Padding="8" CornerRadius="4"
-                                            Background="#B80A101A" BorderBrush="#3357C7E8" BorderThickness="1">
+                                            Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1">
                                         <StackPanel>
                                             <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource PanelTextBrush}">
                                                 <Run Text="{Binding RootPath, Mode=OneWay}" />
@@ -132,7 +112,22 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <TextBlock Margin="0,8,0,0" Foreground="#FFEF6B6B" TextWrapping="Wrap"
+                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" IsHitTestVisible="False"
+                                   TextAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}"
+                                   Text="No USB drive is available to validate. Connect one, then choose Refresh list.">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Items.Count, ElementName=TargetList}" Value="0">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        </Grid>
+                        <TextBlock Margin="0,8,0,0" Foreground="{StaticResource ProblemBrush}" TextWrapping="Wrap"
                                    Text="{Binding SelectedTargetBlockedReason}"
                                    Visibility="{Binding SelectedTarget.IsSafe, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}" />
                         <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource PanelLabelBrush}" TextWrapping="Wrap"
@@ -157,7 +152,7 @@
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <Border Margin="0,2" Padding="10" CornerRadius="4"
-                                            Background="#B80A101A" BorderBrush="#3357C7E8" BorderThickness="1">
+                                            Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1">
                                         <StackPanel>
                                             <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource PanelTextBrush}" Text="{Binding HeaderLine}" />
                                             <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource PanelMutedTextBrush}" TextWrapping="Wrap" Text="{Binding Description}" />
@@ -180,7 +175,7 @@
                     <StackPanel Visibility="{Binding IsSafetyReviewStep, Converter={StaticResource BoolToVis}}">
                         <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource HeroTextBrush}" Text="Step 3 — Safety review" />
                         <Border Margin="0,8,0,8" Padding="10" CornerRadius="4"
-                                Background="#B80A101A" BorderBrush="#3357C7E8" BorderThickness="1">
+                                Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1">
                             <TextBlock FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource PanelTextBrush}"
                                        Text="{Binding SafetyReviewBody}" TextWrapping="Wrap" />
                         </Border>
@@ -217,7 +212,7 @@
                                    Text="{Binding HeartbeatMessage}"
                                    Visibility="{Binding HeartbeatActive, Converter={StaticResource BoolToVis}}" />
                         <TextBlock Margin="0,12,0,4" FontWeight="SemiBold" Foreground="{DynamicResource PanelTextBrush}" Text="Media integrity map" />
-                        <Border Padding="6" CornerRadius="4" Background="#B80A101A" BorderBrush="#3357C7E8" BorderThickness="1">
+                        <Border Padding="6" CornerRadius="4" Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1">
                             <ItemsControl ItemsSource="{Binding RegionTiles}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -228,13 +223,13 @@
                                     <DataTemplate>
                                         <Border Style="{StaticResource RegionTileBorder}" ToolTip="{Binding ToolTipText}">
                                             <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                       FontSize="10" Foreground="#FFFFFFFF" Text="{Binding Index}" />
+                                                       FontSize="11" Foreground="{StaticResource TextPrimaryBrush}" Text="{Binding Index}" />
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </Border>
-                        <TextBlock Margin="0,6,0,0" FontSize="10" Foreground="{DynamicResource PanelMutedTextBrush}"
+                        <TextBlock Margin="0,6,0,0" FontSize="11" Foreground="{DynamicResource PanelMutedTextBrush}"
                                    Text="Tile color: gray = planned · blue = active · green = passed · yellow = warning · red = mismatch/alias/I-O error · dim = cancelled" />
                         <WrapPanel Margin="0,12,0,0">
                             <Button Style="{StaticResource WizardBtn}" Content="Cancel" Command="{Binding CancelValidationCommand}" />
@@ -246,12 +241,12 @@
                         <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource HeroTextBrush}" Text="Step 5 — Results" />
                         <TextBlock Margin="0,6,0,0" FontWeight="SemiBold" Foreground="{DynamicResource PanelTextBrush}" Text="{Binding ResultSummary}" TextWrapping="Wrap" />
                         <Border Margin="0,10,0,0" Padding="10" CornerRadius="4"
-                                Background="#B80A101A" BorderBrush="#3357C7E8" BorderThickness="1">
+                                Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1">
                             <TextBlock FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource PanelTextBrush}"
                                        Text="{Binding ResultEvidence}" TextWrapping="Wrap" />
                         </Border>
                         <TextBlock Margin="0,8,0,0" FontWeight="SemiBold" Foreground="{DynamicResource PanelTextBrush}" Text="Media integrity map" />
-                        <Border Padding="6" CornerRadius="4" Background="#B80A101A" BorderBrush="#3357C7E8" BorderThickness="1">
+                        <Border Padding="6" CornerRadius="4" Background="{StaticResource RaisedBrush}" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1">
                             <ItemsControl ItemsSource="{Binding RegionTiles}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -262,7 +257,7 @@
                                     <DataTemplate>
                                         <Border Style="{StaticResource RegionTileBorder}" ToolTip="{Binding ToolTipText}">
                                             <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                       FontSize="10" Foreground="#FFFFFFFF" Text="{Binding Index}" />
+                                                       FontSize="11" Foreground="{StaticResource TextPrimaryBrush}" Text="{Binding Index}" />
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

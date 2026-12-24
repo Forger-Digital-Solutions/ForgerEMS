@@ -7,27 +7,36 @@
         MinWidth="480"
         MinHeight="360"
         WindowStartupLocation="CenterOwner"
-        Background="#FF04070D"
+        Background="{DynamicResource AppBackgroundBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
         ResizeMode="CanResizeWithGrip"
         ShowInTaskbar="False"
         FontFamily="Segoe UI">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- Self-contained so the window can be constructed without the application resources. -->
+                <ResourceDictionary Source="Themes/Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
     <Grid Margin="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Border Grid.Row="0"
-                Background="#CC07101D"
-                BorderBrush="#9967B7E8"
+                Background="{StaticResource RaisedBrush}"
+                BorderBrush="{StaticResource BorderStrongBrush}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="6"
                 Padding="12">
             <ScrollViewer VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled"
                           Padding="0,0,8,0">
                 <TextBlock x:Name="BodyTextBlock"
-                           FontSize="12.5"
-                           Foreground="#FFE8F0FF"
+                           FontSize="13"
+                           Foreground="{StaticResource TextPrimaryBrush}"
                            LineHeight="20"
                            TextWrapping="Wrap" />
             </ScrollViewer>
@@ -35,10 +44,10 @@
         <Border Grid.Row="1"
                 Margin="0,12,0,0"
                 Padding="10,8"
-                Background="#B30A111C"
-                BorderBrush="#6657C7E8"
+                Background="{StaticResource RaisedBrush}"
+                BorderBrush="{StaticResource BorderBrushToken}"
                 BorderThickness="1"
-                CornerRadius="8">
+                CornerRadius="6">
             <StackPanel HorizontalAlignment="Right"
                         Orientation="Horizontal">
                 <Button x:Name="ActionButton"
@@ -46,20 +55,20 @@
                         Margin="0,0,8,0"
                         Padding="14,8"
                         Visibility="Collapsed"
-                        Background="#FFFFB86B"
-                        BorderBrush="#FFFFDAB8"
+                        Background="{StaticResource AccentBrush}"
+                        BorderBrush="{StaticResource BorderStrongBrush}"
                         BorderThickness="1"
-                        Foreground="#FF08080C"
+                        Foreground="{StaticResource TextPrimaryBrush}"
                         FontWeight="Bold"
                         Content="Continue"
                         Click="OnActionClick" />
                 <Button MinWidth="100"
                     HorizontalAlignment="Right"
                     Padding="14,8"
-                    Background="#B30F1724"
-                    BorderBrush="#8867B7E8"
+                    Background="{StaticResource RaisedBrush}"
+                    BorderBrush="{StaticResource BorderStrongBrush}"
                     BorderThickness="1"
-                    Foreground="#FFE8F0FF"
+                    Foreground="{StaticResource TextPrimaryBrush}"
                     FontWeight="SemiBold"
                     Content="Close"
                     Click="OnCloseClick" />

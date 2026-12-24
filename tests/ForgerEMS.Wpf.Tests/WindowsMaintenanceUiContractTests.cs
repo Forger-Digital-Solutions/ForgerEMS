@@ -17,7 +17,7 @@ public sealed class WindowsMaintenanceUiContractTests
     [Fact]
     public void DriverHubTab_WindowsMaintenanceCard_IsWiredReadOnly()
     {
-        var tab = ExtractTab(LoadMainWindowXaml(), "▥  Driver Hub");
+        var tab = ExtractTab(LoadMainWindowXaml(), "Driver Hub");
 
         Assert.Contains("Header=\"Windows maintenance (read-only)\"", tab, StringComparison.Ordinal);
         Assert.Contains("Content=\"Scan Windows maintenance\"", tab, StringComparison.Ordinal);
@@ -41,7 +41,7 @@ public sealed class WindowsMaintenanceUiContractTests
     [Fact]
     public void ToolkitManagerTab_CheckEverythingCard_IsWired()
     {
-        var tab = ExtractTab(LoadMainWindowXaml(), "▤  Toolkit Manager");
+        var tab = ExtractTab(LoadMainWindowXaml(), "Toolkit Manager");
 
         Assert.Contains("Header=\"Managed resource check\"", tab, StringComparison.Ordinal);
         Assert.Contains("Content=\"Check Everything\"", tab, StringComparison.Ordinal);

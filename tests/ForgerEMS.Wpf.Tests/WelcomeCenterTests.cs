@@ -164,7 +164,7 @@ public sealed class WelcomeCenterTests
     public void SettingsTab_HasTermsOfServiceButton()
     {
         var xaml = File.ReadAllText(FindRepoFile("src", "ForgerEMS.Wpf", "MainWindow.xaml"));
-        var settingsStart = xaml.IndexOf("<TabItem Header=\"☰  Settings\">", StringComparison.Ordinal);
+        var settingsStart = xaml.IndexOf("<TabItem Header=\"Settings\">", StringComparison.Ordinal);
         Assert.True(settingsStart >= 0);
         var settings = xaml[settingsStart..];
 

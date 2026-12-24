@@ -473,11 +473,12 @@ public sealed class ReleasePackagingClosureTests
 
     private static readonly (string Name, string AutomationName, string Tag)[] ExpectedNavButtons =
     {
-        ("NavUsbButton", "USB Builder", "0"),
-        ("NavPortUsbIntelligenceButton", "Port / USB Intelligence", "1"),
-        ("NavToolkitButton", "Toolkit Manager", "2"),
-        ("NavDriverHubButton", "Driver Hub", "3"),
-        ("NavSettingsButton", "Settings", "4"),
+        ("NavOverviewButton", "Overview", "0"),
+        ("NavUsbButton", "USB Builder", "1"),
+        ("NavPortUsbIntelligenceButton", "Port / USB Intelligence", "2"),
+        ("NavToolkitButton", "Toolkit Manager", "3"),
+        ("NavDriverHubButton", "Driver Hub", "4"),
+        ("NavSettingsButton", "Settings", "5"),
     };
 
     [Fact]
@@ -527,7 +528,7 @@ public sealed class ReleasePackagingClosureTests
         var buttons = doc.Descendants(wpf + "Button")
             .Where(b => (string?)b.Attribute("Style") == "{StaticResource SidebarNavButtonStyle}")
             .ToList();
-        Assert.Equal(5, buttons.Count);
+        Assert.Equal(6, buttons.Count);
 
         foreach (var (name, automationName, tag) in ExpectedNavButtons)
         {
@@ -536,9 +537,9 @@ public sealed class ReleasePackagingClosureTests
             Assert.Equal(automationName, (string?)button.Attribute("AutomationProperties.Name"));
         }
 
-        // Tags must be sequential 0..4 for predictable navigation ordering.
+        // Tags must be sequential 0..5 for predictable navigation ordering.
         var tags = buttons.Select(b => (string?)b.Attribute("Tag")).OrderBy(t => t).ToArray();
-        Assert.Equal(new[] { "0", "1", "2", "3", "4" }, tags);
+        Assert.Equal(new[] { "0", "1", "2", "3", "4", "5" }, tags);
     }
 
     [Fact]
