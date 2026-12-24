@@ -166,7 +166,7 @@ foreach ($i in 1..14) {
 }
 $order | ForEach-Object { Write-Host "      Tab -> $_" }
 Check (($order | Select-Object -Unique).Count -ge 6) 'Tab moves through distinct controls'
-Check (@($order | Where-Object { $_ -like 'Window *' }).Count -eq 0) 'every Tab stop is a control with a name'
+Check (@($order | Where-Object { $_ -like 'Window *' -or $_ -match " ''$" }).Count -eq 0) 'every Tab stop is a control with a name'
 Save-Shot '08-keyboard-focus'
 
 Step "Smallest window"

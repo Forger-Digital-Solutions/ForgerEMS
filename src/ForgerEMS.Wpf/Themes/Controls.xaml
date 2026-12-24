@@ -591,4 +591,9 @@
             </Trigger>
         </Style.Triggers>
     </Style>
+    <!-- A plain ItemsControl only displays; WPF would still give it a Tab stop with no name.
+         (Exact-type style: ListBox and DataGrid keep their focus.) -->
+    <Style TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False" />
+    </Style>
 </ResourceDictionary>
