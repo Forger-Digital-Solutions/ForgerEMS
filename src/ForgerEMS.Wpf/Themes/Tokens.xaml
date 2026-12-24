@@ -14,6 +14,8 @@
     <SolidColorBrush x:Key="InputBrush" Color="#FF0F1114" />
     <SolidColorBrush x:Key="BorderBrushToken" Color="#FF2A2F36" />
     <SolidColorBrush x:Key="BorderStrongBrush" Color="#FF3B424B" />
+    <!-- Edge of a text field or drop-down: 3:1 against panels, so the control is findable. -->
+    <SolidColorBrush x:Key="InputBorderBrush" Color="#FF68727E" />
     <SolidColorBrush x:Key="ScrimBrush" Color="#E60C0E10" />
 
     <!-- Text. All three pass WCAG AA on every surface above. -->

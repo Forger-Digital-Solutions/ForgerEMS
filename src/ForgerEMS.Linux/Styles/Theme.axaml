@@ -12,9 +12,10 @@
     <SolidColorBrush x:Key="InputBrush" Color="#0F1114" />
     <SolidColorBrush x:Key="BorderBrushToken" Color="#2A2F36" />
     <SolidColorBrush x:Key="BorderStrongBrush" Color="#3B424B" />
+    <SolidColorBrush x:Key="InputBorderBrush" Color="#68727E" />
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#E8EAED" />
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#AEB5BE" />
-    <SolidColorBrush x:Key="TextMutedBrush" Color="#868F9A" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#8B949F" />
     <SolidColorBrush x:Key="AccentBrushToken" Color="#E2823A" />
     <SolidColorBrush x:Key="AccentHoverBrush" Color="#EF944D" />
     <SolidColorBrush x:Key="AccentPressedBrush" Color="#C96E2B" />
@@ -127,12 +128,12 @@
   <Style Selector="TextBox">
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Background" Value="{DynamicResource InputBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
     <Setter Property="MinHeight" Value="32" />
   </Style>
   <Style Selector="ComboBox">
     <Setter Property="Background" Value="{DynamicResource InputBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
     <Setter Property="MinHeight" Value="32" />
   </Style>
   <Style Selector="CheckBox">

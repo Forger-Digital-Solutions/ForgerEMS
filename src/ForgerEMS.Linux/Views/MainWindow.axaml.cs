@@ -13,6 +13,7 @@ namespace ForgerEMS.Linux.Views;
 public partial class MainWindow : Window, IDialogs
 {
     private readonly DispatcherTimer _driveWatch;
+    private IInputElement? _focusBeforeOverlay;
 
     public MainWindow()
     {
@@ -85,6 +86,12 @@ public partial class MainWindow : Window, IDialogs
             return;
         }
 
+        // Nothing behind a dialog reacts to shortcuts.
+        if (model.App.IsDocumentOpen || model.App.IsConfirmOpen)
+        {
+            return;
+        }
+
         // Ctrl+1..6 switch pages; Ctrl+L shows the activity log; F5 rescans drives.
         if (e.KeyModifiers == KeyModifiers.Control && model.IsReady)
         {
@@ -134,14 +141,24 @@ public partial class MainWindow : Window, IDialogs
             return;
         }
 
-        // Move keyboard focus into an overlay when it opens, onto the safe choice.
-        if (e.PropertyName == nameof(AppContextViewModel.IsConfirmOpen) && model.App.IsConfirmOpen)
+        // Move keyboard focus into an overlay when it opens, onto the safe choice,
+        // and hand it back to where it was when the last overlay closes.
+        var confirm = e.PropertyName == nameof(AppContextViewModel.IsConfirmOpen);
+        if (!confirm && e.PropertyName != nameof(AppContextViewModel.IsDocumentOpen))
         {
-            Dispatcher.UIThread.Post(() => this.FindControl<Button>("ConfirmCancelButton")?.Focus(NavigationMethod.Tab));
+            return;
         }
-        else if (e.PropertyName == nameof(AppContextViewModel.IsDocumentOpen) && model.App.IsDocumentOpen)
+
+        if (confirm ? model.App.IsConfirmOpen : model.App.IsDocumentOpen)
         {
-            Dispatcher.UIThread.Post(() => this.FindControl<Button>("DocumentCloseButton")?.Focus(NavigationMethod.Tab));
+            _focusBeforeOverlay ??= FocusManager?.GetFocusedElement();
+            var target = confirm ? "ConfirmCancelButton" : "DocumentCloseButton";
+            Dispatcher.UIThread.Post(() => this.FindControl<Button>(target)?.Focus(NavigationMethod.Tab));
+        }
+        else if (!model.App.IsConfirmOpen && !model.App.IsDocumentOpen && _focusBeforeOverlay is { } previous)
+        {
+            _focusBeforeOverlay = null;
+            Dispatcher.UIThread.Post(() => previous.Focus(NavigationMethod.Tab));
         }
     }
 }

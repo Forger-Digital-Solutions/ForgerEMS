@@ -51,8 +51,9 @@
         </DockPanel>
       </Border>
 
-      <DockPanel Grid.Column="1">
-        <Border DockPanel.Dock="Top" Padding="24,16,24,12"
+      <!-- Rows, not docking: keyboard order follows declaration order, so the page comes before the log. -->
+      <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
+        <Border Padding="24,16,24,12"
                 BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="0,0,0,1">
           <StackPanel Spacing="2" MaxWidth="1120">
             <TextBlock Classes="h1" Text="{Binding CurrentPage.Title}" />
@@ -60,8 +61,13 @@
           </StackPanel>
         </Border>
 
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+          <ContentControl Content="{Binding CurrentPage}" Margin="24,18" MaxWidth="1120"
+                          HorizontalContentAlignment="Stretch" />
+        </ScrollViewer>
+
         <!-- Activity log drawer -->
-        <Border DockPanel.Dock="Bottom" Background="{DynamicResource RailBackgroundBrush}"
+        <Border Grid.Row="2" Background="{DynamicResource RailBackgroundBrush}"
                 BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="0,1,0,0">
           <StackPanel>
             <Button Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
@@ -86,16 +92,11 @@
             </ScrollViewer>
           </StackPanel>
         </Border>
-
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-          <ContentControl Content="{Binding CurrentPage}" Margin="24,18" MaxWidth="1120"
-                          HorizontalContentAlignment="Stretch" />
-        </ScrollViewer>
-      </DockPanel>
+      </Grid>
     </Grid>
 
     <!-- First run: terms -->
-    <Border Background="#E60C0E10" IsVisible="{Binding IsConsentRequired}">
+    <Border Background="#E60C0E10" IsVisible="{Binding IsConsentRequired}" KeyboardNavigation.TabNavigation="Cycle">
       <Border Classes="panel" MaxWidth="560" VerticalAlignment="Center" Margin="24" Padding="24">
         <ScrollViewer>
           <StackPanel Spacing="14">
@@ -125,7 +126,7 @@
     </Border>
 
     <!-- Confirmation before writing to a drive -->
-    <Border Background="#B30C0E10" IsVisible="{Binding App.IsConfirmOpen}">
+    <Border Background="#B30C0E10" IsVisible="{Binding App.IsConfirmOpen}" KeyboardNavigation.TabNavigation="Cycle">
       <Border Classes="panel" MaxWidth="520" VerticalAlignment="Center" Margin="24" Padding="20">
         <StackPanel Spacing="14">
           <TextBlock Classes="h2" Text="{Binding App.ConfirmTitle}" TextWrapping="Wrap" />
@@ -139,7 +140,7 @@
     </Border>
 
     <!-- Legal and help documents -->
-    <Border Background="#B30C0E10" IsVisible="{Binding App.IsDocumentOpen}">
+    <Border Background="#B30C0E10" IsVisible="{Binding App.IsDocumentOpen}" KeyboardNavigation.TabNavigation="Cycle">
       <Border Classes="panel" MaxWidth="760" Margin="32" Padding="20">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
