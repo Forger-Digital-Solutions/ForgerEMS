@@ -9811,7 +9811,38 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             $"Free space: {target.DisplayFreeBytes}{Environment.NewLine}{Environment.NewLine}" +
             $"{actionWarning}";
 
-        return _userPromptService.Confirm(actionName, message);
+        // Asked again after the dialog, which can sit open while drives are swapped.
+        return _userPromptService.Confirm(actionName, message) && IsStillTheListedDrive(actionName, target);
+    }
+
+    private bool IsStillTheListedDrive(string actionName, UsbTargetInfo target)
+    {
+        string? label = null;
+        long totalBytes = 0;
+        try
+        {
+            var drive = new DriveInfo(target.RootPath);
+            if (drive.IsReady)
+            {
+                label = drive.VolumeLabel;
+                totalBytes = drive.TotalSize;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            // Unreadable is as good as gone.
+        }
+
+        var reason = UsbTargetSafety.GetChangedDriveReason(target, label, totalBytes);
+        if (reason is null)
+        {
+            return true;
+        }
+
+        SetStatus("USB target changed", reason, ErrorBackground, ErrorBorder, ErrorForeground);
+        AppendLog(new LogLine(DateTimeOffset.Now, $"{actionName} blocked: {reason}", LogSeverity.Error, isErrorStream: true));
+        _userPromptService.ShowMessage("USB target changed", reason, MessageBoxImage.Error);
+        return false;
     }
 
     private bool TryGetValidatedSelectedTarget(string actionName, out UsbTargetInfo target)
@@ -9826,7 +9857,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (string.IsNullOrWhiteSpace(executionBlockReason))
         {
             target = SelectedUsbTarget;
-            return true;
+            return IsStillTheListedDrive(actionName, target);
         }
 
         SetStatus(

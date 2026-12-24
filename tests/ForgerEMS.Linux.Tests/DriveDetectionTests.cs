@@ -136,3 +136,21 @@ public sealed class DriveDetectionTests
         Assert.False(UsbTargetSafety.IsProtectedSystemDrive(new UsbTargetInfo { RootPath = @"E:\", DriveLetter = "E:" }));
     }
 }
+
+/// <summary>Drive letters are reused: what was listed may not be what is there now.</summary>
+public sealed class ChangedDriveTests
+{
+    private static readonly UsbTargetInfo Listed = new() { RootPath = "E:\\", DriveLetter = "E", Label = "TECHBENCH", TotalBytes = 32_000_000_000 };
+
+    [Theory]
+    [InlineData("TECHBENCH", 31_900_000_000L, false)] // the file system is a little smaller than its partition
+    [InlineData("techbench", 32_000_000_000L, false)]
+    [InlineData("HOLIDAY", 32_000_000_000L, true)]
+    [InlineData("TECHBENCH", 64_000_000_000L, true)]
+    [InlineData("", 32_000_000_000L, true)]
+    [InlineData(null, 0L, true)] // nothing there any more
+    public void AnotherDriveAtTheSameLetter_IsRefused(string? label, long size, bool refused)
+    {
+        Assert.Equal(refused, UsbTargetSafety.GetChangedDriveReason(Listed, label, size) is not null);
+    }
+}

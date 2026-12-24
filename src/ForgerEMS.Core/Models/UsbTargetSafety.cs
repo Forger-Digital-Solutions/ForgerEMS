@@ -111,6 +111,23 @@ public static class UsbTargetSafety
         "/cdrom", "/run/live/medium", "/lib/live/mount/medium", "/run/initramfs/live", "/run/archiso/bootmnt"
     };
 
+    /// <summary>
+    /// Drive letters are reused. Says why the volume now at the target's path is not the one that
+    /// was listed, or null when it still is. A null label means nothing is there.
+    /// </summary>
+    public static string? GetChangedDriveReason(UsbTargetInfo target, string? currentLabel, long currentTotalBytes)
+    {
+        // A file system is a little smaller than its partition, hence the five percent.
+        var same = currentLabel is not null &&
+                   string.Equals(currentLabel, target.Label, StringComparison.OrdinalIgnoreCase) &&
+                   (target.TotalBytes <= 0 || Math.Abs(currentTotalBytes - target.TotalBytes) <= target.TotalBytes / 20);
+
+        return same
+            ? null
+            : $"The drive at {target.RootPath} is not the one that was listed, or it has been removed. " +
+              "Refresh the USB targets and select the drive again.";
+    }
+
     public static bool IsProtectedSystemDrive(UsbTargetInfo target) =>
         IsProtectedSystemDrive(target, Environment.GetEnvironmentVariable("SystemDrive"));
 
