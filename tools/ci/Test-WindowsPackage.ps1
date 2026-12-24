@@ -139,6 +139,22 @@ function Wait-For([scriptblock]$probe, [int]$seconds) {
     return $null
 }
 
+Add-Type -Namespace Ci -Name Win32 -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr window, out uint processId);
+'@
+function Get-FrontProcess {
+    $id = [uint32]0
+    [void][Ci.Win32]::GetWindowThreadProcessId([Ci.Win32]::GetForegroundWindow(), [ref]$id)
+    Get-Process -Id $id -ErrorAction SilentlyContinue
+}
+# A fresh Windows 11 account opens its first-sign-in privacy screen over everything, which
+# would receive the key presses and fill the screenshots. Close it first.
+Get-Process WWAHost, CloudExperienceHost, UserOOBEBroker -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 2
+Write-Host "      in front before launch: $((Get-FrontProcess).ProcessName)"
+
 $app = Start-Process $exe -PassThru
 $window = Wait-For { $AE::RootElement.FindFirst($Scope::Children, (Condition $AE::ProcessIdProperty $app.Id)) } 90
 Check ($null -ne $window) 'main window appeared'
@@ -146,6 +162,10 @@ if ($null -eq $window) { throw 'No window; nothing more to inspect.' }
 Start-Sleep -Seconds 6
 try { $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized) } catch { Write-Host "      not maximized: $($_.Exception.Message)" }
 Start-Sleep -Seconds 2
+[void][Ci.Win32]::SetForegroundWindow([System.IntPtr]$window.Current.NativeWindowHandle)
+Start-Sleep -Seconds 1
+$front = Get-FrontProcess
+Check ($null -ne $front -and $front.Id -eq $app.Id) "ForgerEMS is the window in front (found: $($front.ProcessName))"
 
 $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
 $quality = New-Object System.Drawing.Imaging.EncoderParameters(1)
@@ -197,13 +217,16 @@ $overview = Find-Id $window 'NavOverviewButton'
 Invoke-Element $overview
 $overview.SetFocus()
 $order = @()
+$strayStops = 0
 foreach ($i in 1..14) {
     [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
     Start-Sleep -Milliseconds 350
     $focused = $AE::FocusedElement
+    if ($focused.Current.ProcessId -ne $app.Id) { $strayStops++ }
     $order += "$($focused.Current.ControlType.ProgrammaticName -replace 'ControlType.','') '$(Get-Label $focused)'"
 }
 $order | ForEach-Object { Write-Host "      Tab -> $_" }
+Check ($strayStops -eq 0) "every Tab stop is inside ForgerEMS ($strayStops were not)"
 Check (($order | Select-Object -Unique).Count -ge 6) 'Tab moves through distinct controls'
 Check (@($order | Where-Object { $_ -like 'Window *' -or $_ -match " ''$" }).Count -eq 0) 'every Tab stop is a control with a name'
 Save-Shot '08-keyboard-focus'
