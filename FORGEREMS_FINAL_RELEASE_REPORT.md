@@ -243,10 +243,10 @@ Added after the findings above. All fixed on the branch.
 20. Run from the command line with `-DriveLetter`, or from inside an unzipped
     release, both scripts could write to `C:\`.
 
-**Items 10 to 12, 14 and 15 are in both published previews**,
-`v1.3.0-preview.1` and `v1.2.4-preview.1`. The website says so on every page
-that offers them; [docs/DATA_SAFETY.md](docs/DATA_SAFETY.md) has the recovery
-steps.
+**Items 10 to 12, 14 and 15 are in all three published previews**,
+`v1.3.0-preview.1`, `v1.2.4-preview.1` and `v1.2.3-preview.1`. The website says
+so on every page that offers them;
+[docs/DATA_SAFETY.md](docs/DATA_SAFETY.md) has the recovery steps.
 
 ### Results with the code as of `9d498ca`
 
@@ -306,7 +306,7 @@ and accept releasing it unsigned.
 ### One thing to do on the published previews
 
 Releases cannot be edited from this session. Please add this to the notes of
-`v1.3.0-preview.1` and `v1.2.4-preview.1`:
+`v1.3.0-preview.1`, `v1.2.4-preview.1` and `v1.2.3-preview.1`:
 
 > **Data-loss warning.** Setup USB and Update Toolkit can delete or overwrite
 > files on your USB drive. Setup USB may delete `README.txt`, rename your `Docs`
@@ -314,7 +314,7 @@ Releases cannot be edited from this session. Please add this to the notes of
 > move the files in `_logs` and `_reports` and delete all but the newest 12.
 > Back up the drive first, and do not use either on a drive that holds important
 > files. The drive validator also cannot detect a fake-capacity drive. Affects
-> v1.3.0-preview.1 and v1.2.4-preview.1.
+> v1.3.0-preview.1, v1.2.4-preview.1 and v1.2.3-preview.1.
 
 ## Remaining steps
 

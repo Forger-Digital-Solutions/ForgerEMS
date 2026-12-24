@@ -2,7 +2,7 @@
 
 ## Affected releases
 
-**`v1.3.0-preview.1` and `v1.2.4-preview.1`** (Windows app) can destroy files on
+**`v1.3.0-preview.1`, `v1.2.4-preview.1` and `v1.2.3-preview.1`** (Windows app) can destroy files on
 the USB drive, whoever wrote them. 1.3.1, which fixes this, is not yet
 published.
 
