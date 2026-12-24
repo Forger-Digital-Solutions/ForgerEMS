@@ -49,12 +49,12 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 
 | Check | Result |
 | --- | --- |
-| Build and unit tests (.NET 10) | Running in CI |
+| Build and unit tests (.NET 10) | Pass: 1785 of 1785 |
 | Installer and portable ZIP, checksums | Pass |
 | Silent install, self-test of installed and portable app | Pass |
 | Every page opened and photographed, terms accepted, smallest window | Pass |
 | Screen-reader access to each page, keyboard order | Pass |
-| Install over the published 1.2.4 preview | Running in CI |
+| Install over the published 1.2.4 preview | Pass: one installed entry, reports folder kept |
 | Uninstall, user data kept | Pass |
 | Download link | Created by publication; does not exist yet |
 
@@ -62,7 +62,7 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 
 | Check | Result |
 | --- | --- |
-| Unit tests | Running in CI |
+| Unit tests | Pass: 54 of 54 |
 | `.deb`: install, run, remove | Pass on Ubuntu 24.04, Ubuntu 22.04, Debian 12 |
 | AppImage (with FUSE) and `.tar.gz`: install, run, remove | Pass on Ubuntu 24.04 |
 | `.tar.gz` on Fedora 45 | Pass after `sudo dnf install openssl3-libs`; without it the app says so |
