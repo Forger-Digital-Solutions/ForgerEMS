@@ -16,7 +16,10 @@ param(
     [string]$ReleaseRoot = 'release\current',
     [string]$OutputDir = 'ci-evidence',
     # The published previous installer, to prove that installing over it works.
-    [string]$PreviousInstaller = ''
+    [string]$PreviousInstaller = '',
+    # Delete this account's ForgerEMS data first, so a second run on the same runner
+    # starts like a new user (the first run leaves accepted terms behind).
+    [switch]$FreshProfile
 )
 
 Set-StrictMode -Version 2
@@ -30,6 +33,10 @@ $installer = Join-Path $release "ForgerEMS-Setup-v$version.exe"
 $zip = Join-Path $release "ForgerEMS-v$version.zip"
 $report = Join-Path $env:LOCALAPPDATA 'ForgerEMS\Runtime\diagnostics\published-self-test.txt'
 $script:failures = New-Object System.Collections.Generic.List[string]
+# The exact version this build should report, preview label included.
+$expectedVersion = (Get-Content (Join-Path $release 'release.json') -Raw | ConvertFrom-Json).version
+$userData = Join-Path $env:LOCALAPPDATA 'ForgerEMS'
+if ($FreshProfile -and (Test-Path $userData)) { Remove-Item $userData -Recurse -Force }
 
 function Step($text) { Write-Host "== $text" }
 function Check([bool]$ok, [string]$text) {
@@ -68,16 +75,25 @@ function Get-InstalledEntries {
     @(Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' | Get-ItemProperty |
         Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'ForgerEMS*' })
 }
-$marker = Join-Path $env:LOCALAPPDATA 'ForgerEMS\Runtime\reports\ci-upgrade-marker.txt'
+# Stand-ins for what a user accumulates: a setting, cached results and a report.
+$markers = 'config\ci-user-setting.txt', 'cache\ci-user-cache.txt', 'reports\ci-user-report.txt' |
+    ForEach-Object { Join-Path $userData "Runtime\$_" }
+function Test-Markers { @($markers | Where-Object { -not (Test-Path $_) -or (Get-Content $_ -Raw).Trim() -ne 'written before the upgrade' }).Count -eq 0 }
 if ($PreviousInstaller) {
     Step "Previous release, to upgrade from"
     $p = Start-Process $PreviousInstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
     Check ($p.ExitCode -eq 0) "previous installer exit code $($p.ExitCode)"
     $before = (Get-Item (Join-Path $appDir 'ForgerEMS.exe')).VersionInfo.ProductVersion
     Write-Host "      installed $before"
-    Check ($before -notlike "$version*") 'the previous release is a different version'
-    New-Item -ItemType Directory -Force (Split-Path $marker) | Out-Null
-    Set-Content $marker 'written before the upgrade'
+    Check ($before -ne $expectedVersion) 'the previous release is a different version'
+    # Run it once so it writes its own data, as it would have for a user. Its result is not judged here.
+    $p = Start-Process (Join-Path $appDir 'ForgerEMS.exe') -ArgumentList '--self-test' -PassThru
+    if (-not $p.WaitForExit(180000)) { $p.Kill() }
+    Write-Host "      previous release self-test exit code $($p.ExitCode)"
+    foreach ($marker in $markers) {
+        New-Item -ItemType Directory -Force (Split-Path $marker) | Out-Null
+        Set-Content $marker 'written before the upgrade'
+    }
 }
 
 Step "Silent install"
@@ -88,12 +104,13 @@ $exe = Join-Path $appDir 'ForgerEMS.exe'
 Check (Test-Path $exe) 'installed ForgerEMS.exe exists'
 $info = (Get-Item $exe).VersionInfo
 Write-Host "      ProductVersion=$($info.ProductVersion) FileVersion=$($info.FileVersion)"
+Check ($info.ProductVersion -eq $expectedVersion) "installed executable reports $expectedVersion"
 Check ($info.ProductVersion -like "$version*") 'installed executable carries the VERSION number'
 $entry = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' | Get-ItemProperty | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'ForgerEMS*' }
 Check ($null -ne $entry) 'appears in installed programs'
 if ($PreviousInstaller) {
     Check (@(Get-InstalledEntries).Count -eq 1) 'upgrade leaves one entry in installed programs, not two'
-    Check (Test-Path $marker) 'upgrade keeps the user''s reports folder'
+    Check (Test-Markers) 'upgrade keeps the user''s settings, cache and reports'
 }
 Invoke-SelfTest $exe 'installed'
 
@@ -210,7 +227,8 @@ $p = Start-Process $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES'
 Check ($p.ExitCode -eq 0) "uninstaller exit code $($p.ExitCode)"
 $gone = Wait-For { -not (Test-Path $exe) } 90
 Check ([bool]$gone) 'program files removed'
-Check (Test-Path (Join-Path $env:LOCALAPPDATA 'ForgerEMS')) 'user data kept'
+Check (Test-Path $userData) 'user data kept'
+if ($PreviousInstaller) { Check (Test-Markers) 'uninstall keeps the user''s settings, cache and reports' }
 
 Step "Screenshots as text"
 foreach ($shot in Get-ChildItem $out -Filter *.jpg | Sort-Object Name) {

@@ -157,6 +157,18 @@ jobs:
             -OutputPath release/current/release-certification.json
           if ($LASTEXITCODE -ne 0) { throw "Release certification failed (exit $LASTEXITCODE); this candidate is not production eligible." }
 
+      - name: Assemble and check the complete release set
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $commit = (git rev-parse HEAD).Trim()
+          python tools/release/release_set.py assemble release/set --tag "v$env:VERSION" --windows release/current --linux release/linux
+          if ($LASTEXITCODE -ne 0) { throw 'A Windows or Linux release file is missing.' }
+          python tools/release/release_set.py manifest release/set --tag "v$env:VERSION" --commit $commit --notes "docs/RELEASE_NOTES_v$env:VERSION.md"
+          if ($LASTEXITCODE -ne 0) { throw 'The release set failed its checks.' }
+          python tools/release/release_set.py verify release/set --tag "v$env:VERSION" --commit $commit
+          if ($LASTEXITCODE -ne 0) { throw 'The release set failed its checks.' }
+
       - name: Compose release notes
         run: |
           $ver = '${{ steps.meta.outputs.version }}'
@@ -213,5 +225,6 @@ jobs:
             release/linux/*.deb
             release/linux/*.tar.gz
             release/linux/CHECKSUMS-linux.sha256
+            release/set/release-manifest.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

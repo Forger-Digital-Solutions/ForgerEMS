@@ -65,6 +65,11 @@ param(
     [string]$NuGetPackagesPath = "",
     [switch]$RequireSigning,
     [switch]$UnsignedCandidate,
+    # Preview builds: "preview.N". The app then reports VERSION-preview.N, and release.json
+    # carries the same string, which installed copies require before offering the download.
+    [string]$PrereleaseLabel = "",
+    # Marks a build without a label as the stable channel (the stable release workflow).
+    [switch]$StableChannel,
     [string]$CertificateThumbprint = "",
     [string]$TimestampUrl = "http://timestamp.digicert.com",
     [string]$ExpectedPublisher = "Forger Digital Solutions"
@@ -96,6 +101,12 @@ function Write-Step {
 # explicit -UnsignedCandidate flag and is marked non-production in release.json ----
 if ($RequireSigning -and $UnsignedCandidate) {
     throw "-RequireSigning and -UnsignedCandidate are mutually exclusive."
+}
+if ($PrereleaseLabel -and $PrereleaseLabel -notmatch '^(preview|beta|rc)\.[0-9]+$') {
+    throw "-PrereleaseLabel must look like preview.1, beta.2 or rc.1; got '$PrereleaseLabel'."
+}
+if ($PrereleaseLabel -and $StableChannel) {
+    throw "-StableChannel cannot carry a -PrereleaseLabel."
 }
 $signed = -not $UnsignedCandidate
 $script:SigningApplied = $false
@@ -684,6 +695,7 @@ $releaseBackendRoot = Join-Path $releaseAppRoot "backend"
 $releaseManifestRoot = Join-Path $releaseAppRoot "manifests"
 $checksumsPath = Join-Path $releaseRoot "CHECKSUMS.sha256"
 $installerOutputDir = Join-Path $distRoot "installer"
+$fullVersion = if ($PrereleaseLabel) { "$Version-$PrereleaseLabel" } else { $Version }
 $installerReleaseName = "ForgerEMS-Setup-v{0}.exe" -f $Version
 $installerReleasePath = Join-Path $releaseRoot $installerReleaseName
 $zipBundleName = "ForgerEMS-v{0}.zip" -f $Version
@@ -743,7 +755,7 @@ finally {
 }
 
 Write-Step "Publishing WPF app"
-dotnet publish $projectPath -c $Configuration -r $Runtime --self-contained true /p:PublishSingleFile=true /p:Version=$Version /p:InformationalVersion=$Version /p:PublishDir="$publishDir\"
+dotnet publish $projectPath -c $Configuration -r $Runtime --self-contained true /p:PublishSingleFile=true /p:Version=$Version /p:ForgerEMSPrereleaseLabel=$PrereleaseLabel /p:InformationalVersion=$fullVersion /p:PublishDir="$publishDir\"
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE." }
 
 if ($signed) {
@@ -887,9 +899,9 @@ $metadata = [ordered]@{
     schemaVersion = 2
     product = "ForgerEMS"
     publisher = "Forger Digital Solutions"
-    version = $Version
+    version = $fullVersion
     releaseIdentifier = $releaseIdentifierLabel
-    channel = if ($UnsignedCandidate) { "preview" } else { "stable" }
+    channel = if ($PrereleaseLabel -or ($UnsignedCandidate -and -not $StableChannel)) { "preview" } else { "stable" }
     buildId = $buildId
     candidateKind = if ($UnsignedCandidate) { "UnsignedValidationCandidate" } else { "SignedValidationCandidate" }
     # Reaching this point means restore/build/publish completed; buildEligible

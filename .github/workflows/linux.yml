@@ -9,6 +9,11 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      prerelease_label:
+        description: "preview.N for a preview build; empty for a stable one"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -43,7 +48,9 @@ jobs:
         run: dotnet test ForgerEMS.Linux.sln -c Release --no-build
 
       - name: Package (tar.gz, deb, AppImage)
-        run: tools/linux/build-linux-release.sh
+        env:
+          LABEL: ${{ inputs.prerelease_label }}
+        run: tools/linux/build-linux-release.sh --prerelease-label "$LABEL"
 
       - name: Verify checksums
         run: cd release/linux && sha256sum -c CHECKSUMS-linux.sha256

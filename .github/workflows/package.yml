@@ -1,9 +1,8 @@
 name: package
 
-# Builds both desktop downloads and checks the Windows one on a real Windows
-# runner: install, launch, screenshots, keyboard order, self-test, uninstall.
-# Unsigned, uploaded as workflow artifacts only. It cannot publish: release.yml
-# builds the signed Windows candidate and promote-release.yml publishes it.
+# Builds the unsigned Windows package and proves it installs, upgrades and runs on real
+# Windows machines. Uploads workflow artifacts only: it never creates a release and needs
+# no signing secrets. These CI builds label themselves "preview.0".
 on:
   pull_request:
   workflow_dispatch:
@@ -18,7 +17,7 @@ jobs:
     uses: ./.github/workflows/linux.yml
 
   windows:
-    name: Package and install test (Windows, unsigned)
+    name: Package (Windows, unsigned)
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
@@ -38,20 +37,7 @@ jobs:
         run: choco install innosetup -y --no-progress
 
       - name: Build installer and portable ZIP
-        run: .\tools\build-release.ps1 -UnsignedCandidate
-
-      - name: Fetch the published release to upgrade from
-        shell: pwsh
-        run: |
-          $url = 'https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.2.4-preview.1/ForgerEMS-Setup-v1.2.4.exe'
-          $file = Join-Path $env:RUNNER_TEMP 'previous-setup.exe'
-          curl.exe --fail --location --proto '=https' --proto-redir '=https' --output $file $url
-          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne 'F7C3541860015A533D437CE80B8D0D8B70DD78F0DE9CF47091353C1175B8A9BB') { throw 'Previous installer does not match its published hash' }
-
-      # Windows PowerShell, which ships the UI Automation assemblies.
-      - name: Install, run, photograph and uninstall
-        shell: powershell
-        run: .\tools\ci\Test-WindowsPackage.ps1 -PreviousInstaller (Join-Path $env:RUNNER_TEMP 'previous-setup.exe')
+        run: .\tools\build-release.ps1 -UnsignedCandidate -PrereleaseLabel preview.0
 
       # build.yml runs the tests on pull requests.
       - name: Test
@@ -60,13 +46,6 @@ jobs:
 
       - name: Add release notes
         run: Copy-Item ".\docs\RELEASE_NOTES_v$((Get-Content .\VERSION -Raw).Trim()).md" .\release\current\
-
-      - name: Upload screenshots and install log
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: forgerems-windows-evidence
-          path: ci-evidence/**
 
       - name: Upload packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -78,4 +57,16 @@ jobs:
             release/current/ForgerEMS-v*.zip
             release/current/CHECKSUMS.sha256
             release/current/release.json
+            release/current/DOWNLOAD_BETA.txt
             release/current/RELEASE_NOTES_v*.md
+
+  install-test:
+    needs: windows
+    strategy:
+      fail-fast: false
+      matrix:
+        # Server 2025, Server 2022, and Windows 11 (Arm, running the x64 app by emulation).
+        runner: [windows-latest, windows-2022, windows-11-arm]
+    uses: ./.github/workflows/windows-install-test.yml
+    with:
+      runner: ${{ matrix.runner }}
