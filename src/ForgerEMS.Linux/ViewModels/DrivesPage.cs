@@ -290,7 +290,17 @@ public sealed class DrivesPage : PageViewModel
             var kind = result.IsSuccessfulForUsbBuilder ? StatusKind.Good
                 : result.Status == DriveValidationStatus.Cancelled ? StatusKind.Neutral
                 : result.ShouldWarnUsbBuilder ? StatusKind.Problem : StatusKind.Attention;
-            Finish(DriveValidationUiCopy.StatusDisplay(result.Status), $"{result.Summary} {result.Detail}".Trim(), kind);
+            // The engine's measurement line goes to the log; its warnings stay with the result.
+            var lines = result.Detail.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var metrics = $"{result.Status} · mode=";
+            foreach (var line in lines.Where(l => l.StartsWith(metrics, StringComparison.Ordinal)))
+            {
+                App.Log.Info(line);
+            }
+
+            var warnings = lines.Where(l => !l.StartsWith(metrics, StringComparison.Ordinal));
+            Finish(DriveValidationUiCopy.StatusDisplay(result.Status),
+                string.Join(" ", warnings.Prepend(result.Summary)), kind);
         }
         catch (OperationCanceledException)
         {
