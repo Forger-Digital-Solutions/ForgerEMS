@@ -68,8 +68,10 @@ CI results are recorded on the pull request.
 
 ## Your checks (about 30 minutes)
 
-Use a USB stick with nothing on it you need. Download the candidate from the
-`stable-release` run's artifacts.
+Use a small USB stick with nothing on it you need: the full test writes all of
+it and can take an hour on 64 GB. Download the candidate from the artifacts of
+[this `stable-release` run](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51649760169)
+(kept until late January 2027).
 
 1. Windows 10 or 11 PC: run the installer over your current version. Confirm the
    top bar says 1.3.1 and your settings are still there.

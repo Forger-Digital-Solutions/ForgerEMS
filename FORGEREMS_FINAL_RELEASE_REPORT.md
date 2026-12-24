@@ -1,7 +1,9 @@
 # ForgerEMS 1.3.0: final release report
 
 Updated 2026-12-24. **ForgerEMS `v1.3.0-preview.1` is published, and the website
-is deployed and verified.** It is a preview, not a stable release.
+is deployed and verified.** It is a preview, not a stable release. A stable
+1.3.1 candidate is built and tested but **not published**; see
+[1.3.1 stable candidate](#131-stable-candidate).
 
 ## Where things stand
 
@@ -180,15 +182,88 @@ Nothing overwrites an earlier release or file.
 3. Users who already installed 1.3.0: uninstall, then install the 1.2.4 preview.
    Installing the older version straight over the newer one has not been tested.
 
+## 1.3.1 stable candidate
+
+Added 2026-12-24, after the preview was published and the website deployed.
+**1.3.1 is built and tested but not published.** Pull request
+[#7](https://github.com/Forger-Digital-Solutions/ForgerEMS/pull/7); policy,
+signing options and publishing steps are in
+[docs/production/STABLE_RELEASE.md](docs/production/STABLE_RELEASE.md).
+
+### Defects found, all fixed on the branch
+
+1. **The drive validator could not detect a fake-capacity drive, in any mode or
+   any published version.** Each sample was read back before a later write could
+   overwrite it. Shown by a failing test, then on a virtual 2 GB drive with 96 MB
+   real capacity, which the fixed full test fails.
+2. A preview called itself `1.3.0`, so a stable 1.3.0 would never have reached it.
+3. The published preview's `release.json` omits the preview label, so 1.2.4 users
+   who allow previews are told about it and offered no files. New releases cannot
+   repeat this; the published one is unchanged.
+4. The Windows 11 keyboard check passed against Windows' own first-sign-in screen.
+5. A release could have gone out without Linux files.
+6. The website says the app can tell whether a drive is as big as it claims.
+   Corrected in website pull request
+   [#19](https://github.com/Forger-Digital-Solutions/forger-digital-solutions.github.io/pull/19),
+   **not yet deployed**.
+
+### Results on commit `9b21a05`
+
+| Check | Result |
+| --- | --- |
+| Windows unit tests | 1786 of 1786 |
+| Linux unit tests | 91 passed; the 3 virtual-drive tests run in their own step |
+| Windows install, upgrade from 1.2.4 and from 1.3.0-preview.1, uninstall, settings and reports kept | 90 checks, 0 failures, on each of Server 2022, Server 2025 and Windows 11 on Arm |
+| Linux install and start | Ubuntu 24.04 and 22.04, Debian 12, Fedora 45 |
+| Linux upgrade from the published preview, `.deb` and portable | New version; user files kept, also after removal |
+| Virtual drives | Honest 1.2 GB drive passes the full test; fake 2 GB drive with 96 MB real fails it |
+| Release set | All 10 files present and consistent; build attestations created |
+| Published 1.3.0-preview.1 files | All nine still download and match |
+
+### Candidate files
+
+Built by the `stable-release` run [51649760169](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51649760169) as the artifact
+`forgerems-release-candidate` (kept 30 days). Built from the pull request's merge
+commit; publishing rebuilds from `main`, so these hashes are not the release's.
+
+| File | SHA-256 |
+| --- | --- |
+| `ForgerEMS-Setup-v1.3.1.exe` | `7c1d16de946e2b8bf205ce49c98c54086db9f1a86e72241ab8e09b2b70505be6` |
+| `ForgerEMS-v1.3.1.zip` | `148b89ff6bb3843bd56280c14f2330382b56da55986525bc00d1c516a21225da` |
+| `ForgerEMS-v1.3.1-x86_64.AppImage` | `f88b21633777b55ec5654dcb23e5fc8aed3c9265279ee575cded4bf19d8f47a3` |
+| `forgerems_1.3.1_amd64.deb` | `c883c9eebac67979a2c0ae0c561f7948b3d78eb978c90e18c6135c8caae012ce` |
+| `ForgerEMS-v1.3.1-linux-x64.tar.gz` | `da848b2ab321adc37d3acb418058d58a8dbac22d8a8ba2d1f1bc995607bc9dfc` |
+
+### Not verified
+
+- A physical USB stick on either system.
+- An x64 Windows 10 or 11 desktop. Windows 11 was tested on Arm, running the x64
+  app by emulation.
+- SmartScreen and the administrator prompt as a person sees them.
+- A screen-reader program.
+
+### Recommendation
+
+**Do not publish 1.3.1 yet.** Publish it once you have done the three things only
+you can do: try a real USB stick on Windows and Linux, try an x64 Windows desktop,
+and accept releasing it unsigned.
+
+### One thing to do on the published preview
+
+Releases cannot be edited from this session. Please add this to the notes of
+`v1.3.0-preview.1`:
+
+> **Known issue:** the drive validator cannot detect a fake-capacity drive in any
+> mode. Do not rely on a pass for that. It is fixed in 1.3.1, which is not yet
+> published.
+
 ## Remaining steps
 
-1. Try 1.3.0 on a Windows 10 or 11 PC with a spare USB stick. No test results
-   have been reported.
-2. Merge the branch's report, stable-release note and pipeline fix into `main`
-   (needs a pull request).
-3. Stable release: see [what is still needed](docs/production/STABLE_RELEASE.md).
-   The main decisions are buying code signing and the version number: preview
-   users would not be offered a stable release also numbered 1.3.0.
+1. Merge pull request #7 into `main` (needs approval; publishes nothing).
+2. Merge website pull request #19, which corrects the drive-check claim (needs
+   approval; deploys the site).
+3. Do the checks in [STABLE_RELEASE.md](docs/production/STABLE_RELEASE.md), then
+   publish 1.3.1 as described there.
 
 The `release` workflow started by the new tag failed while provisioning the
 signing identity, as expected without a certificate. It changed nothing in the
