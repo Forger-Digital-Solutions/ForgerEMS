@@ -37,7 +37,8 @@ copying anything you find off the drive: the next run can delete it.
 - A file is never deleted to make room for a different one.
 - Pages and guides are replaced only if ForgerEMS generated them.
 - Downloads that replace a file keep the earlier copy in `_archive`.
-- Nothing is written through a symbolic link or junction on the drive.
+- The drive check, Setup USB and Update Toolkit refuse to work through a symbolic
+  link or junction on the drive.
 - The drive Windows runs from, and the stick a Linux live system booted from, are
   not offered.
 

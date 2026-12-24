@@ -13,7 +13,8 @@ Setup USB and Update Toolkit. See
   overwrites `README.txt` files under `Drivers` that ForgerEMS did not write.
 - Setup USB and Update Toolkit no longer move or delete your files in `_logs` and
   `_reports`, or overwrite your `README.html`.
-- ForgerEMS does not write or delete through a link or junction on the drive.
+- The drive check, Setup USB and Update Toolkit refuse to work through a link or
+  junction on the drive.
 - The drive Windows runs from, and the stick a Linux live system booted from,
   are not offered as targets.
 

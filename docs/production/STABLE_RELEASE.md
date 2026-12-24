@@ -61,7 +61,7 @@ exportable certificate file, and requires the certificate name
 | 2 | Every Windows and Linux file present, unchanged, correctly labelled | `tools/release/release_set.py`, run by every publishing path |
 | 3 | Windows: install, upgrade from 1.2.4 and 1.3.0-preview.1, uninstall, roll back, settings and reports kept | `windows-install-test.yml` on Server 2022, Server 2025, Windows 11 on Arm |
 | 4 | Linux: install and start on the listed distributions | `linux.yml` |
-| 5 | Drive features, including a fake-capacity drive and a nearly full one | `tools/ci/test-virtual-usb.sh` (Linux), `tools/ci/Test-SmallVolume.ps1` (Windows), both on virtual drives |
+| 5 | Drive features, including a fake-capacity drive and a nearly full one; the user's files never removed or overwritten | `tools/ci/test-virtual-usb.sh` (Linux), `tools/ci/Test-SmallVolume.ps1` (Windows), both on virtual drives; unit tests |
 | 6 | **A real USB stick on Windows and on Linux** | You |
 | 7 | **An x64 Windows 10 or 11 desktop** | You |
 | 8 | **Unsigned stable accepted** | You |

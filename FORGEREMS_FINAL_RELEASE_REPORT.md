@@ -205,7 +205,9 @@ signing options and publishing steps are in
 6. The website says the app can tell whether a drive is as big as it claims.
    Corrected in website pull request
    [#19](https://github.com/Forger-Digital-Solutions/forger-digital-solutions.github.io/pull/19),
-   merged as `1618a0a`.
+   merged as `1618a0a`. The data-loss warning followed in
+   [#20](https://github.com/Forger-Digital-Solutions/forger-digital-solutions.github.io/pull/20),
+   merged as `88cc983` and checked on the live site.
 
 A second audit of drive detection and everything that writes to a drive found
 seven more, also fixed:
@@ -246,32 +248,28 @@ Added after the findings above. All fixed on the branch.
 that offers them; [docs/DATA_SAFETY.md](docs/DATA_SAFETY.md) has the recovery
 steps.
 
-### Results on commit `9b21a05`
+### Results with the code as of `9d498ca`
+
+Commits after it change documents only. The pull request records the run on the
+final commit.
 
 | Check | Result |
 | --- | --- |
-| Windows unit tests | 1786 of 1786 |
-| Linux unit tests | 91 passed; the 3 virtual-drive tests run in their own step |
-| Windows install, upgrade from 1.2.4 and from 1.3.0-preview.1, uninstall, settings and reports kept | 90 checks, 0 failures, on each of Server 2022, Server 2025 and Windows 11 on Arm |
-| Linux install and start | Ubuntu 24.04 and 22.04, Debian 12, Fedora 45 |
-| Linux upgrade from the published preview, `.deb` and portable | New version; user files kept, also after removal |
-| Virtual drives | Honest 1.2 GB drive passes the full test; fake 2 GB drive with 96 MB real fails it |
-| Release set | All 10 files present and consistent; build attestations created |
-| Published 1.3.0-preview.1 files | All nine still download and match |
+| Windows unit tests | 1798 passed; the 2 drive-full tests run on a virtual disk and pass |
+| Windows drive safety, virtual disks | Own files kept; `C:` and junctions refused by both scripts |
+| Windows install, upgrade from 1.2.4 and 1.3.0-preview.1, uninstall, roll back | Passed on Server 2022, Server 2025 and Windows 11 on Arm; settings, reports and a user's file in the install folder kept |
+| Linux unit tests | 111 passed; the 5 that need a prepared drive run in their own step |
+| Linux virtual drives | Honest drive passes, fake 2 GB drive with 96 MB real fails, nearly full drive is not called bad |
+| Linux install, upgrade, roll back | Ubuntu 24.04 and 22.04, Debian 12, Fedora 45; user files kept |
 
 ### Candidate files
 
-Built by the `stable-release` run [51649760169](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51649760169) as the artifact
-`forgerems-release-candidate` (kept 30 days). Built from the pull request's merge
-commit; publishing rebuilds from `main`, so these hashes are not the release's.
-
-| File | SHA-256 |
-| --- | --- |
-| `ForgerEMS-Setup-v1.3.1.exe` | `7c1d16de946e2b8bf205ce49c98c54086db9f1a86e72241ab8e09b2b70505be6` |
-| `ForgerEMS-v1.3.1.zip` | `148b89ff6bb3843bd56280c14f2330382b56da55986525bc00d1c516a21225da` |
-| `ForgerEMS-v1.3.1-x86_64.AppImage` | `f88b21633777b55ec5654dcb23e5fc8aed3c9265279ee575cded4bf19d8f47a3` |
-| `forgerems_1.3.1_amd64.deb` | `c883c9eebac67979a2c0ae0c561f7948b3d78eb978c90e18c6135c8caae012ce` |
-| `ForgerEMS-v1.3.1-linux-x64.tar.gz` | `da848b2ab321adc37d3acb418058d58a8dbac22d8a8ba2d1f1bc995607bc9dfc` |
+Take them from the newest successful
+[`stable-release` run](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/workflows/stable-release.yml?query=branch%3Aclaude%2Fcharming-heisenberg-pvt4dl),
+artifact `forgerems-release-candidate`, and check them against its `CHECKSUMS`
+files. **Do not use an earlier candidate:** runs before `9d498ca` have the
+data-loss defects. Publishing rebuilds from `main`, so candidate hashes are not
+the release's.
 
 ### Not verified
 
@@ -280,6 +278,24 @@ commit; publishing rebuilds from `main`, so these hashes are not the release's.
   app by emulation.
 - SmartScreen and the administrator prompt as a person sees them.
 - A screen-reader program.
+
+### Remaining safety risks
+
+- **The published previews still have the defects** and can still be downloaded.
+  The website warns; their GitHub notes need your hand (below). Only publishing
+  1.3.1 or withdrawing them removes the risk.
+- Uninstalling a preview without upgrading first still deletes the `docs`,
+  `backend`, `manifests` and `providers` folders in its install folder, and
+  upgrading to 1.3.1 replaces them. Keep your own files out of the program folder.
+- The same-drive check compares name and size, so two identical sticks look alike.
+- Only the drive check, Setup USB and Update Toolkit refuse links. The toolkit
+  health report and driver shortcuts, which write only files of their own names,
+  do not check.
+- A download replaces a same-named file at its path, keeping up to five earlier
+  copies in `_archive`.
+- Installing Ventoy erases the drive chosen in Ventoy's own window.
+- A USB drive holding another operating system is not recognised as such;
+  ForgerEMS only adds files to it.
 
 ### Recommendation
 
@@ -320,8 +336,9 @@ Nothing overwrites an earlier release or file.
 - **Installed copies on Linux:** remove the package or run `uninstall.sh`, then
   install the preview. Tested the same way.
 - **Website, the 1.3.1 sync:** `git revert` that commit.
-- **Website, this correction (`1618a0a`):** `git revert -m 1 1618a0a`. Do not do
-  this while a preview without the fix is offered: it removes the warning.
+- **Website warnings (`88cc983`, then `1618a0a`):** `git revert -m 1`, newest
+  first. Do not do this while a preview without the fix is offered: it removes
+  the warning.
 
 The `release` workflow started by the new tag failed while provisioning the
 signing identity, as expected without a certificate. It changed nothing in the

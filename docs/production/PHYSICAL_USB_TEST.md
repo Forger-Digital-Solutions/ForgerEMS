@@ -15,9 +15,9 @@ passed until someone has done it.
   [`stable-release`](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/workflows/stable-release.yml?query=branch%3Aclaude%2Fcharming-heisenberg-pvt4dl)
   and check each file against its `CHECKSUMS` file.
 
-On the stick, create three files with any text of your own:
-`README.txt`, `Docs\notes.txt` and `Drivers\Audio\README.txt`. They must still
-say the same at the end.
+On the stick, create these files with any text of your own: `README.txt`,
+`README.html`, `Docs\notes.txt`, `Drivers\Audio\README.txt`, `_logs\mine.txt`
+and `_reports\mine.txt`. All must still be there, saying the same, at the end.
 
 ## Windows 10 or 11 (x64)
 
@@ -30,11 +30,11 @@ say the same at the end.
 | 5 | Validator > **Full Free-Space Validation** | Passes. Note how long it took. `.forgerems-drive-validator` is left empty or gone | |
 | 6 | Start the full test again and cancel halfway | It stops; no large files are left on the stick | |
 | 7 | Start it again, then copy a large file onto the stick while it runs | It does **not** say the drive failed. It says the stick ran out of space, or passes | |
-| 8 | **Setup USB** (stop it once the folders exist if you do not want the downloads) | The toolkit folders appear. Your three files are unchanged | |
-| 9 | **Verify Toolkit** | A result, no crash | |
+| 8 | In **USB Builder** keep only one small category, then **Setup USB** and let it finish | The toolkit folders appear. Your files are unchanged | |
+| 9 | **Update Toolkit**, let it finish, then **Verify Toolkit** | A result, no crash. Your files are still unchanged | |
 | 10 | Optional, **erases the stick**: **Prepare / Convert USB to Ventoy** | Ventoy2Disk shows the same size before you confirm. Afterwards the large partition is the one offered, not `VTOYEFI` | |
 | 11 | Pull the stick out during a speed check | An error message; the app keeps running | |
-| 12 | Uninstall | The program is gone; `%LOCALAPPDATA%\ForgerEMS` is kept | |
+| 12 | Put a text file in `C:\Program Files\ForgerEMS\docs`, then uninstall | The program is gone; your text file and `%LOCALAPPDATA%\ForgerEMS` are kept | |
 
 ## Linux
 
@@ -46,7 +46,7 @@ device name.
 | 1 | Install the `.deb`, or run the AppImage | It starts and says 1.3.1 | |
 | 2 | Plug in the stick, then **Rescan** | The stick is listed; your system disk is not | |
 | 3 | **Mount**, then **Run speed check** | Speeds; no test file left | |
-| 4 | **Validate** > **Full Free-Space Validation** | Passes; your three files are unchanged | |
+| 4 | **Validate** > **Full Free-Space Validation**, then **Use for toolkit** | Passes; your files are unchanged | |
 | 5 | If you can, boot a live USB and run the AppImage there | The stick you booted from is **not** listed | |
 
 ## Fake-capacity drive
