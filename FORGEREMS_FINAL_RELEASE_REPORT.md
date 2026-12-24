@@ -13,7 +13,7 @@ is deployed and verified.** It is a preview, not a stable release. A stable
 | Windows package, tested on a GitHub Windows runner | **Completed** |
 | Linux packages, tested on four distributions | **Completed** |
 | Website deployed and checked live | **Completed** |
-| Stable release | **Blocked**: no code-signing certificate |
+| Stable release 1.3.1 | **Not published**: needs your hardware checks and your authorization |
 | Preview release published, public files verified | **Completed** |
 | Physical USB drives, a Windows 10 or 11 desktop | **Unverified** |
 
@@ -205,7 +205,27 @@ signing options and publishing steps are in
 6. The website says the app can tell whether a drive is as big as it claims.
    Corrected in website pull request
    [#19](https://github.com/Forger-Digital-Solutions/forger-digital-solutions.github.io/pull/19),
-   **not yet deployed**.
+   merged as `1618a0a`.
+
+A second audit of drive detection and everything that writes to a drive found
+seven more, also fixed:
+
+7. A drive that filled up during the full test was reported as "do not trust this
+   drive". It now reports a partial test.
+8. Only `C:` was protected. Windows installed on another letter could be offered
+   as a target.
+9. On Linux, the stick a live system had booted from was listed.
+10. **Setup USB deleted `README.txt` from the drive, whoever wrote it.** Shown by a
+    failing CI run on a virtual disk before the fix.
+11. It also renamed any `Docs` folder to `_docs`, and could delete hidden files
+    along with an old folder.
+12. It overwrote `Drivers\README.txt` and each driver category's `README.txt`.
+13. The app's installer download refuses an unsigned installer with a bare trust
+    error. It still refuses, and now says what to do.
+
+**Items 10 to 12 are in both published previews**, `v1.3.0-preview.1` and
+`v1.2.4-preview.1`. Before using Setup USB from either, move your own files named
+`README.txt`, and any `Docs` or `Drivers` folder, off the stick.
 
 ### Results on commit `9b21a05`
 
@@ -253,17 +273,33 @@ and accept releasing it unsigned.
 Releases cannot be edited from this session. Please add this to the notes of
 `v1.3.0-preview.1`:
 
-> **Known issue:** the drive validator cannot detect a fake-capacity drive in any
-> mode. Do not rely on a pass for that. It is fixed in 1.3.1, which is not yet
-> published.
+> **Known issues:** the drive validator cannot detect a fake-capacity drive in
+> any mode. Setup USB deletes `README.txt` from the drive, renames a `Docs`
+> folder, and overwrites `README.txt` files under `Drivers`; move your own files
+> off the stick first. Fixed in 1.3.1, which is not yet published.
 
 ## Remaining steps
 
-1. Merge pull request #7 into `main` (needs approval; publishes nothing).
-2. Merge website pull request #19, which corrects the drive-check claim (needs
-   approval; deploys the site).
-3. Do the checks in [STABLE_RELEASE.md](docs/production/STABLE_RELEASE.md), then
-   publish 1.3.1 as described there.
+1. Run the [physical USB test](docs/production/PHYSICAL_USB_TEST.md). No computer
+   with a USB port was available to the build session.
+2. Merge pull request #7 into `main` (needs approval; publishes nothing).
+3. Accept an unsigned stable release, then publish 1.3.1 as described in
+   [STABLE_RELEASE.md](docs/production/STABLE_RELEASE.md) (needs authorization).
+
+### Rolling back 1.3.1
+
+Nothing overwrites an earlier release or file.
+
+- **Release:** turn the 1.3.1 release back into a draft in GitHub. The updater
+  stops offering it, and `v1.3.0-preview.1` is still there.
+- **Installed copies on Windows:** uninstall, then install the preview. CI does
+  this on each Windows runner and checks that settings and reports survive.
+  Installing the older version straight over the newer one is not tested.
+- **Installed copies on Linux:** remove the package or run `uninstall.sh`, then
+  install the preview. Tested the same way.
+- **Website, the 1.3.1 sync:** `git revert` that commit.
+- **Website, this correction (`1618a0a`):** `git revert -m 1 1618a0a`. Do not do
+  this while a preview without the fix is offered: it removes the warning.
 
 The `release` workflow started by the new tag failed while provisioning the
 signing identity, as expected without a certificate. It changed nothing in the
