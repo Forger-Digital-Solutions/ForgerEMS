@@ -3,6 +3,11 @@
     <!-- Authoritative product version: root VERSION file (single line, e.g. 1.2.4). -->
     <ForgerEMSVersionFile>$(MSBuildThisFileDirectory)VERSION</ForgerEMSVersionFile>
     <ForgerEMSReleaseVersion>$([System.IO.File]::ReadAllText('$(ForgerEMSVersionFile)').Trim())</ForgerEMSReleaseVersion>
+    <!-- Preview builds pass -p:ForgerEMSPrereleaseLabel=preview.N, so the app knows it is a
+         preview and is offered the stable release of the same number. Numeric versions
+         (assembly and file) never carry the label. -->
+    <ForgerEMSDisplayVersion>$(ForgerEMSReleaseVersion)</ForgerEMSDisplayVersion>
+    <ForgerEMSDisplayVersion Condition="'$(ForgerEMSPrereleaseLabel)' != ''">$(ForgerEMSReleaseVersion)-$(ForgerEMSPrereleaseLabel)</ForgerEMSDisplayVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>

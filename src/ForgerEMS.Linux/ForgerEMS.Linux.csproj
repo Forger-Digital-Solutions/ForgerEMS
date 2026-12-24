@@ -11,7 +11,7 @@
     <Version>$(ForgerEMSReleaseVersion)</Version>
     <AssemblyVersion>$(ForgerEMSReleaseVersion).0</AssemblyVersion>
     <FileVersion>$(ForgerEMSReleaseVersion).0</FileVersion>
-    <InformationalVersion>$(ForgerEMSReleaseVersion)</InformationalVersion>
+    <InformationalVersion>$(ForgerEMSDisplayVersion)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <DebugType>embedded</DebugType>
