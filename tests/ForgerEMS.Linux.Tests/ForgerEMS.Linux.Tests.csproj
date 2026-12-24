@@ -3,7 +3,7 @@
   <!-- Tests for the shared core and the Linux app. They run natively on Linux; the few
        tests that need Linux kernel features report themselves as skipped elsewhere. -->
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <NoWarn>$(NoWarn);CA1707;CA1416</NoWarn>
   </PropertyGroup>

@@ -143,7 +143,7 @@ The app can check **public GitHub Releases** for this repo (no account required 
 
 ## For developers
 
-Prerequisites: Windows 10/11, .NET 8 SDK, PowerShell 5.1+, Inno Setup 6 (for installer builds).
+Prerequisites: Windows 10/11, .NET 10 SDK, PowerShell 5.1+, Inno Setup 6 (for installer builds).
 
 The Inno script (`installer/ForgerEMS.iss`) offers an unchecked-by-default **Deep Sensor Mode** task, recorded under `HKLM\Software\ForgerEMS`.
 

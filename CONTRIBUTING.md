@@ -5,7 +5,7 @@
 Prerequisites:
 
 - Windows 10/11
-- .NET 8 SDK
+- .NET 10 SDK
 - PowerShell 5.1+
 
 Initial setup:
@@ -18,7 +18,7 @@ dotnet test .\ForgerEMS.sln -c Release
 
 ## Linux app
 
-On Linux, with the .NET 8 SDK:
+On Linux, with the .NET 10 SDK:
 
 ```bash
 dotnet test ForgerEMS.Linux.sln -c Release

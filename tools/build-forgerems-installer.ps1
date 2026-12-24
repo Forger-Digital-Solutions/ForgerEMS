@@ -51,7 +51,7 @@ if (-not $UnsignedCandidate) {
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $csprojPath = Join-Path $repoRoot "src\ForgerEMS.Wpf\ForgerEMS.Wpf.csproj"
-$publishDir = Join-Path $repoRoot "src\ForgerEMS.Wpf\bin\Release\net8.0-windows\win-x64\publish"
+$publishDir = Join-Path $repoRoot "src\ForgerEMS.Wpf\bin\Release\net10.0-windows10.0.19041.0\win-x64\publish"
 $issPath = Join-Path $repoRoot "installer\ForgerEMS.iss"
 $stageScriptPath = Join-Path $repoRoot "tools\stage-bundled-backend.ps1"
 $backendStageRoot = Join-Path $repoRoot "dist\backend-stage\backend"
