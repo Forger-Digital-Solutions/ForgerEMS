@@ -275,8 +275,9 @@ function Assert-UsbRootIsSafe {
         throw "Could not resolve a drive root for selected USB target '$Root'."
     }
 
-    if ($driveRoot.TrimEnd('\') -ieq "C:") {
-        throw "C:\ is the protected Windows system drive and can never be used by ForgerEMS."
+    # C: is refused, and so is whichever drive Windows actually runs from.
+    if ($driveRoot.TrimEnd('\') -ieq "C:" -or ($env:SystemDrive -and $driveRoot.TrimEnd('\') -ieq $env:SystemDrive)) {
+        throw "$driveRoot is the protected Windows system drive and can never be used by ForgerEMS."
     }
 }
 

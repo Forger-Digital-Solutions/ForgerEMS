@@ -35,6 +35,44 @@ public sealed class DriveDetectionTests
         Assert.Empty(volumes);
     }
 
+    // A live session runs from the stick itself; its other partitions are not spare space.
+    [Theory]
+    [InlineData("/cdrom")]
+    [InlineData("/run/live/medium")]
+    [InlineData("/run/initramfs/live")]
+    [InlineData("/run/archiso/bootmnt")]
+    [InlineData("/lib/live/mount/medium")]
+    public void TheStickALiveSystemBootedFrom_IsNeverListed(string liveMount)
+    {
+        var volumes = Parse(Disk("sdb", "usb", true,
+            Part("sdb1", "live", "iso9660", 4_000_000_000, liveMount),
+            Part("sdb2", "persistence", "ext4", 30_000_000_000, "/media/u/persistence")));
+
+        Assert.Empty(volumes);
+        Assert.True(UsbTargetSafety.IsProtectedUnixMountPoint(liveMount));
+    }
+
+    [Fact]
+    public void RemovableDrivesMountedUnderRunMedia_AreStillListed()
+    {
+        Assert.Single(Parse(Disk("sdb", "usb", true, Part("sdb1", "STICK", "exfat", 30_000_000_000, "/run/media/u/STICK"))));
+        Assert.False(UsbTargetSafety.IsProtectedUnixMountPoint("/run/media/u/STICK"));
+    }
+
+    // Windows is not always on C:. Whatever drive it runs from must be refused.
+    [Theory]
+    [InlineData("E", "E:", true)]
+    [InlineData("E", "e:", true)]
+    [InlineData("C", "E:", true)] // C: stays refused as well
+    [InlineData("F", "E:", false)]
+    [InlineData("F", null, false)]
+    public void TheDriveWindowsRunsFrom_IsProtected(string letter, string? systemDrive, bool blocked)
+    {
+        var target = new UsbTargetInfo { DriveLetter = letter, RootPath = letter + ":\\" };
+
+        Assert.Equal(blocked, UsbTargetSafety.IsProtectedSystemDrive(target, systemDrive));
+    }
+
     [Fact]
     public void InternalDisk_IsNotListed()
     {

@@ -105,9 +105,17 @@ public static class UsbTargetSafety
     }
 
     /// <summary>Linux mount points that belong to the running system and must never be written to.</summary>
-    private static readonly string[] ProtectedUnixRoots = { "/boot", "/etc", "/home", "/opt", "/root", "/srv", "/usr", "/var" };
+    private static readonly string[] ProtectedUnixRoots =
+    {
+        "/boot", "/etc", "/home", "/opt", "/root", "/srv", "/usr", "/var",
+        "/cdrom", "/run/live/medium", "/lib/live/mount/medium", "/run/initramfs/live", "/run/archiso/bootmnt"
+    };
 
-    public static bool IsProtectedSystemDrive(UsbTargetInfo target)
+    public static bool IsProtectedSystemDrive(UsbTargetInfo target) =>
+        IsProtectedSystemDrive(target, Environment.GetEnvironmentVariable("SystemDrive"));
+
+    /// <param name="systemDrive">The drive Windows runs from, such as "D:"; C: is refused regardless.</param>
+    public static bool IsProtectedSystemDrive(UsbTargetInfo target, string? systemDrive)
     {
         if (target.RootPath.StartsWith('/'))
         {
@@ -118,7 +126,9 @@ public static class UsbTargetSafety
             ? target.RootPath.Trim().TrimEnd('\\', ':')
             : target.DriveLetter.Trim().TrimEnd(':');
 
-        return string.Equals(driveLetter, "C", StringComparison.OrdinalIgnoreCase);
+        return string.Equals(driveLetter, "C", StringComparison.OrdinalIgnoreCase) ||
+               (!string.IsNullOrWhiteSpace(systemDrive) &&
+                string.Equals(driveLetter, systemDrive.TrimEnd('\\', ':'), StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>True for "/" and for system directories or anything mounted beneath them.</summary>

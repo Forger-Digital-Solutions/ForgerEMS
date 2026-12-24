@@ -75,7 +75,12 @@ public static class LsblkParser
 
     private const string EfiPartitionType = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
 
-    private static readonly string[] SystemMountPoints = { "/", "/boot", "/boot/efi", "/efi", "/home", "/usr", "/var", "[SWAP]" };
+    // The live-session paths are where Debian, Ubuntu, Fedora and Arch mount the medium they booted from.
+    private static readonly string[] SystemMountPoints =
+    {
+        "/", "/boot", "/boot/efi", "/efi", "/home", "/usr", "/var", "[SWAP]",
+        "/cdrom", "/run/live/medium", "/lib/live/mount/medium", "/run/initramfs/live", "/run/archiso/bootmnt"
+    };
 
     public static IReadOnlyList<LinuxVolume> Parse(string json)
     {

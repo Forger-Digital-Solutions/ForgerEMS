@@ -291,14 +291,14 @@ public sealed class UsbDetectionService : IUsbDetectionService
                         $isPreferredUsbTarget = $hasVentoyCompanionEfiPartition -and $diskHasLargeDataPartition -and -not $isEfiSystemPartition -and $partitionSizeBytes -ge 10GB
 
                         $isLikelyUsb = ($logicalDisk.DriveType -eq 2) -or ($busType -eq 'USB') -or ($pnpDeviceId -match 'USBSTOR|VID_[0-9A-F]{4}')
-                        $isProtectedSystemDrive = ($driveLetter -ieq 'C')
+                        $isProtectedSystemDrive = ($driveLetter -ieq 'C') -or ($driveLetter -ieq ([string]$env:SystemDrive).TrimEnd(':'))
                         if (-not $isLikelyUsb) {
                             continue
                         }
 
                         if ($isProtectedSystemDrive) {
                             $isSelectable = $false
-                            $warning = 'Blocked protected Windows system drive. C:\ can never be used by ForgerEMS.'
+                            $warning = 'Blocked protected Windows system drive. It can never be used by ForgerEMS.'
                         }
                         elseif ($isEfiSystemPartition -or $isUndersizedPartition) {
                             $isSelectable = $false
