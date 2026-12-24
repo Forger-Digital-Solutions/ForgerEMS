@@ -74,7 +74,7 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 | --- | --- |
 | Pull request | [#18](https://github.com/Forger-Digital-Solutions/forger-digital-solutions.github.io/pull/18), draft |
 | Changed | ForgerEMS page rebuilt; release facts across the site read from one file; sync script; dependency fix |
-| Checks | Running in CI |
+| Checks | On GitHub: security gate, unit tests, production build and browser certification pass. Locally: 1100 of 1100 tests |
 | Browser checks (Chromium, 360 to 1920 px) | No overflow, console errors or serious accessibility findings; all images load |
 | Downloads | The current preview's two files were downloaded and match the site's SHA-256. The new files do not exist yet. |
 | Deployment | Not deployed |
