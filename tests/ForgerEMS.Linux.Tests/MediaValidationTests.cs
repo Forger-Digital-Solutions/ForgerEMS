@@ -68,6 +68,46 @@ public sealed class MediaValidationTests
         Assert.Empty(Directory.EnumerateFiles(folder.Path, "*", SearchOption.AllDirectories));
     }
 
+    // A counterfeit drive accepts writes past its real capacity by wrapping them onto earlier
+    // ones. Reading each sample back straight after writing it can never see that.
+    [Theory]
+    [InlineData(DriveValidationMode.QuickSafeCheck)]
+    [InlineData(DriveValidationMode.FullFreeSpaceValidation)]
+    public async Task Validator_Fails_WhenALaterWriteOverwritesAnEarlierSample(DriveValidationMode mode)
+    {
+        using var folder = new TempFolder();
+        var target = new UsbTargetInfo
+        {
+            RootPath = folder.Path,
+            Label = "TEST",
+            FileSystem = "exfat",
+            TotalBytes = 32_000_000_000,
+            FreeBytes = 200L * 1024 * 1024,
+            IsLikelyUsb = true,
+            IsRemovableMedia = true
+        };
+        var damaged = false;
+
+        var result = await new DriveValidationService().RunAsync(
+            target,
+            new DriveValidationOptions { Mode = mode },
+            onProgress: progress =>
+            {
+                if (damaged || progress.Phase != DriveValidationPhase.WritingSample || progress.SampleIndex < 3)
+                {
+                    return;
+                }
+
+                var first = Directory.EnumerateFiles(folder.Path, "sample-000-*", SearchOption.AllDirectories).Single();
+                using var stream = new FileStream(first, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+                stream.Write(new byte[4096]);
+                damaged = true;
+            });
+
+        Assert.True(damaged, "the test did not get to overwrite the first sample");
+        Assert.Equal(DriveValidationStatus.Failed, result.Status);
+    }
+
     [Fact]
     public async Task Validator_RefusesASystemMountPoint()
     {

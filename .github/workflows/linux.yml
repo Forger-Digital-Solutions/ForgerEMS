@@ -47,6 +47,9 @@ jobs:
       - name: Test
         run: dotnet test ForgerEMS.Linux.sln -c Release --no-build
 
+      - name: Drive features on virtual disks, honest and fake-capacity
+        run: tools/ci/test-virtual-usb.sh
+
       - name: Package (tar.gz, deb, AppImage)
         env:
           LABEL: ${{ inputs.prerelease_label }}

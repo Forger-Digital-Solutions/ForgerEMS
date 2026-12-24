@@ -31,9 +31,9 @@ public sealed class DrivesPage : PageViewModel
     {
         ValidationChoices = new[]
         {
-            new ValidationChoice(DriveValidationMode.QuickSafeCheck, "Quick check", "A few small samples. About a minute."),
-            new ValidationChoice(DriveValidationMode.SampledCapacityCheck, "Sampled capacity", "Larger samples spread across free space."),
-            new ValidationChoice(DriveValidationMode.FullFreeSpaceValidation, "Full free space", "Writes and reads back a large share of free space. Slow.")
+            new ValidationChoice(DriveValidationMode.QuickSafeCheck, "Quick check", "A few MB. Finds errors, not fake capacity."),
+            new ValidationChoice(DriveValidationMode.SampledCapacityCheck, "Sampled check", "Tens of MB. Finds errors, not fake capacity."),
+            new ValidationChoice(DriveValidationMode.FullFreeSpaceValidation, "Full capacity test", "Fills all free space. Reveals fake capacity. Can take hours.")
         };
         _validationChoice = ValidationChoices[0];
 
@@ -265,7 +265,10 @@ public sealed class DrivesPage : PageViewModel
         var choice = ValidationChoice;
         var confirmed = await App.ConfirmAsync(
             $"Validate {Volume.DisplayName}?",
-            $"ForgerEMS writes temporary test files into free space in {DriveValidationTargetSafety.TempFolderName}, reads them back and removes them. Your files are not changed.",
+            choice.Mode == DriveValidationMode.FullFreeSpaceValidation
+                ? $"ForgerEMS fills all free space with test files in {DriveValidationTargetSafety.TempFolderName}, reads them back and removes them. This can take hours. " +
+                  "If the drive is fake, writing this much can damage files already on it, so copy anything you need off it first."
+                : $"ForgerEMS writes temporary test files into free space in {DriveValidationTargetSafety.TempFolderName}, reads them back and removes them. Your files are not changed.",
             "Start " + choice.Name.ToLowerInvariant());
         if (!confirmed)
         {
