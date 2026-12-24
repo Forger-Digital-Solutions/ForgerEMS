@@ -1,7 +1,21 @@
 # ForgerEMS v1.3.1
 
-A fix for the drive validator, which could not detect a fake-capacity drive in
-any earlier version, for Windows and Linux.
+Safety fixes for Windows and Linux: earlier versions could delete or overwrite
+files on a USB drive, and could not detect a fake-capacity drive.
+
+## Your files on the drive are now left alone
+
+`v1.3.0-preview.1` and `v1.2.4-preview.1` could delete or overwrite files during
+Setup USB and Update Toolkit. See
+[what happened and how to recover](https://github.com/Forger-Digital-Solutions/ForgerEMS/blob/main/docs/DATA_SAFETY.md).
+
+- Setup USB no longer deletes `README.txt`, renames a `Docs` folder, or
+  overwrites `README.txt` files under `Drivers` that ForgerEMS did not write.
+- Setup USB and Update Toolkit no longer move or delete your files in `_logs` and
+  `_reports`, or overwrite your `README.html`.
+- ForgerEMS does not write or delete through a link or junction on the drive.
+- The drive Windows runs from, and the stick a Linux live system booted from,
+  are not offered as targets.
 
 ## Fixed
 
@@ -9,6 +23,8 @@ any earlier version, for Windows and Linux.
   Each sample was read back before a later write could overwrite it. All samples
   are now written first and read back afterwards, and Full Free-Space Validation
   fills the free space. Re-test drives you checked with an earlier version.
+- A drive that fills up during the full test is reported as partly tested, not as
+  a bad drive.
 - A preview build now knows it is a preview, so it is offered the stable release
   of the same number.
 
