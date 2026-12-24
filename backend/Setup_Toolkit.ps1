@@ -288,7 +288,15 @@ function Move-LegacyDocsFolderIfSafe {
     $docsPath = Join-Path $Root "_docs"
 
     if ((Test-Path -LiteralPath $legacyDocsPath -PathType Container) -and -not (Test-Path -LiteralPath $docsPath)) {
-        if ($PSCmdlet.ShouldProcess($legacyDocsPath, "Rename legacy Docs folder to _docs")) {
+        # "Docs" is an ordinary name. Rename it only when everything in it is ours.
+        $others = @(
+            Get-ChildItem -LiteralPath $legacyDocsPath -Recurse -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.PSIsContainer -or $_.Name -notlike "ForgerEMS*" }
+        )
+        if ($others.Count -gt 0) {
+            Write-Log "Kept the Docs folder as it is: it holds files ForgerEMS did not write." "INFO"
+        }
+        elseif ($PSCmdlet.ShouldProcess($legacyDocsPath, "Rename legacy Docs folder to _docs")) {
             Rename-Item -LiteralPath $legacyDocsPath -NewName "_docs" -ErrorAction Stop
             Write-Log "Renamed legacy Docs folder to _docs." "OK"
         }
@@ -1842,7 +1850,7 @@ function Remove-LegacyGeneratedTree {
     }
 
     $unexpectedFiles = @(
-        Get-ChildItem -LiteralPath $Path -Recurse -File -ErrorAction SilentlyContinue |
+        Get-ChildItem -LiteralPath $Path -Recurse -File -Force -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -notin $AllowedFileNames }
     )
 
@@ -1852,7 +1860,7 @@ function Remove-LegacyGeneratedTree {
     }
 
     $unexpectedDirectories = @(
-        Get-ChildItem -LiteralPath $Path -Recurse -Directory -ErrorAction SilentlyContinue |
+        Get-ChildItem -LiteralPath $Path -Recurse -Directory -Force -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -notin $AllowedDirectoryNames }
     )
 
@@ -1862,6 +1870,22 @@ function Remove-LegacyGeneratedTree {
     }
 
     return Remove-PathIfPresent -Path $Path -Description $Description -Recurse
+}
+
+function Remove-LegacyGeneratedReadme {
+    param([Parameter(Mandatory)][string]$Path)
+
+    # An early build wrote README.txt to the drive root. Only that file is ours to remove;
+    # anything else with that name belongs to the drive's owner.
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        return
+    }
+
+    if (-not (@(Get-Content -LiteralPath $Path -TotalCount 5) -cmatch '^\s*FORGEREMS TECHBENCH USB\s*$')) {
+        return
+    }
+
+    Remove-PathIfPresent -Path $Path -Description "Remove legacy generated README.txt" | Out-Null
 }
 
 function Test-InteractivePromptAvailable {
@@ -2319,7 +2343,7 @@ else {
     Write-Log "Would write README: $readmePath" "INFO"
 }
 
-Remove-PathIfPresent -Path $legacyReadmePath -Description "Remove legacy generated README.txt" | Out-Null
+Remove-LegacyGeneratedReadme -Path $legacyReadmePath
 
 $bootstrapNotes = @"
 ForgerEMS Bootstrap Notes
