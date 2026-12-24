@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ForgerEMS.Linux.ViewModels"
+             x:Class="ForgerEMS.Linux.Views.SettingsView"
+             x:DataType="vm:SettingsPage">
+  <StackPanel Spacing="16" MaxWidth="760" HorizontalAlignment="Left">
+    <Border Classes="panel">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="h2" Text="Updates" />
+        <TextBlock Classes="secondary" Text="{Binding Version}" />
+        <CheckBox Content="Check for updates when ForgerEMS starts" IsChecked="{Binding CheckOnStart}" />
+        <CheckBox Content="Include beta and release candidate versions" IsChecked="{Binding IncludePrereleases}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Check now" Command="{Binding CheckCommand}" />
+          <Button Classes="primary" Content="Open release page" Command="{Binding OpenReleaseCommand}"
+                  IsVisible="{Binding UpdateAvailable}" />
+        </StackPanel>
+        <TextBlock Classes="secondary" Text="{Binding UpdateText}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="panel">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="h2" Text="Stored on this computer" />
+        <Grid ColumnDefinitions="100,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+          <TextBlock Classes="muted" Text="Preferences" />
+          <SelectableTextBlock Grid.Column="1" Classes="mono" Text="{Binding ConfigPath}" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" Grid.Row="1" Text="Verification" />
+          <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="mono" Text="{Binding DataPath}" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" Grid.Row="2" Text="Log file" />
+          <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="mono" Text="{Binding LogPath}" TextWrapping="Wrap" />
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Open data folder" Command="{Binding OpenDataCommand}" />
+          <Button Content="Open log folder" Command="{Binding OpenLogsCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="panel">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="h2" Text="Help and legal" />
+        <WrapPanel>
+          <Button Margin="0,0,8,8" Content="About" CommandParameter="About" Command="{Binding DocumentCommand}" />
+          <Button Margin="0,0,8,8" Content="FAQ" CommandParameter="FAQ" Command="{Binding DocumentCommand}" />
+          <Button Margin="0,0,8,8" Content="Terms of Use" CommandParameter="Terms of Use" Command="{Binding DocumentCommand}" />
+          <Button Margin="0,0,8,8" Content="Privacy" CommandParameter="Privacy" Command="{Binding DocumentCommand}" />
+          <Button Margin="0,0,8,8" Content="Legal notices" CommandParameter="Legal notices" Command="{Binding DocumentCommand}" />
+          <Button Margin="0,0,8,8" Content="Third-party notices" CommandParameter="Third-party notices" Command="{Binding DocumentCommand}" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

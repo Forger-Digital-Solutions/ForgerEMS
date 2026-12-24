@@ -1,0 +1,103 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ForgerEMS.Linux.ViewModels"
+             xmlns:p="using:ForgerEMS.Linux.Platform"
+             xmlns:views="using:ForgerEMS.Linux.Views"
+             x:Class="ForgerEMS.Linux.Views.DrivesView"
+             x:DataType="vm:DrivesPage">
+  <Grid ColumnDefinitions="280,16,*">
+
+    <StackPanel Spacing="8">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Rescan" Command="{Binding RefreshCommand}" />
+        <TextBlock Classes="h2" Text="Detected" VerticalAlignment="Center" />
+      </DockPanel>
+      <Border Classes="panel" IsVisible="{Binding HasNoVolumes}">
+        <StackPanel Spacing="6">
+          <TextBlock Text="No removable drives" FontWeight="SemiBold" />
+          <TextBlock Classes="secondary" Text="Connect a USB drive. System disks are never listed here." />
+          <TextBlock Classes="secondary" Text="{Binding App.DriveError}" Foreground="{DynamicResource ProblemBrush}" />
+        </StackPanel>
+      </Border>
+      <ListBox ItemsSource="{Binding App.Volumes}" SelectedItem="{Binding App.SelectedVolume}"
+               AutomationProperties.Name="Detected drives">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="p:LinuxVolume">
+            <StackPanel>
+              <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Classes="muted" Text="{Binding SizeBytes, Converter={x:Static views:Converters.Bytes}}" />
+                <TextBlock Classes="muted" Text="{Binding FileSystem}" />
+                <TextBlock Classes="muted" Text="{Binding PartitionName}" />
+              </StackPanel>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </StackPanel>
+
+    <StackPanel Grid.Column="2" Spacing="16" IsVisible="{Binding HasVolume}">
+      <Border Classes="panel">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="h2" Text="{Binding Volume.DisplayName}" />
+          <Border Classes="callout" BorderBrush="{Binding SafetyKind, Converter={x:Static views:Converters.Status}}">
+            <TextBlock Text="{Binding SafetyText}" TextWrapping="Wrap" />
+          </Border>
+          <ItemsControl ItemsSource="{Binding Details}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="p:InfoRow">
+                <Grid ColumnDefinitions="110,*" Margin="0,2">
+                  <TextBlock Classes="muted" Text="{Binding Label}" />
+                  <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <WrapPanel>
+            <Button Margin="0,0,8,8" Classes="primary" Content="Mount" Command="{Binding MountCommand}" IsVisible="{Binding NeedsMount}" />
+            <Button Margin="0,0,8,8" Classes="primary" Content="Use for toolkit" Command="{Binding UseForToolkitCommand}" />
+            <Button Margin="0,0,8,8" Content="Open folder" Command="{Binding OpenCommand}" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="panel">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="h2" Text="Speed check" />
+          <TextBlock Classes="secondary" Text="Writes a temporary file, times writing and reading it, then removes it." />
+          <Button Content="Run speed check" Command="{Binding BenchmarkCommand}" />
+          <TextBlock Classes="h2" Text="Capacity validation" Margin="0,8,0,0" />
+          <TextBlock Classes="secondary" Text="Looks for counterfeit or failing media by writing test data into free space and reading it back. Advisory, not a guarantee." />
+          <WrapPanel>
+            <ComboBox Margin="0,0,8,8" ItemsSource="{Binding ValidationChoices}" SelectedItem="{Binding ValidationChoice}" MinWidth="200"
+                      AutomationProperties.Name="Validation depth">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:ValidationChoice">
+                  <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Margin="0,0,8,8" Content="Validate" Command="{Binding ValidateCommand}" />
+          </WrapPanel>
+          <TextBlock Classes="muted" Text="{Binding ValidationChoice.Detail}" />
+
+          <StackPanel Spacing="6" IsVisible="{Binding IsBusy}">
+            <ProgressBar Value="{Binding Progress}" IsIndeterminate="{Binding IsProgressUnknown}" />
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding CancelCommand}" />
+              <TextBlock Classes="secondary" Text="{Binding OperationText}" VerticalAlignment="Center" />
+            </DockPanel>
+          </StackPanel>
+
+          <Border Classes="callout" IsVisible="{Binding HasResult}"
+                  BorderBrush="{Binding ResultKind, Converter={x:Static views:Converters.Status}}">
+            <StackPanel Spacing="4">
+              <TextBlock Text="{Binding ResultTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Classes="secondary" Text="{Binding ResultDetail}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </Grid>
+</UserControl>

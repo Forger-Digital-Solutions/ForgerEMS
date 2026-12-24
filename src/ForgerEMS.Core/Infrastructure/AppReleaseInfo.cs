@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace VentoyToolkitSetup.Wpf.Infrastructure;
 
-internal static class AppReleaseInfo
+public static class AppReleaseInfo
 {
     /// <summary>Semantic version for update checks and diagnostics (assembly informational version sourced from VERSION).</summary>
     public static string Version { get; } =

@@ -1,0 +1,465 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using ForgerEMS.Core.Toolkit;
+using VentoyToolkitSetup.Wpf.Infrastructure;
+using VentoyToolkitSetup.Wpf.Models;
+
+namespace ForgerEMS.Linux.ViewModels;
+
+public sealed class CategoryOption : ObservableObject
+{
+    private bool _isSelected;
+    private readonly Action _changed;
+
+    public CategoryOption(ToolkitCategory category, int itemCount, bool selected, Action changed)
+    {
+        Id = category.Id;
+        Name = category.DisplayName;
+        Required = category.Required;
+        ItemCount = itemCount;
+        _isSelected = selected || category.Required;
+        _changed = changed;
+    }
+
+    public string Id { get; }
+    public string Name { get; }
+    public bool Required { get; }
+    public bool CanChange => !Required;
+    public int ItemCount { get; }
+    public string CountText => ItemCount == 0 ? "folders and notes" : ItemCount == 1 ? "1 item" : $"{ItemCount} items";
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (SetProperty(ref _isSelected, value || Required))
+            {
+                _changed();
+            }
+        }
+    }
+}
+
+public sealed class ToolkitRow
+{
+    public ToolkitRow(ToolkitItem item, ToolkitItemState? state, string detail, long size)
+    {
+        Item = item;
+        State = state;
+        Detail = detail;
+        SizeText = size > 0 && item.Kind == ToolkitItemKind.ManagedFile ? UsbTargetInfo.FormatBytes(size) : string.Empty;
+    }
+
+    public ToolkitItem Item { get; }
+    public ToolkitItemState? State { get; }
+    public string Name => Item.Name;
+    public string Detail { get; }
+    public string SizeText { get; }
+    public string TypeText => Item.Kind == ToolkitItemKind.ManagedFile ? "Download" : "Shortcut";
+    public string Destination => Item.Destination.Replace('\\', '/');
+
+    public string StateText => State switch
+    {
+        null => "Not checked",
+        ToolkitItemState.Verified => "Verified",
+        ToolkitItemState.Unverified => "Unverified",
+        ToolkitItemState.Damaged => "Damaged",
+        ToolkitItemState.Missing => "Missing",
+        ToolkitItemState.ShortcutPresent => "Added",
+        ToolkitItemState.ShortcutMissing => "Not added",
+        _ => "Blocked"
+    };
+
+    public StatusKind Kind => State switch
+    {
+        ToolkitItemState.Verified or ToolkitItemState.ShortcutPresent => StatusKind.Good,
+        ToolkitItemState.Unverified => StatusKind.Attention,
+        ToolkitItemState.Damaged or ToolkitItemState.Blocked => StatusKind.Problem,
+        _ => StatusKind.Neutral
+    };
+}
+
+public sealed class ToolkitPage : PageViewModel
+{
+    private CancellationTokenSource? _operation;
+    private ToolkitHealthReport? _report;
+    private bool _isBusy;
+    private double _progress;
+    private string _operationText = string.Empty;
+    private string _filter = string.Empty;
+    private bool _onlyMissing;
+    private ToolkitRow? _selectedRow;
+
+    public ToolkitPage(AppContextViewModel app)
+        : base(app, "Toolkit", "Build a technician USB layout and check what is on it.", "IconToolkit")
+    {
+        var manifest = app.Services.Manifest;
+        if (manifest is not null)
+        {
+            var saved = app.Services.Preferences.Current.Categories;
+            foreach (var category in manifest.Categories.Where(c => c.Id != "forgerems-portable"))
+            {
+                var count = manifest.Items.Count(i => i.CategoryId == category.Id);
+                var selected = saved.Length > 0 ? saved.Contains(category.Id) : category.DefaultIncluded;
+                Categories.Add(new CategoryOption(category, count, selected, OnCategoriesChanged));
+            }
+        }
+
+        ChooseFolderCommand = new AsyncCommand(ChooseFolderAsync, app.Report, () => !IsBusy);
+        OpenFolderCommand = new AsyncCommand(() => app.OpenAsync(app.ToolkitFolder), app.Report, () => HasFolder);
+        CheckCommand = new AsyncCommand(() => InspectAsync(fullVerify: false), app.Report, () => CanRun);
+        FullVerifyCommand = new AsyncCommand(() => InspectAsync(fullVerify: true), app.Report, () => CanRun);
+        BuildCommand = new AsyncCommand(BuildAsync, app.Report, () => CanRun);
+        DownloadCommand = new AsyncCommand(DownloadAsync, app.Report, () => CanRun && app.Services.Downloader is not null);
+        OpenVendorCommand = new AsyncCommand(() => app.OpenAsync(SelectedRow!.Item.Url), app.Report, () => SelectedRow is not null);
+        CancelCommand = new Command(() => _operation?.Cancel(), () => IsBusy);
+
+        app.ToolkitFolderChanged += (_, _) => Reset();
+        RebuildRows();
+    }
+
+    public AsyncCommand ChooseFolderCommand { get; }
+    public AsyncCommand OpenFolderCommand { get; }
+    public AsyncCommand CheckCommand { get; }
+    public AsyncCommand FullVerifyCommand { get; }
+    public AsyncCommand BuildCommand { get; }
+    public AsyncCommand DownloadCommand { get; }
+    public AsyncCommand OpenVendorCommand { get; }
+    public Command CancelCommand { get; }
+
+    public ObservableCollection<CategoryOption> Categories { get; } = new();
+    public ObservableCollection<ToolkitRow> Rows { get; } = new();
+
+    public string Folder => App.ToolkitFolder;
+    public bool HasFolder => Folder.Length > 0 && Directory.Exists(Folder);
+    public string FolderText => Folder.Length == 0 ? "No folder chosen" : Folder;
+    public string FolderHint =>
+        Folder.Length == 0 ? "Choose a mounted USB drive or any folder to stage a toolkit."
+        : !Directory.Exists(Folder) ? "This folder is not available. Reconnect the drive or choose another."
+        : "ForgerEMS only adds files here. It does not format or delete.";
+
+    private bool CanRun => !IsBusy && HasFolder && App.Services.Manifest is not null;
+
+    public string CatalogError => App.Services.CatalogError ?? string.Empty;
+    public bool HasCatalogError => CatalogError.Length > 0;
+
+    public ToolkitRow? SelectedRow
+    {
+        get => _selectedRow;
+        set
+        {
+            if (SetProperty(ref _selectedRow, value))
+            {
+                OnPropertyChanged(nameof(HasSelectedRow));
+                OpenVendorCommand.Refresh();
+            }
+        }
+    }
+
+    public bool HasSelectedRow => SelectedRow is not null;
+
+    public string Filter
+    {
+        get => _filter;
+        set
+        {
+            if (SetProperty(ref _filter, value ?? string.Empty))
+            {
+                RebuildRows();
+            }
+        }
+    }
+
+    public bool OnlyMissing
+    {
+        get => _onlyMissing;
+        set
+        {
+            if (SetProperty(ref _onlyMissing, value))
+            {
+                RebuildRows();
+            }
+        }
+    }
+
+    public bool HasNoRows => Rows.Count == 0;
+    public string EmptyText => Categories.All(c => !c.IsSelected) ? "Select at least one category."
+        : OnlyMissing && _report is null ? "Run a check to see what is missing."
+        : "No items match.";
+
+    public string Verdict => _report?.Verdict ?? "Not checked";
+
+    public StatusKind VerdictKind => _report is null ? StatusKind.Neutral
+        : _report.Count(ToolkitItemState.Damaged) > 0 ? StatusKind.Problem
+        : _report.Verdict == "Complete" ? StatusKind.Good : StatusKind.Attention;
+
+    public string CountsText => _report is null
+        ? $"{Rows.Count} items listed"
+        : $"{_report.Count(ToolkitItemState.Verified)} verified · {_report.Count(ToolkitItemState.Unverified)} unverified · " +
+          $"{_report.Count(ToolkitItemState.Missing)} downloads missing · {_report.Count(ToolkitItemState.ShortcutMissing)} shortcuts not added";
+
+    public string LastCheckedText => _report is null
+        ? string.Empty
+        : $"{(_report.FullVerify ? "Full verify" : "Quick check")} at {_report.ScannedAt:t}";
+
+    public bool IsBusy
+    {
+        get => _isBusy;
+        private set
+        {
+            if (SetProperty(ref _isBusy, value))
+            {
+                RefreshCommands();
+            }
+        }
+    }
+
+    public double Progress
+    {
+        get => _progress;
+        private set => SetProperty(ref _progress, value);
+    }
+
+    public string OperationText
+    {
+        get => _operationText;
+        private set => SetProperty(ref _operationText, value);
+    }
+
+    public override void Activate()
+    {
+        OnPropertyChanged(nameof(HasFolder));
+        OnPropertyChanged(nameof(FolderHint));
+        RefreshCommands();
+    }
+
+    private IReadOnlyList<string> SelectedCategories => Categories.Where(c => c.IsSelected).Select(c => c.Id).ToList();
+
+    private void OnCategoriesChanged()
+    {
+        App.SavePreferences(App.Services.Preferences.Current with { Categories = SelectedCategories.ToArray() });
+        _report = null;
+        RebuildRows();
+    }
+
+    private void Reset()
+    {
+        _report = null;
+        RebuildRows();
+        OnPropertyChanged(nameof(Folder));
+        OnPropertyChanged(nameof(HasFolder));
+        OnPropertyChanged(nameof(FolderText));
+        OnPropertyChanged(nameof(FolderHint));
+        RefreshCommands();
+    }
+
+    private void RebuildRows()
+    {
+        Rows.Clear();
+        SelectedRow = null;
+        var manifest = App.Services.Manifest;
+        if (manifest is not null)
+        {
+            var selected = SelectedCategories;
+            var health = _report?.Items.ToDictionary(h => h.Item);
+            foreach (var item in manifest.Items.Where(i => selected.Contains(i.CategoryId))
+                         .OrderBy(i => i.Kind).ThenBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase))
+            {
+                ToolkitItemHealth? found = null;
+                health?.TryGetValue(item, out found);
+
+                if (Filter.Length > 0 && !item.Name.Contains(Filter, StringComparison.CurrentCultureIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (OnlyMissing && found?.State is not (ToolkitItemState.Missing or ToolkitItemState.ShortcutMissing or ToolkitItemState.Damaged))
+                {
+                    continue;
+                }
+
+                Rows.Add(new ToolkitRow(item, found?.State, found?.Detail ?? item.Description, found?.SizeBytes ?? 0));
+            }
+        }
+
+        OnPropertyChanged(nameof(HasNoRows));
+        OnPropertyChanged(nameof(EmptyText));
+        OnPropertyChanged(nameof(Verdict));
+        OnPropertyChanged(nameof(VerdictKind));
+        OnPropertyChanged(nameof(CountsText));
+        OnPropertyChanged(nameof(LastCheckedText));
+    }
+
+    private void RefreshCommands()
+    {
+        ChooseFolderCommand.Refresh();
+        OpenFolderCommand.Refresh();
+        CheckCommand.Refresh();
+        FullVerifyCommand.Refresh();
+        BuildCommand.Refresh();
+        DownloadCommand.Refresh();
+        CancelCommand.Refresh();
+    }
+
+    private async Task ChooseFolderAsync()
+    {
+        if (App.Dialogs is null)
+        {
+            return;
+        }
+
+        var chosen = await App.Dialogs.PickFolderAsync("Choose the toolkit drive or folder", Folder);
+        if (chosen is null)
+        {
+            return;
+        }
+
+        if (UsbTargetSafety.IsProtectedUnixMountPoint(chosen))
+        {
+            App.Log.Error($"{chosen} is part of the running system and cannot be a toolkit folder.");
+            return;
+        }
+
+        App.ToolkitFolder = chosen;
+    }
+
+    private async Task InspectAsync(bool fullVerify)
+    {
+        using var operation = Begin(fullVerify ? "Verifying files" : "Checking the drive");
+        var progress = new Progress<(int Done, int Total, string Name)>(update =>
+        {
+            Progress = update.Total == 0 ? 0 : 100.0 * update.Done / update.Total;
+            OperationText = $"Checking {update.Name}";
+        });
+        try
+        {
+            var root = Folder;
+            var categories = SelectedCategories;
+            _report = await Task.Run(() => ToolkitInspector.InspectAsync(
+                App.Services.Manifest!, root, categories, App.Services.Verification, fullVerify, progress, operation.Token));
+            RebuildRows();
+            App.Log.Add($"Toolkit check: {_report.Verdict}. {CountsText}",
+                _report.Count(ToolkitItemState.Damaged) > 0 ? LogSeverity.Error : LogSeverity.Info);
+        }
+        catch (OperationCanceledException)
+        {
+            App.Log.Info("Toolkit check cancelled.");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task BuildAsync()
+    {
+        var root = Folder;
+        var categories = SelectedCategories;
+        var confirmed = await App.ConfirmAsync(
+            "Add the toolkit layout?",
+            $"Folders, notes and official-page shortcuts for {categories.Count} categories will be added to:\n{root}\n\nExisting files are left as they are.",
+            "Add layout");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        using var operation = Begin("Adding folders and shortcuts");
+        try
+        {
+            var result = await Task.Run(() => ToolkitBuilder.BuildLayout(App.Services.Manifest!, root, categories, operation.Token));
+            foreach (var error in result.Errors)
+            {
+                App.Log.Warning(error);
+            }
+
+            App.Log.Success($"Added {result.FoldersCreated} folders, {result.ReadmesWritten} notes and {result.ShortcutsWritten} shortcuts.");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        await InspectAsync(fullVerify: false);
+    }
+
+    private async Task DownloadAsync()
+    {
+        var root = Folder;
+        var categories = SelectedCategories;
+        var missing = App.Services.Manifest!.Items
+            .Where(i => i.Kind == ToolkitItemKind.ManagedFile && categories.Contains(i.CategoryId))
+            .Where(i => ToolkitPaths.TryResolve(root, i.Destination, out var path, out _) && !File.Exists(path))
+            .ToList();
+        if (missing.Count == 0)
+        {
+            App.Log.Info("No downloads are missing for the selected categories.");
+            return;
+        }
+
+        var confirmed = await App.ConfirmAsync(
+            $"Download {missing.Count} missing {(missing.Count == 1 ? "item" : "items")}?",
+            "Files come from the official vendor and are kept only if their SHA-256 matches the vendor's published value. " +
+            "Some are several gigabytes. Items without a verifiable source get a shortcut to the official page instead.",
+            "Download");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        using var operation = Begin("Downloading");
+        var done = 0;
+        var failed = 0;
+        try
+        {
+            foreach (var item in missing)
+            {
+                operation.Token.ThrowIfCancellationRequested();
+                Progress = 100.0 * done / missing.Count;
+                OperationText = $"Downloading {item.Name} ({done + 1} of {missing.Count})";
+                var report = await Task.Run(() => App.Services.Downloader!.DownloadAsync(item, root, operation.Token));
+                done++;
+                switch (report.Outcome)
+                {
+                    case ManagedDownloadOutcome.Downloaded:
+                        App.Log.Success($"{item.Name}: {report.Detail}");
+                        break;
+                    case ManagedDownloadOutcome.Failed:
+                        failed++;
+                        App.Log.Error($"{item.Name}: {report.Detail}");
+                        break;
+                    default:
+                        App.Log.Warning($"{item.Name}: {report.Detail}");
+                        break;
+                }
+            }
+
+            App.Log.Add($"Downloads finished. {failed} failed.", failed == 0 ? LogSeverity.Success : LogSeverity.Warning);
+        }
+        catch (OperationCanceledException)
+        {
+            App.Log.Info($"Downloads cancelled after {done} of {missing.Count}.");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        await InspectAsync(fullVerify: false);
+    }
+
+    private CancellationTokenSource Begin(string text)
+    {
+        _operation = new CancellationTokenSource();
+        Progress = 0;
+        OperationText = text;
+        IsBusy = true;
+        return _operation;
+    }
+}

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using ForgerEMS.Core.Toolkit;
 using VentoyToolkitSetup.Wpf.Models;
 
 namespace VentoyToolkitSetup.Wpf.Services;
@@ -61,8 +62,9 @@ public static class DriverHubUsbShortcutService
         try
         {
             var rootFullPath = Path.GetFullPath(usbRoot);
-            var candidate = Path.GetFullPath(Path.Combine(rootFullPath, entry.UsbShortcutRelativePath));
-            if (!IsInsideRoot(rootFullPath, candidate))
+            // Catalog paths are written Windows-style; this also splits them correctly on
+            // Linux and refuses to write through a link that leads off the drive.
+            if (!ToolkitPaths.TryResolve(rootFullPath, entry.UsbShortcutRelativePath, out var candidate, out _))
             {
                 return DriverHubShortcutResult.Failure("Shortcut path escaped the USB root.");
             }

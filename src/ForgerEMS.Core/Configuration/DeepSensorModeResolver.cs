@@ -119,6 +119,12 @@ public static class DeepSensorModeResolver
 
     private static string? ReadInstallDefault(Action<string>? warningSink)
     {
+        // The installer default is a Windows registry value; other platforms have none.
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
         try
         {
             using var key = Registry.LocalMachine.OpenSubKey(RegistrySubKey, writable: false);

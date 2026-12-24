@@ -1,0 +1,123 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ForgerEMS.Linux.ViewModels"
+             xmlns:views="using:ForgerEMS.Linux.Views"
+             x:Class="ForgerEMS.Linux.Views.ToolkitView"
+             x:DataType="vm:ToolkitPage">
+  <StackPanel Spacing="16">
+
+    <Border Classes="callout" IsVisible="{Binding HasCatalogError}" BorderBrush="{DynamicResource ProblemBrush}">
+      <TextBlock Text="{Binding CatalogError}" TextWrapping="Wrap" />
+    </Border>
+
+    <Border Classes="panel">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Content="Open" Command="{Binding OpenFolderCommand}" />
+          <Button Content="Choose folder…" Command="{Binding ChooseFolderCommand}" />
+        </StackPanel>
+        <StackPanel Spacing="3" Margin="0,0,12,0">
+          <TextBlock Classes="muted" Text="Target" />
+          <SelectableTextBlock Text="{Binding FolderText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" Text="{Binding FolderHint}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border Classes="panel">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="h2" Text="Include" />
+        <ItemsControl ItemsSource="{Binding Categories}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Columns="2" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CategoryOption">
+              <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanChange}" Margin="0,0,16,0">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="muted" Text="{Binding CountText}" VerticalAlignment="Center" />
+                </StackPanel>
+              </CheckBox>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="panel">
+      <StackPanel Spacing="12">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
+            <TextBlock Text="{Binding Verdict}" FontWeight="SemiBold" HorizontalAlignment="Right"
+                       Foreground="{Binding VerdictKind, Converter={x:Static views:Converters.Status}}" />
+            <TextBlock Classes="muted" Text="{Binding LastCheckedText}" HorizontalAlignment="Right" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Classes="h2" Text="Contents" />
+            <TextBlock Classes="muted" Text="{Binding CountsText}" />
+          </StackPanel>
+        </DockPanel>
+
+        <WrapPanel>
+          <Button Margin="0,0,8,8" Classes="primary" Content="Check drive" Command="{Binding CheckCommand}" />
+          <Button Margin="0,0,8,8" Content="Full verify" Command="{Binding FullVerifyCommand}" />
+          <Button Margin="0,0,8,8" Content="Add layout…" Command="{Binding BuildCommand}" />
+          <Button Margin="0,0,8,8" Content="Download missing…" Command="{Binding DownloadCommand}" />
+        </WrapPanel>
+
+        <StackPanel Spacing="6" IsVisible="{Binding IsBusy}">
+          <ProgressBar Value="{Binding Progress}" />
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding CancelCommand}" />
+            <TextBlock Classes="secondary" Text="{Binding OperationText}" VerticalAlignment="Center" />
+          </DockPanel>
+        </StackPanel>
+
+        <DockPanel>
+          <CheckBox DockPanel.Dock="Right" Content="Only missing or damaged" IsChecked="{Binding OnlyMissing}" Margin="12,0,0,0" />
+          <TextBox Watermark="Filter by name" Text="{Binding Filter}" AutomationProperties.Name="Filter items by name" />
+        </DockPanel>
+
+        <Grid ColumnDefinitions="*,86,110,84" Margin="10,0,26,0">
+          <TextBlock Classes="muted" Text="Item" />
+          <TextBlock Classes="muted" Grid.Column="1" Text="Type" />
+          <TextBlock Classes="muted" Grid.Column="2" Text="State" />
+          <TextBlock Classes="muted" Grid.Column="3" Text="Size" HorizontalAlignment="Right" />
+        </Grid>
+        <TextBlock Classes="secondary" Text="{Binding EmptyText}" IsVisible="{Binding HasNoRows}" HorizontalAlignment="Center" />
+        <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" Height="320"
+                 BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="0,1,0,0"
+                 AutomationProperties.Name="Toolkit items">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ToolkitRow">
+              <Grid ColumnDefinitions="*,86,110,84">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Classes="muted" Text="{Binding TypeText}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Text="{Binding StateText}" VerticalAlignment="Center"
+                           Foreground="{Binding Kind, Converter={x:Static views:Converters.Status}}" />
+                <TextBlock Grid.Column="3" Classes="muted" Text="{Binding SizeText}" HorizontalAlignment="Right"
+                           VerticalAlignment="Center" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <Border Classes="callout" IsVisible="{Binding HasSelectedRow}">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Official page" Command="{Binding OpenVendorCommand}" VerticalAlignment="Center" />
+            <StackPanel Margin="0,0,12,0" Spacing="3">
+              <TextBlock Text="{Binding SelectedRow.Name}" FontWeight="SemiBold" />
+              <TextBlock Classes="secondary" Text="{Binding SelectedRow.Detail}" />
+              <SelectableTextBlock Classes="mono" Text="{Binding SelectedRow.Destination}" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextMutedBrush}" />
+              <TextBlock Classes="muted" Text="{Binding SelectedRow.Item.LicenseNote}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>
