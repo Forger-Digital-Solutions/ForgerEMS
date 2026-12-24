@@ -44,6 +44,7 @@ run_on() { # kind, scsi_debug parameters...
   sudo modprobe -r scsi_debug
 }
 
-run_on honest dev_size_mb=600
-# 1 GiB reported, 96 MiB real: writes past the real size wrap onto earlier ones.
-run_on counterfeit dev_size_mb=96 virtual_gb=1
+# The app treats volumes under 1 GiB as boot partitions, so both disks report more.
+run_on honest dev_size_mb=1200
+# 2 GiB reported, 96 MiB real: writes past the real size wrap onto earlier ones.
+run_on counterfeit dev_size_mb=96 virtual_gb=2
