@@ -1,0 +1,61 @@
+# Physical USB test for 1.3.1
+
+**Status: not run.** No computer with a USB port was available to the build
+session. Everything below is tested only on virtual drives in CI. Do not mark it
+passed until someone has done it.
+
+## Before you start
+
+- Use a spare USB stick with **nothing on it you need**. The full test writes all
+  its free space, and installing Ventoy erases it. 8 to 32 GB keeps it short.
+- **Unplug every other external drive.**
+- Write down the stick's size and volume name, and check both before each step
+  that writes. If they do not match, stop.
+- Get the candidate from the newest successful run of
+  [`stable-release`](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/workflows/stable-release.yml?query=branch%3Aclaude%2Fcharming-heisenberg-pvt4dl)
+  and check each file against its `CHECKSUMS` file.
+
+On the stick, create three files with any text of your own:
+`README.txt`, `Docs\notes.txt` and `Drivers\Audio\README.txt`. They must still
+say the same at the end.
+
+## Windows 10 or 11 (x64)
+
+| # | Do | Expect | Result |
+| --- | --- | --- | --- |
+| 1 | Run the installer over your current version | Top bar says 1.3.1; your settings are still there | |
+| 2 | Plug in the stick, then **USB Builder** > **Refresh USB Targets** | The stick is listed with the right letter and size. The drive Windows runs from (usually `C:`) cannot be selected | |
+| 3 | **Run Benchmark** | Write and read speeds; no `.forgerems-benchmark-*` file left | |
+| 4 | **Open Drive Validator** > **Sampled Check** | Passes, and says it cannot detect fake capacity | |
+| 5 | Validator > **Full Free-Space Validation** | Passes. Note how long it took. `.forgerems-drive-validator` is left empty or gone | |
+| 6 | Start the full test again and cancel halfway | It stops; no large files are left on the stick | |
+| 7 | Start it again, then copy a large file onto the stick while it runs | It does **not** say the drive failed. It says the stick ran out of space, or passes | |
+| 8 | **Setup USB** (stop it once the folders exist if you do not want the downloads) | The toolkit folders appear. Your three files are unchanged | |
+| 9 | **Verify Toolkit** | A result, no crash | |
+| 10 | Optional, **erases the stick**: **Prepare / Convert USB to Ventoy** | Ventoy2Disk shows the same size before you confirm. Afterwards the large partition is the one offered, not `VTOYEFI` | |
+| 11 | Pull the stick out during a speed check | An error message; the app keeps running | |
+| 12 | Uninstall | The program is gone; `%LOCALAPPDATA%\ForgerEMS` is kept | |
+
+## Linux
+
+Run `lsblk -o NAME,SIZE,MODEL,TRAN,RM,MOUNTPOINTS` first and note the stick's
+device name.
+
+| # | Do | Expect | Result |
+| --- | --- | --- | --- |
+| 1 | Install the `.deb`, or run the AppImage | It starts and says 1.3.1 | |
+| 2 | Plug in the stick, then **Rescan** | The stick is listed; your system disk is not | |
+| 3 | **Mount**, then **Run speed check** | Speeds; no test file left | |
+| 4 | **Validate** > **Full Free-Space Validation** | Passes; your three files are unchanged | |
+| 5 | If you can, boot a live USB and run the AppImage there | The stick you booted from is **not** listed | |
+
+## Fake-capacity drive
+
+Only if you already own one; do not buy one for this. Run **Full Free-Space
+Validation**: it must say the drive failed. So far this has been shown only on a
+virtual drive.
+
+## Record
+
+Date, Windows and Linux versions, stick make and size, and the result of each
+row. Attach screenshots of any row that does not match, and send the app's log.

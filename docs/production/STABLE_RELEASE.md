@@ -59,29 +59,21 @@ exportable certificate file, and requires the certificate name
 | --- | --- | --- |
 | 1 | All checks on the release commit pass | CI |
 | 2 | Every Windows and Linux file present, unchanged, correctly labelled | `tools/release/release_set.py`, run by every publishing path |
-| 3 | Windows: install, upgrade from 1.2.4 and 1.3.0-preview.1, uninstall, settings and reports kept | `windows-install-test.yml` on Server 2022, Server 2025, Windows 11 on Arm |
+| 3 | Windows: install, upgrade from 1.2.4 and 1.3.0-preview.1, uninstall, roll back, settings and reports kept | `windows-install-test.yml` on Server 2022, Server 2025, Windows 11 on Arm |
 | 4 | Linux: install and start on the listed distributions | `linux.yml` |
-| 5 | Drive features, including a fake-capacity drive | `tools/ci/test-virtual-usb.sh` (virtual drives) |
+| 5 | Drive features, including a fake-capacity drive and a nearly full one | `tools/ci/test-virtual-usb.sh` (Linux), `tools/ci/Test-SmallVolume.ps1` (Windows), both on virtual drives |
 | 6 | **A real USB stick on Windows and on Linux** | You |
 | 7 | **An x64 Windows 10 or 11 desktop** | You |
 | 8 | **Unsigned stable accepted** | You |
 
 CI results are recorded on the pull request.
 
-## Your checks (about 30 minutes)
+## Your checks
 
-Use a small USB stick with nothing on it you need: the full test writes all of
-it and can take an hour on 64 GB. Download the candidate from the artifacts of
-[this `stable-release` run](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51649760169)
-(kept until late January 2027).
-
-1. Windows 10 or 11 PC: run the installer over your current version. Confirm the
-   top bar says 1.3.1 and your settings are still there.
-2. Plug in the stick. Confirm it is listed and your system drive is not offered.
-3. Run the speed check, then **Full Free-Space Validation** on a small stick.
-4. USB Builder: build the toolkit layout, or install Ventoy if you use it.
-5. Uninstall, and confirm the program is gone.
-6. On a Linux machine: install the `.deb` or run the AppImage, and repeat 2 and 3.
+Criteria 6 and 7 need your hands: follow
+[PHYSICAL_USB_TEST.md](PHYSICAL_USB_TEST.md). It needs a spare USB stick, a
+Windows 10 or 11 PC and, for the Linux rows, a Linux machine. Allow about an
+hour, most of it the full test of the stick. **Not run yet.**
 
 ## Publishing, once the criteria are met
 
