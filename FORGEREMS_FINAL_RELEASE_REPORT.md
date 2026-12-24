@@ -1,7 +1,7 @@
 # ForgerEMS 1.3.0: final release report
 
-Updated 2026-12-24. **Pull request #6 is merged and 1.3.0 is built as a draft
-release. Nothing has been published or deployed.**
+Updated 2026-12-24. **ForgerEMS `v1.3.0-preview.1` is published. The website
+update is ready and not yet deployed.**
 
 ## Where things stand
 
@@ -12,8 +12,8 @@ release. Nothing has been published or deployed.**
 | Linux packages, tested on four distributions | **Completed** |
 | Website page and download data | **Completed**, not deployed |
 | Stable release | **Blocked**: no code-signing certificate |
-| Draft preview release, files verified | **Completed** |
-| Publishing the release, deploying the website | **Waiting for approval** |
+| Preview release published, public files verified | **Completed** |
+| Deploying the website | **Waiting for approval** |
 | Physical USB drives, a Windows 10/11 desktop, the website after deployment | **Unverified** |
 
 ## Repository
@@ -23,7 +23,7 @@ release. Nothing has been published or deployed.**
 | Source branch | `claude/charming-heisenberg-pvt4dl`, merged head `3540397` |
 | Pull request | [#6](https://github.com/Forger-Digital-Solutions/ForgerEMS/pull/6), merged |
 | Merge commit | `e401e75`, same file tree as the tested head |
-| Release tag | `v1.3.0-preview.1`, a **draft**: the tag is created on publication |
+| Release tag | [`v1.3.0-preview.1`](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.0-preview.1) at `e401e75`, published 17:36 UTC by the owner |
 
 ## Version
 
@@ -40,7 +40,7 @@ releases, although both earlier previews were published unsigned.
 
 | Option | What it takes |
 | --- | --- |
-| **Publish a public preview (recommended)** | Approval. Unsigned, like the earlier previews. |
+| **Publish a public preview (chosen)** | Done. Unsigned, like the earlier previews. |
 | Publish a signed stable release | A certificate in the `production-release` environment, then `release.yml`, signed gate receipts and `promote-release.yml`. |
 | Publish unsigned as stable | Overriding your own release rule. Not recommended. |
 
@@ -57,8 +57,8 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 | Screen-reader access to each page, keyboard order | Pass |
 | Install over the published 1.2.4 preview | Pass: one installed entry, reports folder kept |
 | Uninstall, user data kept | Pass |
-| Draft release files | Verified against GitHub's digests and `CHECKSUMS.sha256` |
-| Download link | Goes live on publication |
+| Release files | Downloaded without signing in; match GitHub's digests and `CHECKSUMS.sha256` |
+| Downloads | [ForgerEMS-Setup-v1.3.0.exe](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.0-preview.1/ForgerEMS-Setup-v1.3.0.exe), [ForgerEMS-v1.3.0.zip](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.0-preview.1/ForgerEMS-v1.3.0.zip) |
 
 ## Linux
 
@@ -68,8 +68,8 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 | `.deb`: install, run, remove | Pass on Ubuntu 24.04, Ubuntu 22.04, Debian 12 |
 | AppImage (with FUSE) and `.tar.gz`: install, run, remove | Pass on Ubuntu 24.04 |
 | `.tar.gz` on Fedora 45 | Pass after `sudo dnf install openssl3-libs`; without it the app says so |
-| Packages from the draft release | All three pass their self-test on Ubuntu and report 1.3.0 |
-| Download links | Go live on publication |
+| Packages from the release | All three pass their self-test on Ubuntu and report 1.3.0 |
+| Downloads | [ForgerEMS-v1.3.0-x86_64.AppImage](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.0-preview.1/ForgerEMS-v1.3.0-x86_64.AppImage), [forgerems_1.3.0_amd64.deb](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.0-preview.1/forgerems_1.3.0_amd64.deb), [ForgerEMS-v1.3.0-linux-x64.tar.gz](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.0-preview.1/ForgerEMS-v1.3.0-linux-x64.tar.gz) |
 
 ## Website
 
@@ -77,10 +77,10 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 | --- | --- |
 | Pull request | [#18](https://github.com/Forger-Digital-Solutions/forger-digital-solutions.github.io/pull/18), draft |
 | Changed | ForgerEMS page rebuilt; release facts across the site read from one file; sync script; dependency fix |
-| Checks | On GitHub: security gate, unit tests, production build and browser certification pass. Locally: 1100 of 1100 tests |
-| Dry run with the draft's files | 1100 of 1100 tests, validation and 26 browser checks pass; then undone |
+| Release recorded | Commit `b522d48`: five files with sizes and SHA-256 |
+| Checks with the published release | Locally: 1100 of 1100 tests, validation and 26 browser checks pass. GitHub: running |
 | Browser checks (Chromium, 360 to 1920 px) | No overflow, console errors or serious accessibility findings; all images load |
-| Downloads | The current preview's two files match the site's SHA-256. The new links are not public yet. |
+| Download links | All five on the rebuilt page serve their files to a normal download request |
 | Deployment | Not deployed |
 | Live URL | `https://forgerdigitalsolutions.com/forgerems/`: checked before deployment. It serves `v1.2.4-preview.1`, and its two download links and hashes match the published files |
 
@@ -122,7 +122,7 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 | | |
 | --- | --- |
 | Version | 1.3.0 |
-| Release date | Set on publication |
+| Release date | 2026-12-24 |
 | `ForgerEMS-Setup-v1.3.0.exe` | `16816104460D70E0445D762C4F8E0748636CB7330C19F317CF572C0E84D3684E` |
 | `ForgerEMS-v1.3.0.zip` | `7EC7F6DA308AF18E10365B24DE282547C49B6E51CFA57C940A82A92284AC3D55` |
 | `ForgerEMS-v1.3.0-x86_64.AppImage` | `07E8AC6819D73A5BC3D4AAB4154AAD7083E8A530505B8983CAD8387400B4163E` |
@@ -139,18 +139,18 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 Nothing overwrites an earlier release or file.
 
 1. Website: revert the merge commit on `main`; `deploy.yml` redeploys the previous page.
-2. Release: turn the new release back into a draft. The updater then stops offering it.
+2. Release: in GitHub, turn the new release back into a draft. The updater then
+   stops offering it.
 3. Users who already installed 1.3.0: uninstall, then install the 1.2.4 preview.
    Installing the older version straight over the newer one has not been tested.
 
-## Remaining steps, each needing approval
+## Remaining steps
 
-1. **Try the draft first (recommended).** Download `ForgerEMS-Setup-v1.3.0.exe`
-   from the draft on a Windows PC and check a spare USB stick. This covers the two
-   largest gaps above.
-2. **Publish** the draft release. Publishing creates the tag, which starts
-   `release.yml`. Expect that run to fail at signing; it never publishes anything.
-3. The website branch then records the release
-   (`node scripts/sync-forgerems-release.mjs v1.3.0-preview.1`).
-4. **Merge** website pull request #18, which deploys it.
-5. Check the live page and every download button.
+1. **Merge** website pull request #18, which deploys it. Needs approval.
+2. Check the live page and every download button.
+3. Still recommended: try 1.3.0 on a Windows 10 or 11 PC with a spare USB stick.
+   No test results have been reported.
+
+The `release` workflow started by the new tag failed while provisioning the
+signing identity, as expected without a certificate. It changed nothing in the
+release.
