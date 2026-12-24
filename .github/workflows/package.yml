@@ -39,6 +39,9 @@ jobs:
       - name: Test
         run: dotnet test .\ForgerEMS.sln -c Release
 
+      - name: Add release notes
+        run: Copy-Item ".\docs\RELEASE_NOTES_v$((Get-Content .\VERSION -Raw).Trim()).md" .\release\current\
+
       - name: Upload packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -49,3 +52,4 @@ jobs:
             release/current/ForgerEMS-v*.zip
             release/current/CHECKSUMS.sha256
             release/current/release.json
+            release/current/RELEASE_NOTES_v*.md

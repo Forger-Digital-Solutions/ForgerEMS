@@ -60,6 +60,9 @@ jobs:
           sudo apt-get remove -y forgerems
           test ! -e /opt/forgerems
 
+      - name: Add release notes
+        run: cp "docs/RELEASE_NOTES_LINUX_v$(tr -d '[:space:]' < VERSION).md" release/linux/
+
       - name: Upload packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -70,3 +73,4 @@ jobs:
             release/linux/*.deb
             release/linux/*.AppImage
             release/linux/CHECKSUMS-linux.sha256
+            release/linux/RELEASE_NOTES_*.md
