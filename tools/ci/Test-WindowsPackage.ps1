@@ -264,6 +264,20 @@ Check ([bool]$gone) 'program files removed'
 Check (Test-Path $userData) 'user data kept'
 if ($PreviousInstaller) { Check (Test-Markers) 'uninstall keeps the user''s settings, cache and reports' }
 
+if ($PreviousInstaller) {
+    Step "Roll back to the previous release, on the data this one leaves behind"
+    $p = Start-Process $PreviousInstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+    Check ($p.ExitCode -eq 0) "rollback installer exit code $($p.ExitCode)"
+    $rolled = (Get-Item $exe).VersionInfo.ProductVersion
+    Check ($rolled -eq $before) "rolled back to $rolled"
+    $p = Start-Process $exe -ArgumentList '--self-test' -PassThru
+    if (-not $p.WaitForExit(180000)) { $p.Kill() }
+    Check ($p.HasExited -and $p.ExitCode -eq 0) "the previous release still runs (exit $($p.ExitCode))"
+    Check (Test-Markers) 'rolling back keeps the user''s settings, cache and reports'
+    $p = Start-Process $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+    Check ($p.ExitCode -eq 0) "uninstall after rollback exit code $($p.ExitCode)"
+}
+
 Step "Screenshots as text"
 foreach ($shot in Get-ChildItem $out -Filter *.jpg | Sort-Object Name) {
     Write-Host "@@SHOT $($shot.Name) BEGIN"

@@ -43,6 +43,13 @@ $sudo apt-get remove -y -qq forgerems >/dev/null
 [ ! -e /opt/forgerems ] && echo "PASS  program removed"
 intact "removing the package"
 
+echo "== Roll back: the published preview again, on the data this build leaves behind"
+$sudo apt-get install -y -qq "$work/forgerems_1.3.0_amd64.deb" >/dev/null
+reports /usr/bin/forgerems 1.3.0 "the rolled-back package"
+/usr/bin/forgerems --self-test >/dev/null && echo "PASS  the previous release still runs"
+intact "rolling back"
+$sudo apt-get remove -y -qq forgerems >/dev/null
+
 echo "== Portable install: published preview, then this build over it"
 mkdir "$work/old" "$work/new"
 tar -xzf "$work/ForgerEMS-v1.3.0-linux-x64.tar.gz" -C "$work/old"
@@ -55,4 +62,8 @@ intact "the portable upgrade"
 "$HOME/.local/opt/forgerems/uninstall.sh" >/dev/null
 [ ! -e "$HOME/.local/opt/forgerems" ] && echo "PASS  program removed"
 intact "uninstall.sh"
+"$work"/old/*/install.sh >/dev/null
+reports "$HOME/.local/bin/forgerems" 1.3.0 "the preview reinstalled after uninstalling"
+intact "rolling back the portable install"
+"$HOME/.local/opt/forgerems/uninstall.sh" >/dev/null
 echo "All Linux upgrade checks passed."
