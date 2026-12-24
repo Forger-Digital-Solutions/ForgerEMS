@@ -81,7 +81,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: Forger Digital Solutions <ForgerDigitalSolutions@outlook.com>
 Installed-Size: $size
-Depends: libc6 (>= 2.27), libgcc-s1, libstdc++6, zlib1g, libssl3t64 | libssl3 | libssl1.1, libicu78 | libicu76 | libicu74 | libicu72 | libicu70 | libicu67 | libicu66, libfontconfig1, libfreetype6, libx11-6, libice6, libsm6, util-linux
+Depends: libc6 (>= 2.27), libgcc-s1, libstdc++6, zlib1g, libssl3t64 | libssl3 | libssl1.1, libicu78 | libicu76 | libicu74 | libicu72 | libicu70 | libicu67 | libicu66, libfontconfig1, libfreetype6, libx11-6, libice6, libsm6, util-linux (>= 2.37)
 Recommends: udisks2, xdg-utils
 Homepage: https://forgerdigitalsolutions.com
 Description: Technician USB toolkit builder and drive checker

@@ -1,10 +1,10 @@
 ForgerEMS for Linux
 ===================
 
-Requirements: 64-bit (x86-64) desktop Linux with glibc 2.27 or newer and these
-libraries, present on normal desktop installs: ICU, OpenSSL, fontconfig,
+Requirements: 64-bit (x86-64) desktop Linux with util-linux 2.37 or newer
+(Ubuntu 22.04, Debian 12, Fedora 35 or later) and these libraries, present on normal desktop installs: ICU, OpenSSL, fontconfig,
 freetype, X11, libICE, libSM. Wayland sessions run it through XWayland.
-Also used: lsblk (util-linux). Optional: udisksctl (udisks2) to mount drives,
+Also used: lsblk. Optional: udisksctl (udisks2) to mount drives,
 xdg-open (xdg-utils) to open links and folders.
 
 Run without installing:   ./app/forgerems

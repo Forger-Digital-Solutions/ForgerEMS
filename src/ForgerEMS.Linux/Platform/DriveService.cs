@@ -34,7 +34,7 @@ public sealed class DriveService : IDriveService
         if (!result.Succeeded)
         {
             return new DriveScan(Array.Empty<LinuxVolume>(),
-                "Drives could not be listed. ForgerEMS needs lsblk (package util-linux). " + result.Error.Trim());
+                "Drives could not be listed. ForgerEMS needs lsblk from util-linux 2.37 or newer. " + result.Error.Trim());
         }
 
         try

@@ -28,7 +28,8 @@ maintenance scan and Deep Sensor Mode. See the
 ## Known limits
 
 - Not yet tested with physical USB drives.
-- Tested on Ubuntu 24.04 only; needs glibc 2.27 or newer.
+- Tested on Ubuntu 24.04 only. Needs util-linux 2.37 or newer for the drive
+  list: Ubuntu 22.04, Debian 12, Fedora 35 or later.
 - Unsigned. x86-64 only.
 
 ## Remove
