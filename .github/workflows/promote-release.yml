@@ -105,6 +105,25 @@ jobs:
           CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
         run: gh run download -R $env:GITHUB_REPOSITORY $env:CANDIDATE_RUN_ID -n signed-release-candidate -D release/current
 
+      - name: Download and check the Linux packages from the same candidate run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          gh run download -R $env:GITHUB_REPOSITORY $env:CANDIDATE_RUN_ID -n forgerems-linux-packages -D release/linux
+          if ($LASTEXITCODE -ne 0) { throw 'The candidate run has no Linux packages.' }
+          $listed = @{}
+          foreach ($line in Get-Content -LiteralPath release/linux/CHECKSUMS-linux.sha256) {
+            if ($line -match '^([0-9a-fA-F]{64})\s+\*?(.+)$') { $listed[$Matches[2].Trim()] = $Matches[1] }
+          }
+          $expected = "ForgerEMS-v$env:VERSION-linux-x64.tar.gz", "forgerems_$($env:VERSION)_amd64.deb", "ForgerEMS-v$env:VERSION-x86_64.AppImage"
+          foreach ($name in $expected) {
+            if (-not $listed.ContainsKey($name)) { throw "CHECKSUMS-linux.sha256 does not list $name." }
+            $actual = (Get-FileHash -LiteralPath (Join-Path release/linux $name) -Algorithm SHA256).Hash
+            if ($actual -ne $listed[$name]) { throw "$name does not match CHECKSUMS-linux.sha256." }
+          }
+
       - name: Download signed gate receipts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -155,6 +174,7 @@ jobs:
             "### Release assets$nl" +
             "- **Portable ZIP:** $zip$nl" +
             "- **Installer:** $exe$nl" +
+            "- **Linux:** AppImage, .deb and .tar.gz, listed in CHECKSUMS-linux.sha256 (checksums only, not code-signed)$nl" +
             "- **CHECKSUMS.sha256**, **release.json**, **release-certification.json**, **DOWNLOAD_BETA.txt**$nl$nl" +
             "---$nl$nl"
           $body = $header
@@ -189,5 +209,9 @@ jobs:
             release/current/candidate-certification.json
             release/current/release-certification.json
             release/current/DOWNLOAD_BETA.txt
+            release/linux/*.AppImage
+            release/linux/*.deb
+            release/linux/*.tar.gz
+            release/linux/CHECKSUMS-linux.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
