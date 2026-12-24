@@ -223,9 +223,28 @@ seven more, also fixed:
 13. The app's installer download refuses an unsigned installer with a bare trust
     error. It still refuses, and now says what to do.
 
-**Items 10 to 12 are in both published previews**, `v1.3.0-preview.1` and
-`v1.2.4-preview.1`. Before using Setup USB from either, move your own files named
-`README.txt`, and any `Docs` or `Drivers` folder, off the stick.
+### Data-safety audit of everything that writes, moves or deletes
+
+Added after the findings above. All fixed on the branch.
+
+14. **The most serious one.** After Setup USB and after Update Toolkit the app
+    moved every file in the drive's `_logs` and `_reports` folders, deleted all
+    but the newest 12, and deleted a file outright if one of the same name had
+    been moved before.
+15. It overwrote `README.html` and other pages whoever had written them.
+16. Uninstalling deleted the `docs`, `backend`, `manifests` and `providers`
+    folders with everything in them, and so did installing over a folder.
+17. A link or junction on the drive was followed, by the drive check and by both
+    toolkit scripts.
+18. A drive letter reused by another stick was acted on without a second look.
+19. Pulling the stick mid-check read as "do not trust this drive".
+20. Run from the command line with `-DriveLetter`, or from inside an unzipped
+    release, both scripts could write to `C:\`.
+
+**Items 10 to 12, 14 and 15 are in both published previews**,
+`v1.3.0-preview.1` and `v1.2.4-preview.1`. The website says so on every page
+that offers them; [docs/DATA_SAFETY.md](docs/DATA_SAFETY.md) has the recovery
+steps.
 
 ### Results on commit `9b21a05`
 
@@ -268,15 +287,18 @@ commit; publishing rebuilds from `main`, so these hashes are not the release's.
 you can do: try a real USB stick on Windows and Linux, try an x64 Windows desktop,
 and accept releasing it unsigned.
 
-### One thing to do on the published preview
+### One thing to do on the published previews
 
 Releases cannot be edited from this session. Please add this to the notes of
-`v1.3.0-preview.1`:
+`v1.3.0-preview.1` and `v1.2.4-preview.1`:
 
-> **Known issues:** the drive validator cannot detect a fake-capacity drive in
-> any mode. Setup USB deletes `README.txt` from the drive, renames a `Docs`
-> folder, and overwrites `README.txt` files under `Drivers`; move your own files
-> off the stick first. Fixed in 1.3.1, which is not yet published.
+> **Data-loss warning.** Setup USB and Update Toolkit can delete or overwrite
+> files on your USB drive. Setup USB may delete `README.txt`, rename your `Docs`
+> folder and overwrite files under `Drivers`. Both may overwrite `README.html`,
+> move the files in `_logs` and `_reports` and delete all but the newest 12.
+> Back up the drive first, and do not use either on a drive that holds important
+> files. The drive validator also cannot detect a fake-capacity drive. Affects
+> v1.3.0-preview.1 and v1.2.4-preview.1.
 
 ## Remaining steps
 
