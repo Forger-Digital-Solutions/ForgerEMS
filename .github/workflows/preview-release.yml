@@ -63,9 +63,17 @@ jobs:
         shell: pwsh
         run: dotnet test .\ForgerEMS.sln -c Release
 
+      - name: Fetch the published release to upgrade from
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.2.4-preview.1/ForgerEMS-Setup-v1.2.4.exe'
+          $file = Join-Path $env:RUNNER_TEMP 'previous-setup.exe'
+          curl.exe --fail --location --proto '=https' --proto-redir '=https' --output $file $url
+          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne 'F7C3541860015A533D437CE80B8D0D8B70DD78F0DE9CF47091353C1175B8A9BB') { throw 'Previous installer does not match its published hash' }
+
       - name: Install, run and uninstall
         shell: powershell
-        run: .\tools\ci\Test-WindowsPackage.ps1
+        run: .\tools\ci\Test-WindowsPackage.ps1 -PreviousInstaller (Join-Path $env:RUNNER_TEMP 'previous-setup.exe')
 
       - name: Upload packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

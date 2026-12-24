@@ -14,7 +14,9 @@ Never run this on a workstation you care about: it installs and uninstalls Forge
 #>
 param(
     [string]$ReleaseRoot = 'release\current',
-    [string]$OutputDir = 'ci-evidence'
+    [string]$OutputDir = 'ci-evidence',
+    # The published previous installer, to prove that installing over it works.
+    [string]$PreviousInstaller = ''
 )
 
 Set-StrictMode -Version 2
@@ -61,8 +63,24 @@ $portable = Get-ChildItem $zipDir -Recurse -Filter ForgerEMS.exe | Select-Object
 Check ($null -ne $portable) 'ZIP contains ForgerEMS.exe'
 Invoke-SelfTest $portable.FullName 'portable'
 
-Step "Silent install"
 $appDir = Join-Path $env:ProgramFiles 'ForgerEMS'
+function Get-InstalledEntries {
+    @(Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' | Get-ItemProperty |
+        Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'ForgerEMS*' })
+}
+$marker = Join-Path $env:LOCALAPPDATA 'ForgerEMS\Runtime\reports\ci-upgrade-marker.txt'
+if ($PreviousInstaller) {
+    Step "Previous release, to upgrade from"
+    $p = Start-Process $PreviousInstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+    Check ($p.ExitCode -eq 0) "previous installer exit code $($p.ExitCode)"
+    $before = (Get-Item (Join-Path $appDir 'ForgerEMS.exe')).VersionInfo.ProductVersion
+    Write-Host "      installed $before"
+    Check ($before -notlike "$version*") 'the previous release is a different version'
+    New-Item -ItemType Directory -Force (Split-Path $marker) | Out-Null
+    Set-Content $marker 'written before the upgrade'
+}
+
+Step "Silent install"
 $log = Join-Path $out 'install.log'
 $p = Start-Process $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"" -PassThru -Wait
 Check ($p.ExitCode -eq 0) "installer exit code $($p.ExitCode)"
@@ -73,6 +91,10 @@ Write-Host "      ProductVersion=$($info.ProductVersion) FileVersion=$($info.Fil
 Check ($info.ProductVersion -like "$version*") 'installed executable carries the VERSION number'
 $entry = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' | Get-ItemProperty | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'ForgerEMS*' }
 Check ($null -ne $entry) 'appears in installed programs'
+if ($PreviousInstaller) {
+    Check (@(Get-InstalledEntries).Count -eq 1) 'upgrade leaves one entry in installed programs, not two'
+    Check (Test-Path $marker) 'upgrade keeps the user''s reports folder'
+}
 Invoke-SelfTest $exe 'installed'
 
 Step "Real window"
