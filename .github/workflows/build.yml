@@ -33,6 +33,10 @@ jobs:
       - name: Test
         run: dotnet test .\ForgerEMS.sln -c Release --no-build
 
+      # The full drive check fills a volume, so Windows' disk-full error is tried for real.
+      - name: Drive check on a nearly full virtual disk
+        run: .\tools\ci\Test-SmallVolume.ps1
+
       - name: Validate manifests
         run: |
           Get-Content .\manifests\ForgerEMS.updates.json -Raw | ConvertFrom-Json | Out-Null

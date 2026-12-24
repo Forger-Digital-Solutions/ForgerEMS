@@ -38,7 +38,10 @@ public sealed class DriveValidationService : IDriveValidationService
 
         phaseWatch.Restart();
         Report(onProgress, DriveValidationPhase.PlanningSamples, "Planning validation samples…", 0, 0, 0.1, null);
-        var plan = DriveValidationPlanner.Plan(target, options);
+        // The listing may be minutes old, and the full test fills the drive: measure again.
+        var freeNow = AvailableBytes(target.RootPath);
+        var freeBytes = freeNow is null ? target.FreeBytes : Math.Min(target.FreeBytes, freeNow.Value);
+        var plan = DriveValidationPlanner.Plan(target, options, freeBytes);
         if (!string.IsNullOrWhiteSpace(plan.BlockReason))
         {
             return DriveValidationResult.Blocked(
@@ -49,7 +52,7 @@ public sealed class DriveValidationService : IDriveValidationService
                 options.Mode);
         }
 
-        if (target.FreeBytes < plan.ReservedBytes)
+        if (freeBytes < plan.ReservedBytes)
         {
             return DriveValidationResult.Blocked(
                 DriveValidationStatus.InsufficientFreeSpace,
@@ -95,6 +98,7 @@ public sealed class DriveValidationService : IDriveValidationService
         var blockSize = Math.Clamp(options.BlockSizeBytes, 64 * 1024, 4 * 1024 * 1024);
         var buffer = new byte[blockSize];
         var total = plan.Samples.Count;
+        var ranOutOfSpace = false;
 
         try
         {
@@ -121,6 +125,20 @@ public sealed class DriveValidationService : IDriveValidationService
                     samplesWritten++;
                     bytesWritten += sample.ByteLength;
                     region.BytesWritten = sample.ByteLength;
+                }
+                catch (IOException ex) when (IsOutOfSpace(ex))
+                {
+                    // Something else used the room. That says nothing against the drive, so
+                    // check what was written and report a partial test.
+                    writeWatch.Stop();
+                    TryDelete(path);
+                    ranOutOfSpace = true;
+                    for (var rest = i; rest < regions.Count; rest++)
+                    {
+                        regions[rest].Status = DriveValidationRegionStatus.NotTested;
+                    }
+
+                    break;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -156,7 +174,18 @@ public sealed class DriveValidationService : IDriveValidationService
                 Report(onProgress, DriveValidationPhase.Flushing, $"Flushing writes to media… (region {i + 1} write {writeMs} ms)", i + 1, total, fracBase + 0.05, regions, i);
             }
 
-            for (var i = 0; i < plan.Samples.Count; i++)
+            if (ranOutOfSpace && samplesWritten == 0)
+            {
+                temp.Cleanup();
+                return DriveValidationResult.Blocked(
+                    DriveValidationStatus.InsufficientFreeSpace,
+                    "There was not enough free space to write any test data.",
+                    "Free some space and run the check again.",
+                    target,
+                    options.Mode);
+            }
+
+            for (var i = 0; i < samplesWritten; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var sample = plan.Samples[i];
@@ -279,6 +308,12 @@ public sealed class DriveValidationService : IDriveValidationService
                 status = DriveValidationStatus.CleanupWarning;
                 summary = "Validation completed but some temporary files remain.";
             }
+            else if (ranOutOfSpace)
+            {
+                status = DriveValidationStatus.PassedWithWarnings;
+                summary = "The drive ran out of space before the test finished. What was written read back correctly, " +
+                          "but capacity was only partly tested.";
+            }
             else if (slowWarning || speedCollapse.collapsed)
             {
                 status = DriveValidationStatus.PassedWithWarnings;
@@ -380,6 +415,34 @@ public sealed class DriveValidationService : IDriveValidationService
                     MapSummary = snapshot.Summary
                 }
             };
+        }
+    }
+
+    private static long? AvailableBytes(string rootPath)
+    {
+        try
+        {
+            return new DriveInfo(rootPath).AvailableFreeSpace;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Disk full: ERROR_DISK_FULL or ERROR_HANDLE_DISK_FULL on Windows, ENOSPC elsewhere.</summary>
+    private static bool IsOutOfSpace(IOException ex) =>
+        OperatingSystem.IsWindows() ? (ex.HResult & 0xFFFF) is 0x70 or 0x27 : ex.HResult == 28;
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The temp-file cleanup at the end of the run, or of the next one, removes it.
         }
     }
 

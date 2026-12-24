@@ -85,3 +85,80 @@ public class VirtualDriveTests
         }
     }
 }
+
+/// <summary>Runs only when FORGEREMS_SMALL_VOLUME names a small scratch file system (a few dozen MB).</summary>
+internal sealed class SmallVolumeFactAttribute : FactAttribute
+{
+    public SmallVolumeFactAttribute()
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("FORGEREMS_SMALL_VOLUME")))
+        {
+            Skip = "Needs a small scratch volume (tools/ci/test-virtual-usb.sh).";
+        }
+    }
+}
+
+/// <summary>A drive with less room than expected is not a bad drive.</summary>
+public class SmallVolumeTests
+{
+    private static string Root => Environment.GetEnvironmentVariable("FORGEREMS_SMALL_VOLUME")!;
+
+    // As if the drive was listed before something else filled it.
+    private static UsbTargetInfo StaleTarget() => new()
+    {
+        RootPath = Root,
+        Label = "SMALL",
+        FileSystem = "vfat",
+        TotalBytes = 32_000_000_000,
+        FreeBytes = 4L * 1024 * 1024 * 1024,
+        IsLikelyUsb = true,
+        IsRemovableMedia = true
+    };
+
+    private static void AssertNotCalledBad(DriveValidationResult result)
+    {
+        Assert.True(
+            result.Status is DriveValidationStatus.Passed or DriveValidationStatus.PassedWithWarnings,
+            $"{result.Status}: {result.Summary} | {result.Detail}");
+        Assert.False(Directory.Exists(Path.Combine(Root, DriveValidationTargetSafety.TempFolderName)) &&
+                     Directory.EnumerateFiles(Path.Combine(Root, DriveValidationTargetSafety.TempFolderName)).Any());
+    }
+
+    [SmallVolumeFact]
+    public async Task TheFullTest_PlansForTheRoomThatIsReallyThere()
+    {
+        var result = await new DriveValidationService().RunAsync(
+            StaleTarget(), new DriveValidationOptions { Mode = DriveValidationMode.FullFreeSpaceValidation });
+
+        AssertNotCalledBad(result);
+        Assert.Equal(result.Evidence.SamplesPlanned, result.Evidence.SamplesVerified);
+    }
+
+    [SmallVolumeFact]
+    public async Task RunningOutOfSpaceMidway_ChecksWhatWasWritten_AndSaysSo()
+    {
+        var filler = Path.Combine(Root, "someone-elses-file.bin");
+        try
+        {
+            var result = await new DriveValidationService().RunAsync(
+                StaleTarget(),
+                new DriveValidationOptions { Mode = DriveValidationMode.FullFreeSpaceValidation },
+                onProgress: progress =>
+                {
+                    if (progress.Phase == DriveValidationPhase.WritingSample && progress.SampleIndex == 4 && !File.Exists(filler))
+                    {
+                        File.WriteAllBytes(filler, new byte[(int)(new DriveInfo(Root).AvailableFreeSpace - 1024 * 1024)]);
+                    }
+                });
+
+            AssertNotCalledBad(result);
+            Assert.Equal(DriveValidationStatus.PassedWithWarnings, result.Status);
+            Assert.Contains("ran out of space", result.Summary, StringComparison.OrdinalIgnoreCase);
+            Assert.InRange(result.Evidence.SamplesVerified, 1, result.Evidence.SamplesPlanned - 1);
+        }
+        finally
+        {
+            File.Delete(filler);
+        }
+    }
+}

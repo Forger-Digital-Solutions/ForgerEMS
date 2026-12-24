@@ -22,7 +22,8 @@ public static class DriveValidationPlanner
     internal const long SampledModeMaxBytesPerSample = 8L * 1024 * 1024;      // 8 MB
     private const long FullModeMaxBytesPerSample = 1024L * 1024 * 1024;        // 1 GB
 
-    public static DriveValidationPlan Plan(UsbTargetInfo target, DriveValidationOptions options)
+    /// <param name="availableBytes">Room measured now, when it is less than the listing said.</param>
+    public static DriveValidationPlan Plan(UsbTargetInfo target, DriveValidationOptions options, long? availableBytes = null)
     {
         if (options.Mode == DriveValidationMode.DestructiveFullMediaValidation)
         {
@@ -33,7 +34,7 @@ public static class DriveValidationPlanner
         }
 
         var blockSize = Math.Clamp(options.BlockSizeBytes, 64 * 1024, 4 * 1024 * 1024);
-        var usable = Math.Max(0, target.FreeBytes - SafetyMarginBytes);
+        var usable = Math.Max(0, Math.Min(target.FreeBytes, availableBytes ?? long.MaxValue) - SafetyMarginBytes);
         if (usable <= 0)
         {
             return new DriveValidationPlan { BlockReason = "Not enough free space after the safety margin." };

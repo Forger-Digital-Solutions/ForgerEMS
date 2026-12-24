@@ -53,3 +53,21 @@ run_on() { # kind, scsi_debug parameters...
 run_on honest dev_size_mb=1200
 # 2 GiB reported, 96 MiB real: writes past the real size wrap onto earlier ones.
 run_on counterfeit dev_size_mb=96 virtual_gb=2
+
+# A volume with less room than listed must read as "less room", not as a failing drive.
+sudo modprobe scsi_debug removable=1 delay=0 dev_size_mb=300
+for try in $(seq 30); do
+  device=$(lsblk -dn -o PATH,MODEL | awk '/scsi_debug/ {print $1; exit}')
+  [ -n "$device" ] && break
+  sleep 1
+done
+sudo udevadm settle
+[ "$(lsblk -dn -o MODEL "$device" | tr -d ' ')" = scsi_debug ]
+sudo mkfs.vfat -F 32 -n FEMSSMALL "$device" >/dev/null
+sudo mount -o "uid=$(id -u),gid=$(id -g)" "$device" "$mount_point"
+say "== small volume: running the tests on it"
+FORGEREMS_SMALL_VOLUME=$mount_point timeout 300 dotnet test "$repo/tests/ForgerEMS.Linux.Tests" -c Release --no-build \
+  --filter FullyQualifiedName~SmallVolumeTests --logger "console;verbosity=normal" |
+  grep -E 'Passed|Failed|Skipped|Total|Error Message|: ' | grep -v '^ *at '
+sudo umount "$mount_point"
+sudo modprobe -r scsi_debug
