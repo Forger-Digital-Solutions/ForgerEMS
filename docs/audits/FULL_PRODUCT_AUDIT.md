@@ -39,13 +39,23 @@ Found in the new Linux app during testing and fixed on this branch:
 | L4 | P2 | The shell helper would open any file, including launchers |
 | L5 | P3 | Muted text 4.2:1 on hover |
 
+Found by running the packages on real CI runners, and fixed:
+
+| # | Severity | Finding |
+| --- | --- | --- |
+| C1 | P1 | Screen readers could reach nothing on any Windows page (also in the published preview) |
+| C2 | P1 | Built on .NET 8, which left support on 10 November 2026 |
+| C3 | P2 | The Linux app crashed on Fedora 45, which has only OpenSSL 4 |
+| C4 | P3 | Status colours were tied to the thread that created them |
+
 ## Accessibility (WCAG 2.2 AA)
 
 | Criterion | Linux | Windows |
 | --- | --- | --- |
 | Text and non-text contrast | Computed, passes | Computed, passes |
-| Keyboard operation | Terms, navigation, settings, dialogs run by keyboard only | Not re-tested end to end |
-| Focus visible and order | Checked in screenshots | Not re-tested |
+| Keyboard operation | Terms, navigation, settings, dialogs run by keyboard only | Tab order from the navigation through page content verified on a CI runner |
+| Focus visible and order | Checked in screenshots | Checked in CI screenshots; every stop is a named control |
+| Exposed to assistive technology | Not checked | Page content verified through UI Automation on every page |
 | Names for controls | Text labels; explicit names on navigation and log toggle | Existing names kept |
 | Screen reader, high contrast, 200% scaling | **Not tested** | **Not tested** |
 

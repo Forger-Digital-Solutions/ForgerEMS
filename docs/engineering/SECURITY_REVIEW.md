@@ -10,6 +10,12 @@ review plus automated checks, not a penetration test.
 | `dotnet list package --vulnerable --include-transitive` on both solutions | No known vulnerable packages |
 | `tools/check-secrets.ps1` | One hit, a false positive: line 57 of `FORGEREMS-V1.2.4-FINAL-REPORT.md` matches an API-key pattern inside an ordinary hyphenated word. The same hit exists on the starting commit. |
 
+## Runtime support
+
+.NET 8 stopped receiving security fixes on 10 November 2026, and both apps ship
+their runtime, so they moved to .NET 10 LTS (supported to November 2028).
+Linux builds use the system's OpenSSL 3; the app says so if there is none.
+
 ## Defect found and fixed
 
 **Drive validation trusted the OS file cache (P0).** The validator wrote test

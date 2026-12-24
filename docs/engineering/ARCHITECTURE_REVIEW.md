@@ -3,9 +3,9 @@
 ## Layout
 
 ```text
-src/ForgerEMS.Core    net8.0            rules and engines shared by both apps
-src/ForgerEMS.Wpf     net8.0-windows    Windows app (WPF) + PowerShell backend
-src/ForgerEMS.Linux   net8.0            Linux app (Avalonia): Platform, ViewModels, Views
+src/ForgerEMS.Core    net10.0           rules and engines shared by both apps
+src/ForgerEMS.Wpf     net10.0-windows   Windows app (WPF) + PowerShell backend
+src/ForgerEMS.Linux   net10.0           Linux app (Avalonia): Platform, ViewModels, Views
 backend/              PowerShell        Windows-only toolkit, Ventoy and scan scripts
 manifests/            JSON              one toolkit catalog for both platforms
 tests/ForgerEMS.Wpf.Tests     xUnit, needs Windows (run here under Wine)
@@ -23,7 +23,8 @@ Avalonia.
 | Native Linux UI in Avalonia; Windows stays WPF | A real Linux app without rewriting a working Windows app | Two view layers |
 | Extract Core by moving files, keeping namespaces | No call-site churn; history preserved | `VentoyToolkitSetup.Wpf.*` namespaces now also live in a non-WPF library |
 | Re-implement toolkit build/inspect in C# for Linux | The PowerShell backend assumes Windows paths and cmdlets | Two implementations of the same manifest rules |
-| Avalonia 11.3, not 12 | 12 needs a newer compiler than the pinned .NET 8 SDK | Upgrade later with the SDK |
+| Avalonia 11.3, not 12 | Chosen when the build was on the .NET 8 SDK | Can now be upgraded |
+| .NET 10 LTS | .NET 8 left support in November 2026 | `dotnet` 10 SDK needed to build |
 | No dependency-injection framework | Six pages and a handful of services; a record of services is enough | - |
 
 ## Debt, in order of risk
