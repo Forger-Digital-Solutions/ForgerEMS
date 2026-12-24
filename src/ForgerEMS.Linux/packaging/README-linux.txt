@@ -1,0 +1,22 @@
+ForgerEMS for Linux
+===================
+
+Requirements: 64-bit (x86-64) desktop Linux with glibc 2.27 or newer and these
+libraries, present on normal desktop installs: ICU, OpenSSL, fontconfig,
+freetype, X11, libICE, libSM. Wayland sessions run it through XWayland.
+Also used: lsblk (util-linux). Optional: udisksctl (udisks2) to mount drives,
+xdg-open (xdg-utils) to open links and folders.
+
+Run without installing:   ./app/forgerems
+Install for your user:    ./install.sh
+Remove:                   ./uninstall.sh      (add --purge to delete settings)
+Check this package:       ./app/forgerems --self-test
+
+Your data:
+  Settings       ~/.config/forgerems
+  Verification   ~/.local/share/forgerems
+  Logs           ~/.local/state/forgerems
+
+ForgerEMS does not need root and never formats or erases drives.
+It does not install Ventoy on Linux; use Ventoy's own installer for that
+(https://www.ventoy.net), then point ForgerEMS at the Ventoy data partition.

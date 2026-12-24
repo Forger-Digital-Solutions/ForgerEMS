@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.forgerdigitalsolutions.forgerems</id>
+  <name>ForgerEMS</name>
+  <summary>Build and check technician USB drives</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <developer id="com.forgerdigitalsolutions"><name>Forger Digital Solutions</name></developer>
+  <description>
+    <p>ForgerEMS helps technicians build a USB toolkit, verify drives, find official driver sources and read hardware facts. It never formats or erases drives.</p>
+  </description>
+  <launchable type="desktop-id">forgerems.desktop</launchable>
+  <url type="homepage">https://forgerdigitalsolutions.com</url>
+</component>

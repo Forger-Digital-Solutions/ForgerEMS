@@ -1,0 +1,11 @@
+ForgerEMS for Linux includes these third-party components:
+
+Avalonia UI and Avalonia.Fonts.Inter   MIT           https://github.com/AvaloniaUI/Avalonia
+Inter typeface                         SIL OFL 1.1   https://github.com/rsms/inter
+SkiaSharp / Skia                       MIT / BSD-3   https://github.com/mono/SkiaSharp
+HarfBuzzSharp / HarfBuzz               MIT           https://github.com/harfbuzz/harfbuzz
+MicroCom.Runtime                       MIT           https://github.com/kekekeks/MicroCom
+Tmds.DBus.Protocol                     MIT           https://github.com/tmds/Tmds.DBus
+.NET runtime                           MIT           https://github.com/dotnet/runtime
+
+The AppImage additionally embeds the AppImage type-2 runtime (MIT).
