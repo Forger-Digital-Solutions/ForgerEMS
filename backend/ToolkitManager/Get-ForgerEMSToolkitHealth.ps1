@@ -1002,7 +1002,7 @@ else {
 $report = [ordered]@{
     schemaVersion = 1
     product = "ForgerEMS"
-    releaseIdentifier = "ForgerEMS v1.3.0"
+    releaseIdentifier = "ForgerEMS v1.3.1"
     generatedUtc = (Get-Date).ToUniversalTime().ToString("o")
     targetRoot = $resolvedTargetRoot
     manifestPath = $manifestPath

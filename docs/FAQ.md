@@ -254,7 +254,7 @@ No beta program can promise “100% safe,” but ForgerEMS is designed for **tec
 Open PowerShell in the folder that contains the ZIP and `CHECKSUMS.sha256`. For example:
 
 ```powershell
-Get-FileHash .\ForgerEMS-v1.3.0.zip -Algorithm SHA256
+Get-FileHash .\ForgerEMS-v1.3.1.zip -Algorithm SHA256
 ```
 
 Compare the `Hash` line to the line in `CHECKSUMS.sha256` for that filename.
@@ -444,7 +444,7 @@ bug report.
 
 ## Which Windows versions are supported?
 
-ForgerEMS v1.3.0 requires **Windows 10 build 19041 (20H1) or later**, x64. On Windows 10, run a **supported servicing release** — after end of support, that means an LTSC/ESU-serviced build; the app cannot make an unserviced Windows 10 edition supported. **Windows 11** (all currently serviced releases) is the recommended platform. Other OSes (Wine, VMs without pass-through hardware) are experimental and not production-certified.
+ForgerEMS v1.3.1 requires **Windows 10 build 19041 (20H1) or later**, x64. On Windows 10, run a **supported servicing release** — after end of support, that means an LTSC/ESU-serviced build; the app cannot make an unserviced Windows 10 edition supported. **Windows 11** (all currently serviced releases) is the recommended platform. Other OSes (Wine, VMs without pass-through hardware) are experimental and not production-certified.
 
 ## What does Windows maintenance / Driver Hub actually do?
 

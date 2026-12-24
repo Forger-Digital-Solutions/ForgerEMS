@@ -1,7 +1,7 @@
 # About ForgerEMS
 
 **ForgerEMS** = **Forger Engineering Maintenance Suite**  
-**Status:** ForgerEMS v1.3.0 (`1.3.0`)
+**Status:** ForgerEMS v1.3.1 (`1.3.1`)
 **Built by:** Forger Digital Solutions  
 **Support:** [ForgerDigitalSolutions@outlook.com](mailto:ForgerDigitalSolutions@outlook.com)
 
