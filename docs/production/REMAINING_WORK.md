@@ -27,6 +27,7 @@
 | P2 | Unit tests for the Linux view models |
 | P3 | Decide the fate of the 71 unreachable commands |
 | P3 | Validation tile map, per-item selection and port mapping on Linux |
+| P3 | Show unlocked volumes of encrypted (LUKS) USB drives on Linux; today only the locked partition is listed, unmounted |
 | P3 | Linux arm64 build |
 | P3 | `dotnet format` issue in `ForgerEmsEnvironmentConfiguration.cs` |
 
