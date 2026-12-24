@@ -18,8 +18,8 @@ public sealed class AppReleaseInfoTests
     {
         Assert.True(AppSemanticVersion.TryParse(AppReleaseInfo.Version, out var v));
         Assert.Equal(1, v.Major);
-        Assert.Equal(2, v.Minor);
-        Assert.Equal(4, v.Patch);
+        Assert.Equal(3, v.Minor);
+        Assert.Equal(0, v.Patch);
         Assert.Null(v.Prerelease);
     }
 }
