@@ -115,7 +115,8 @@ jobs:
       - name: Assemble and check the complete release set
         env:
           GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          # The commit the build jobs checked out: on a pull request, GitHub's merge commit.
+          COMMIT: ${{ github.sha }}
         run: |
           gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n forgerems-windows-packages -D out/windows
           gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n forgerems-linux-packages -D out/linux
