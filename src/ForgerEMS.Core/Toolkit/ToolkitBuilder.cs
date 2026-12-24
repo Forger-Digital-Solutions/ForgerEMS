@@ -164,9 +164,10 @@ public sealed class ManagedToolkitDownloader
                 "Already on the drive. Use Full verify to check it.");
         }
 
-        var resolution = (await _resources.CheckAsync(
+        var resolutions = await _resources.CheckAsync(
             new ResourceCheckRequest { ResourceIds = new[] { item.ResourceId } },
-            cancellationToken).ConfigureAwait(false)).FirstOrDefault();
+            cancellationToken).ConfigureAwait(false);
+        var resolution = resolutions.Count > 0 ? resolutions[0] : null;
 
         if (resolution is null || resolution.State == ResourceResolutionState.RequiresUserAction)
         {
@@ -239,7 +240,7 @@ public sealed class ManagedToolkitDownloader
         return new ManagedDownloadReport(item, ManagedDownloadOutcome.ManualStepRequired, reason);
     }
 
-    private static IReadOnlyList<string> AllowedHosts(ResourceDescriptor descriptor)
+    private static List<string> AllowedHosts(ResourceDescriptor descriptor)
     {
         var hosts = new List<string>(descriptor.AllowedHosts);
         foreach (var value in new[] { descriptor.SourceUri, descriptor.BaseUrl })

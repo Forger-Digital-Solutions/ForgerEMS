@@ -10,6 +10,8 @@ namespace ForgerEMS.Core.Toolkit;
 /// </summary>
 public static class ToolkitPaths
 {
+    private static readonly char[] Separators = { '\\', '/' };
+
     public static bool TryResolve(string root, string relative, out string fullPath, out string error)
     {
         fullPath = string.Empty;
@@ -21,7 +23,7 @@ public static class ToolkitPaths
             return false;
         }
 
-        var segments = (relative ?? string.Empty).Split(new[] { '\\', '/' }, StringSplitOptions.None);
+        var segments = (relative ?? string.Empty).Split(Separators, StringSplitOptions.None);
         if (string.IsNullOrWhiteSpace(relative) || segments.Any(IsUnsafeSegment))
         {
             error = $"Unsafe destination in manifest: '{relative}'.";
