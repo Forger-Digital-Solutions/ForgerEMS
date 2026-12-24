@@ -106,10 +106,12 @@ Type: files; Name: "{autoprograms}\ForgerEMS.lnk"
 Type: files; Name: "{commonprograms}\ForgerEMS.lnk"
 Type: files; Name: "{app}\ForgerEMS.ico"
 Type: files; Name: "{app}\ForgerEMS-v*.ico"
-Type: filesandordirs; Name: "{app}\backend"
-Type: filesandordirs; Name: "{app}\manifests"
-Type: filesandordirs; Name: "{app}\docs"
-Type: filesandordirs; Name: "{app}\providers"
+; Stale files from an earlier version are cleared, but only where ForgerEMS is already installed:
+; a folder chosen for a first install may hold "docs" and the like of the user's own.
+Type: filesandordirs; Name: "{app}\backend"; Check: IsForgerEmsFolder
+Type: filesandordirs; Name: "{app}\manifests"; Check: IsForgerEmsFolder
+Type: filesandordirs; Name: "{app}\docs"; Check: IsForgerEmsFolder
+Type: filesandordirs; Name: "{app}\providers"; Check: IsForgerEmsFolder
 Type: files; Name: "{app}\Verify-VentoyCore.ps1"
 Type: files; Name: "{app}\Setup-ForgerEMS.ps1"
 Type: files; Name: "{app}\Update-ForgerEMS.ps1"
@@ -224,6 +226,11 @@ begin
   Result := HadDesktopIcon or WizardIsTaskSelected('desktopicon');
 end;
 
+function IsForgerEmsFolder(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\ForgerEMS.exe'));
+end;
+
 function IsDeepSensorModeTaskDisabled(): Boolean;
 begin
   Result := not WizardIsTaskSelected('deepsensormode');
@@ -231,10 +238,12 @@ end;
 
 [UninstallDelete]
 Type: files; Name: "{app}\ForgerEMS-v*.ico"
-Type: filesandordirs; Name: "{app}\backend"
-Type: filesandordirs; Name: "{app}\manifests"
-Type: filesandordirs; Name: "{app}\docs"
-Type: filesandordirs; Name: "{app}\providers"
+; Folders go only when empty: the uninstaller already removes what Setup put there, and the
+; install folder may be one the user chose, holding files of their own.
+Type: dirifempty; Name: "{app}\backend"
+Type: dirifempty; Name: "{app}\manifests"
+Type: dirifempty; Name: "{app}\docs"
+Type: dirifempty; Name: "{app}\providers"
 Type: files; Name: "{app}\Verify-VentoyCore.ps1"
 Type: files; Name: "{app}\Setup-ForgerEMS.ps1"
 Type: files; Name: "{app}\Update-ForgerEMS.ps1"

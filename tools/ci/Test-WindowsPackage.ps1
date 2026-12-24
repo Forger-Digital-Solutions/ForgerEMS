@@ -256,12 +256,18 @@ $crashes = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderN
 Check ($crashes.Count -eq 0) 'no .NET crash events for ForgerEMS'
 
 Step "Silent uninstall"
+# The install folder can be one the user chose; a file of theirs in it must survive.
+$theirs = Join-Path $appDir 'docs\my-own-notes.txt'
+New-Item -ItemType Directory -Force (Split-Path $theirs) | Out-Null
+Set-Content $theirs 'mine'
 $uninstaller = Join-Path $appDir 'unins000.exe'
 $p = Start-Process $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
 Check ($p.ExitCode -eq 0) "uninstaller exit code $($p.ExitCode)"
 $gone = Wait-For { -not (Test-Path $exe) } 90
 Check ([bool]$gone) 'program files removed'
 Check (Test-Path $userData) 'user data kept'
+Check (Test-Path $theirs) 'uninstall leaves a file it did not install'
+Remove-Item $theirs -ErrorAction SilentlyContinue
 if ($PreviousInstaller) { Check (Test-Markers) 'uninstall keeps the user''s settings, cache and reports' }
 
 if ($PreviousInstaller) {
