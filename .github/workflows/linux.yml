@@ -70,6 +70,11 @@ jobs:
           sudo apt-get remove -y forgerems
           test ! -e /opt/forgerems
 
+      - name: Upgrade from the published preview, keeping user files
+        env:
+          LABEL: ${{ inputs.prerelease_label }}
+        run: tools/ci/test-linux-upgrade.sh release/linux
+
       - name: Test the portable archive and the AppImage (with FUSE)
         run: |
           sudo apt-get install -y libfuse2t64
