@@ -1759,6 +1759,7 @@ function Resolve-UsbRoot {
             throw "Drive not found: $candidate"
         }
 
+        Assert-UsbRootIsSafe -Root $candidate
         return $candidate.TrimEnd('\')
     }
 
@@ -1767,6 +1768,7 @@ function Resolve-UsbRoot {
         $scriptDriveRoot = Get-PathDriveRoot -Path $currentBundleRoot
         if ($scriptDriveRoot) {
             Write-Host ("Detected the release bundle at '{0}'. Using USB root '{1}'." -f $currentBundleRoot, $scriptDriveRoot) -ForegroundColor Cyan
+            Assert-UsbRootIsSafe -Root $scriptDriveRoot
             return $scriptDriveRoot
         }
     }
@@ -1794,6 +1796,7 @@ function Resolve-UsbRoot {
         if (-not (Test-Path -LiteralPath $candidate)) {
             throw "Drive not found: $candidate"
         }
+        Assert-UsbRootIsSafe -Root $candidate
         return $candidate.TrimEnd('\')
     }
 

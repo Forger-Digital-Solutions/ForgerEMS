@@ -14,6 +14,14 @@ $vhd = Join-Path $env:RUNNER_TEMP 'forgerems-small.vhd'
 $letter = [char[]](90..68) | Where-Object { -not (Test-Path "$($_):\") } | Select-Object -First 1
 if (-not $letter) { throw 'No free drive letter.' }
 
+# Runs a script in Windows PowerShell and returns its exit code and, if it threw, the message.
+function Invoke-Backend([string]$name, [string]$arguments) {
+    $path = Join-Path $repo "backend\$name"
+    $command = "try { & '$path' $arguments } catch { Write-Output ('REFUSED: ' + `$_.Exception.Message); exit 3 }"
+    $output = powershell.exe -NoProfile -ExecutionPolicy Bypass -Command $command 2>&1 | Out-String
+    [pscustomobject]@{ Code = $LASTEXITCODE; Output = $output }
+}
+
 function Invoke-DiskPart([string[]]$commands) {
     $script = Join-Path $env:RUNNER_TEMP 'forgerems-diskpart.txt'
     Set-Content -Path $script -Value $commands -Encoding ASCII
@@ -64,6 +72,18 @@ try {
     if (Test-Path (Join-Path $root 'README.txt')) { throw 'The old generated README.txt was left behind.' }
     Write-Host 'PASS  the old generated README.txt is removed'
 
+    Write-Host '== The drive Windows runs from is refused, however it is named'
+    $system = $env:SystemDrive.TrimEnd(':')
+    foreach ($script in 'Setup_Toolkit.ps1', 'Update-ForgerEMS.ps1') {
+        $extra = if ($script -eq 'Setup_Toolkit.ps1') { '-NonInteractive -LayoutOnly' } else { '-VerifyOnly' }
+        $run = Invoke-Backend $script "-DriveLetter $system $extra"
+        if ($run.Code -ne 3 -or $run.Output -notmatch 'protected Windows system drive') {
+            Write-Host $run.Output
+            throw "$script did not refuse -DriveLetter $system (exit $($run.Code))."
+        }
+        Write-Host "PASS  $script refuses -DriveLetter $system"
+    }
+
     Write-Host '== A junction on the drive is refused, and what it points at is left alone'
     # Junctions need NTFS, so this uses a second virtual disk.
     $ntfsVhd = Join-Path $env:RUNNER_TEMP 'forgerems-ntfs.vhd'
@@ -86,10 +106,12 @@ try {
             New-Item -ItemType Junction -Path $linkPath -Target $outside | Out-Null
             foreach ($script in 'Setup_Toolkit.ps1', 'Update-ForgerEMS.ps1') {
                 # Neither switch set downloads anything, even if the refusal were missing.
-                $extra = if ($script -eq 'Setup_Toolkit.ps1') { @('-NonInteractive', '-LayoutOnly') } else { @('-VerifyOnly') }
-                $output = powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo "backend\$script") -DriveLetter $ntfsLetter @extra 2>&1 | Out-String
-                if ($LASTEXITCODE -eq 0) { throw "$script ran through the junction $link." }
-                if ($output -notmatch 'is a link to another place') { Write-Host $output; throw "$script failed for another reason." }
+                $extra = if ($script -eq 'Setup_Toolkit.ps1') { '-NonInteractive -LayoutOnly' } else { '-VerifyOnly' }
+                $run = Invoke-Backend $script "-DriveLetter $ntfsLetter $extra"
+                if ($run.Code -ne 3 -or $run.Output -notmatch 'is a link to another place') {
+                    Write-Host $run.Output
+                    throw "$script did not refuse the junction $link (exit $($run.Code))."
+                }
                 $left = @(Get-ChildItem $outside -Force)
                 if ($left.Count -ne 1 -or (Get-Content $left[0].FullName -Raw).Trim() -ne 'on the PC') { throw "$script changed files outside the drive through $link." }
                 Write-Host "PASS  $script refuses the junction $link"
