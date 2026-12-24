@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ForgerEMS.Linux.ViewModels"
+             xmlns:p="using:ForgerEMS.Linux.Platform"
+             xmlns:views="using:ForgerEMS.Linux.Views"
+             x:Class="ForgerEMS.Linux.Views.OverviewView"
+             x:DataType="vm:OverviewPage">
+  <StackPanel Spacing="16">
+
+    <Border Classes="panel">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="h2" Text="Needs attention" />
+        <TextBlock Classes="secondary" Text="Nothing needs attention." IsVisible="{Binding HasNoAttention}" />
+        <ItemsControl ItemsSource="{Binding Attention}" IsVisible="{Binding HasAttention}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:AttentionItem">
+              <Border Classes="row">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="{Binding Action}" CommandParameter="{Binding Page}"
+                          Command="{Binding $parent[UserControl].((vm:OverviewPage)DataContext).GoCommand}" />
+                  <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <Grid ColumnDefinitions="*,16,*">
+      <Border Classes="panel">
+        <StackPanel Spacing="8">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="quiet" Content="All drives" CommandParameter="USB drives"
+                    Command="{Binding GoCommand}" />
+            <TextBlock Classes="h2" Text="Removable drives" VerticalAlignment="Center" />
+          </DockPanel>
+          <TextBlock Classes="secondary" IsVisible="{Binding HasNoDrives}"
+                     Text="No removable or USB drive is connected. Plug one in and it appears here." />
+          <ItemsControl ItemsSource="{Binding App.Volumes}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="p:LinuxVolume">
+                <Border Classes="row">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Details" CommandParameter="{Binding}"
+                            Command="{Binding $parent[UserControl].((vm:OverviewPage)DataContext).SelectDriveCommand}" />
+                    <StackPanel>
+                      <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Classes="muted" Text="{Binding SizeBytes, Converter={x:Static views:Converters.Bytes}}" />
+                        <TextBlock Classes="muted" Text="{Binding FileSystem}" />
+                        <TextBlock Classes="muted" Text="{Binding MountPoint, TargetNullValue=Not mounted}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="2" Classes="panel">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h2" Text="This computer" />
+          <ItemsControl ItemsSource="{Binding Computer}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="p:InfoRow">
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="96,*">
+                    <TextBlock Classes="muted" Text="{Binding Label}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Classes="quiet" Content="All hardware details" CommandParameter="System"
+                  Command="{Binding GoCommand}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <Border Classes="panel">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Classes="primary" Content="Open toolkit" CommandParameter="Toolkit"
+                Command="{Binding GoCommand}" VerticalAlignment="Center" />
+        <StackPanel Spacing="4" Margin="0,0,12,0">
+          <TextBlock Classes="h2" Text="Technician toolkit" />
+          <TextBlock Classes="secondary" Text="{Binding ToolkitFolderText}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

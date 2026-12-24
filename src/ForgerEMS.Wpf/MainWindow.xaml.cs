@@ -262,6 +262,13 @@ public partial class MainWindow : Window
             MainTabControl.SelectedIndex = selectedIndex;
             UpdateSidebarSelection();
             Dispatcher.BeginInvoke(UpdateSidebarSelection, DispatcherPriority.Background);
+
+            // A mouse click should not leave the keyboard focus ring on the rail;
+            // keyboard users keep their place.
+            if (InputManager.Current.MostRecentInputDevice is MouseDevice)
+            {
+                MainContentScrollViewer.Focus();
+            }
         }
     }
 
@@ -274,6 +281,17 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>One line under the page title, in MainTabControl order.</summary>
+    private static readonly string[] PageSummaries =
+    {
+        "What is connected and what needs attention.",
+        "Choose a removable drive, pick what it should carry, then build or update it.",
+        "Connected USB devices, port mapping, speed checks and drive validation.",
+        "Health of the toolkit on the selected drive, with reports and Dr. Forge intake.",
+        "Official vendor pages for drivers and firmware. Nothing is installed automatically.",
+        "Updates, preferences and legal documents."
+    };
+
     private void UpdateSidebarSelection()
     {
         if (NavUsbButton is null)
@@ -284,9 +302,10 @@ public partial class MainWindow : Window
         // Order must match the MainTabControl TabItem order (and the sidebar
         // button Tag indices). System Intelligence and Diagnostics were removed
         // when those surfaces moved to Dr. Forge; the duplicate Live Logs tab and
-        // its NavLiveLogsButton were removed in favor of the always-visible side panel.
+        // its NavLiveLogsButton were removed in favor of the activity drawer.
         var navButtons = new[]
         {
+            NavOverviewButton,
             NavUsbButton,
             NavPortUsbIntelligenceButton,
             NavToolkitButton,
@@ -296,11 +315,23 @@ public partial class MainWindow : Window
 
         for (var index = 0; index < navButtons.Length; index++)
         {
-            var selected = index == MainTabControl.SelectedIndex;
-            navButtons[index].Background = new SolidColorBrush(selected ? Color.FromRgb(255, 224, 178) : Color.FromArgb(204, 10, 16, 26));
-            navButtons[index].BorderBrush = new SolidColorBrush(selected ? Color.FromRgb(255, 159, 67) : Color.FromArgb(102, 87, 199, 232));
-            navButtons[index].Foreground = new SolidColorBrush(selected ? Color.FromRgb(8, 8, 12) : Color.FromRgb(232, 240, 255));
-            navButtons[index].FontWeight = selected ? FontWeights.Bold : FontWeights.SemiBold;
+            if (index == MainTabControl.SelectedIndex)
+            {
+                navButtons[index].SetResourceReference(BackgroundProperty, "AccentSoftBrush");
+                navButtons[index].SetResourceReference(ForegroundProperty, "TextPrimaryBrush");
+                navButtons[index].FontWeight = FontWeights.SemiBold;
+            }
+            else
+            {
+                navButtons[index].ClearValue(BackgroundProperty);
+                navButtons[index].ClearValue(ForegroundProperty);
+                navButtons[index].ClearValue(FontWeightProperty);
+            }
+        }
+
+        if (MainTabControl.SelectedIndex >= 0 && MainTabControl.SelectedIndex < PageSummaries.Length)
+        {
+            PageSummaryText.Text = PageSummaries[MainTabControl.SelectedIndex];
         }
     }
 
@@ -346,7 +377,7 @@ public partial class MainWindow : Window
 
     private void OnStartUsbBuilderFromBetaWelcomeClick(object sender, RoutedEventArgs e)
     {
-        MainTabControl.SelectedIndex = 0;
+        NavigateMainTab("USB Builder");
         UpdateSidebarSelection();
     }
 
@@ -357,8 +388,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        MainTabControl.SelectedIndex = 1;
-        UpdateSidebarSelection();
+        NavigateMainTab("Port / USB Intelligence");
         if (viewModel.SelectedUsbTarget is null)
         {
             ShowWelcomeCenterInfoWindow(

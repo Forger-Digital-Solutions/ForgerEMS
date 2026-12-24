@@ -43,18 +43,26 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private static readonly string[] WslHostListVerboseArgs = { "--list", "--verbose" };
     private static readonly string[] WslHostStatusArgs = { "--status" };
 
-    private static readonly Brush ReadyBackground = new SolidColorBrush(Color.FromRgb(232, 250, 239));
-    private static readonly Brush ReadyBorder = new SolidColorBrush(Color.FromRgb(134, 239, 172));
-    private static readonly Brush ReadyForeground = new SolidColorBrush(Color.FromRgb(22, 101, 52));
-    private static readonly Brush RunningBackground = new SolidColorBrush(Color.FromRgb(224, 247, 255));
-    private static readonly Brush RunningBorder = new SolidColorBrush(Color.FromRgb(103, 183, 232));
-    private static readonly Brush RunningForeground = new SolidColorBrush(Color.FromRgb(12, 74, 110));
-    private static readonly Brush WarningBackground = new SolidColorBrush(Color.FromRgb(255, 247, 237));
-    private static readonly Brush WarningBorder = new SolidColorBrush(Color.FromRgb(251, 191, 36));
-    private static readonly Brush WarningForeground = new SolidColorBrush(Color.FromRgb(146, 64, 14));
-    private static readonly Brush ErrorBackground = new SolidColorBrush(Color.FromRgb(254, 242, 242));
-    private static readonly Brush ErrorBorder = new SolidColorBrush(Color.FromRgb(248, 113, 113));
-    private static readonly Brush ErrorForeground = new SolidColorBrush(Color.FromRgb(153, 27, 27));
+    // Frozen, so a binding on any thread can use them.
+    private static Brush FrozenBrush(byte red, byte green, byte blue)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(red, green, blue));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static readonly Brush ReadyBackground = FrozenBrush(0x16, 0x26, 0x1F);
+    private static readonly Brush ReadyBorder = FrozenBrush(0x2F, 0x6B, 0x4E);
+    private static readonly Brush ReadyForeground = FrozenBrush(0x8B, 0xD8, 0xB0);
+    private static readonly Brush RunningBackground = FrozenBrush(0x15, 0x22, 0x30);
+    private static readonly Brush RunningBorder = FrozenBrush(0x35, 0x60, 0x7F);
+    private static readonly Brush RunningForeground = FrozenBrush(0x9C, 0xCB, 0xF0);
+    private static readonly Brush WarningBackground = FrozenBrush(0x2A, 0x23, 0x15);
+    private static readonly Brush WarningBorder = FrozenBrush(0x7A, 0x63, 0x30);
+    private static readonly Brush WarningForeground = FrozenBrush(0xEB, 0xC6, 0x75);
+    private static readonly Brush ErrorBackground = FrozenBrush(0x2C, 0x1A, 0x19);
+    private static readonly Brush ErrorBorder = FrozenBrush(0x8A, 0x40, 0x3C);
+    private static readonly Brush ErrorForeground = FrozenBrush(0xF4, 0xA1, 0x9B);
     private static readonly JsonSerializerOptions IndentedJsonOptions = new() { WriteIndented = true };
 
     private readonly IBackendDiscoveryService _backendDiscoveryService;
@@ -1479,7 +1487,25 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public string ToolkitManagerFooterGuidanceText => ToolkitManagerFooterGuidanceValue;
 
     public string LogStatusLineText =>
-        $"STATUS: {CurrentTaskState} | {CurrentTaskText} | {BackendModeText} | USB Detected: {(SelectedUsbTarget?.RootPath ?? "none")} | {Logs.Count(item => item.Severity == LogSeverity.Error)} errors";
+        BuildLogStatusLine(CurrentTaskText, SelectedUsbTarget?.RootPath, Logs.Count(item => item.Severity == LogSeverity.Error));
+
+    /// <summary>One readable sentence for the activity bar; the error count appears only when there are errors.</summary>
+    internal static string BuildLogStatusLine(string currentTask, string? usbRoot, int errorCount)
+    {
+        var parts = new List<string>(3);
+        if (!string.IsNullOrWhiteSpace(currentTask))
+        {
+            parts.Add(currentTask);
+        }
+
+        parts.Add(string.IsNullOrWhiteSpace(usbRoot) ? "No USB drive selected" : $"USB {usbRoot}");
+        if (errorCount > 0)
+        {
+            parts.Add(errorCount == 1 ? "1 error in the log" : $"{errorCount} errors in the log");
+        }
+
+        return string.Join(" · ", parts);
+    }
 
     public string StatusText
     {

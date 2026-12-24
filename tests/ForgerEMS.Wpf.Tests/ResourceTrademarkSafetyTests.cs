@@ -116,74 +116,32 @@ public sealed class ResourceTrademarkSafetyTests
     }
 
     [Fact]
-    public void MainWindow_UsesPackagedStaticCommandCenterBackgroundOnly()
+    public void MainWindow_HasNoPosterBackdrop_AndOnlyLocalImages()
     {
+        // The old command-center poster was painted with tool buttons that do not exist,
+        // so it must not return behind the working screens.
         var xaml = File.ReadAllText(Path.Combine(RepoRoot, "src", "ForgerEMS.Wpf", "MainWindow.xaml"));
 
-        Assert.Contains("x:Name=\"CommandCenterBackgroundImage\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("Source=\"Assets/ForgerEMS_CommandCenterBackground.png\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Name=\"BackgroundReadabilityVeil\"", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("x:Name=\"CircuitBackgroundLayer\"", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("x:Name=\"TraceLightCanvas\"", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("CircuitPulseTraceStyle", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("BackgroundDetailComboBox", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("ComboBoxItem Content=\"Animated\"", xaml, StringComparison.Ordinal);
-    }
+        Assert.DoesNotContain("ForgerEMS_CommandCenterBackground", xaml, StringComparison.Ordinal);
+        foreach (System.Text.RegularExpressions.Match source in System.Text.RegularExpressions.Regex.Matches(xaml, "<Image[^>]*\\sSource=\"(?<s>[^\"]+)\""))
+        {
+            Assert.StartsWith("Assets/", source.Groups["s"].Value, StringComparison.Ordinal);
+        }
 
-    [Fact]
-    public void MainWindow_ShowsEntireStaticBackgroundWithoutCropping()
-    {
-        var xaml = File.ReadAllText(Path.Combine(RepoRoot, "src", "ForgerEMS.Wpf", "MainWindow.xaml"));
-
-        // The named main background image must display the entire artwork
-        // (Uniform, centered, never cropped). An optional blurred filler element
-        // may use UniformToFill behind it, so we scope assertions to the named
-        // element only.
-        const string nameMarker = "x:Name=\"CommandCenterBackgroundImage\"";
-        var start = xaml.IndexOf(nameMarker, StringComparison.Ordinal);
-        Assert.True(start >= 0, "CommandCenterBackgroundImage was not found in MainWindow.xaml.");
-        var end = xaml.IndexOf("/>", start, StringComparison.Ordinal);
-        Assert.True(end > start, "Could not find the self-closing end of CommandCenterBackgroundImage.");
-        var element = xaml[start..end];
-
-        Assert.Contains("Stretch=\"Uniform\"", element, StringComparison.Ordinal);
-        Assert.DoesNotContain("Stretch=\"UniformToFill\"", element, StringComparison.Ordinal);
-        Assert.Contains("HorizontalAlignment=\"Center\"", element, StringComparison.Ordinal);
-        Assert.Contains("VerticalAlignment=\"Center\"", element, StringComparison.Ordinal);
-        Assert.Contains("IsHitTestVisible=\"False\"", element, StringComparison.Ordinal);
-        Assert.Contains("Source=\"Assets/ForgerEMS_CommandCenterBackground.png\"", element, StringComparison.Ordinal);
-
-        // No animation systems may sneak back in around the background.
+        // Decorative animation stays out of the shell.
         Assert.DoesNotContain("BeginAnimation", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("<Storyboard", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("DoubleAnimation", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void StaticCommandCenterBackgroundAsset_ExistsAsPackagedPng()
-    {
-        var backgroundPath = Path.Combine(RepoRoot, "src", "ForgerEMS.Wpf", "Assets", "ForgerEMS_CommandCenterBackground.png");
-        Assert.True(File.Exists(backgroundPath), "The static command-center background asset is missing.");
-
-        var bytes = File.ReadAllBytes(backgroundPath);
-        Assert.True(bytes.Length > 1_000_000, "The upgraded background should be the packaged high-detail PNG, not the old small generated asset.");
-        Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, bytes.Take(8).ToArray());
-
-        var width = ReadBigEndianInt32(bytes, 16);
-        var height = ReadBigEndianInt32(bytes, 20);
-        Assert.True(width >= 1500, $"Expected a wide command-center background. Actual width: {width}.");
-        Assert.True(height >= 900, $"Expected a tall command-center background. Actual height: {height}.");
-        Assert.InRange(width / (double)height, 1.60, 1.75);
-    }
-
-    [Fact]
-    public void WpfProject_PackagesOnlySafeBackgroundAssets()
+    public void WpfProject_PackagesOnlyTheBrandMark()
     {
         var projectText = File.ReadAllText(Path.Combine(RepoRoot, "src", "ForgerEMS.Wpf", "ForgerEMS.Wpf.csproj"));
 
-        Assert.Contains("Assets\\ForgerEMS_CommandCenterBackground.png", projectText, StringComparison.Ordinal);
+        Assert.Contains("Assets\\ForgerEMS_Icon.png", projectText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Assets\\ForgerEMS_CommandCenterBackground.png", projectText, StringComparison.Ordinal);
         Assert.DoesNotContain("Kyra", projectText, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Archived", projectText, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Unsafe", projectText, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("LegacyBackground", projectText, StringComparison.OrdinalIgnoreCase);
     }
@@ -215,10 +173,4 @@ public sealed class ResourceTrademarkSafetyTests
         Assert.Contains(IndependenceDisclaimer, InfoDocumentTexts.BuildAbout("1.2.4-preview.4", "ForgerEMS v1.2.4 Public Preview", "frontend", "backend"), StringComparison.Ordinal);
         Assert.Contains(IndependenceDisclaimer, InfoDocumentTexts.BuildLegal(), StringComparison.Ordinal);
     }
-
-    private static int ReadBigEndianInt32(byte[] bytes, int offset) =>
-        (bytes[offset] << 24) |
-        (bytes[offset + 1] << 16) |
-        (bytes[offset + 2] << 8) |
-        bytes[offset + 3];
 }

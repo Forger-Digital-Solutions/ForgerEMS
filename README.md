@@ -35,8 +35,6 @@ Review [Terms of Use](docs/TERMS_OF_USE.md), [Privacy/Data Handling](docs/PRIVAC
 | **Driver Hub** | Curated app-store-style hub for official GPU utilities, OEM support portals, chipset/network/audio driver pages, BIOS/firmware support links, and Linux driver guidance. Recommended cards use System Intelligence hints when available and show brand monograms, official-page/open-download actions, copy-link actions, and safe `.url` USB shortcuts. It does **not** auto-install drivers, auto-download OEM packages, upload service tags, or automate BIOS/firmware flashing. |
 More context: [docs/ABOUT_FORGEREMS.md](docs/ABOUT_FORGEREMS.md).
 
-**Command-center background:** The app uses one packaged static background image for public preview responsiveness.
-
 **Forger Sensor Stack / Hardware X-Ray:** Forger Sensor Core is active by default and uses local Windows/native read-only sources. Deep Sensor Mode is optional and uses bundled reviewed local sensors when enabled, including LibreHardwareMonitorLib where packaged. No HWiNFO, AIDA64, CPU-Z, paid third-party tool, or separate user download is required for System Intelligence. ForgerEMS does not control fans, voltages, clocks, overclocking, undervolting, BIOS, or firmware. Missing readings are coverage limits, not failures. **Elevated Scan** is an optional deeper scan that asks Windows for administrator approval; Standard Scan is always available without it. Forger Sensor Service and Forger Deep Sensor Driver are future ForgerEMS-owned roadmap layers, not included as runtime dependencies in this build.
 
 ForgerEMS does not sell user data. Diagnostics and support email must not include API keys, tokens, private documents, serial numbers, service tags, private paths, or raw exception chains.
@@ -95,6 +93,22 @@ The standalone installer is the installed-app path and includes a license/terms 
 
 ---
 
+## Next release: ForgerEMS v1.3.0 (not yet published)
+
+See the [v1.3.0 release notes](docs/RELEASE_NOTES_v1.3.0.md). It is the first release with a Linux download.
+
+## ForgerEMS for Linux (not yet published)
+
+A native x86-64 Linux app now lives in `src/ForgerEMS.Linux`. It builds to a `.deb`, an AppImage and a portable `.tar.gz`; no Linux download has been published yet.
+
+```bash
+tools/linux/build-linux-release.sh
+```
+
+It does not install Ventoy and has fewer features than the Windows app. See the [release notes](docs/RELEASE_NOTES_v1.3.0.md) and the [cross-platform matrix](docs/CROSS_PLATFORM_FEATURE_MATRIX.md).
+
+---
+
 ## System requirements
 
 - Windows 10 or Windows 11 (x64)
@@ -133,7 +147,7 @@ The app can check **public GitHub Releases** for this repo (no account required 
 
 ## For developers
 
-Prerequisites: Windows 10/11, .NET 8 SDK, PowerShell 5.1+, Inno Setup 6 (for installer builds).
+Prerequisites: Windows 10/11, .NET 10 SDK, PowerShell 5.1+, Inno Setup 6 (for installer builds).
 
 The Inno script (`installer/ForgerEMS.iss`) offers an unchecked-by-default **Deep Sensor Mode** task, recorded under `HKLM\Software\ForgerEMS`.
 
@@ -169,7 +183,8 @@ Release layout, CI, and operator checklists: [RELEASE_PROCESS.md](RELEASE_PROCES
 
 ```text
 ForgerEMS/
-├── src/                 # .NET 8 WPF app
+├── src/                 # ForgerEMS.Core (shared), ForgerEMS.Wpf (Windows), ForgerEMS.Linux
+├── tests/               # Windows and Linux test projects
 ├── backend/             # PowerShell backend and toolkit scripts
 ├── manifests/           # updates.json and schema files
 ├── tools/               # build, staging, and release scripts

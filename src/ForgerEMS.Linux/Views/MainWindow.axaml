@@ -1,0 +1,158 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ForgerEMS.Linux.ViewModels"
+        xmlns:views="using:ForgerEMS.Linux.Views"
+        xmlns:m="using:VentoyToolkitSetup.Wpf.Models"
+        x:Class="ForgerEMS.Linux.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="ForgerEMS"
+        Icon="/Assets/forgerems.png"
+        Width="1280" Height="820"
+        MinWidth="920" MinHeight="600"
+        WindowStartupLocation="CenterScreen">
+
+  <Window.DataTemplates>
+    <DataTemplate DataType="vm:OverviewPage"><views:OverviewView /></DataTemplate>
+    <DataTemplate DataType="vm:DrivesPage"><views:DrivesView /></DataTemplate>
+    <DataTemplate DataType="vm:ToolkitPage"><views:ToolkitView /></DataTemplate>
+    <DataTemplate DataType="vm:DriverHubPage"><views:DriverHubView /></DataTemplate>
+    <DataTemplate DataType="vm:SystemPage"><views:SystemView /></DataTemplate>
+    <DataTemplate DataType="vm:SettingsPage"><views:SettingsView /></DataTemplate>
+  </Window.DataTemplates>
+
+  <Panel>
+    <Grid ColumnDefinitions="208,*" IsEnabled="{Binding IsReady}">
+
+      <Border Background="{DynamicResource RailBackgroundBrush}"
+              BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="0,0,1,0">
+        <DockPanel Margin="10,14">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="6,0,0,18">
+            <Image Source="/Assets/forgerems.png" Width="30" Height="30" />
+            <TextBlock Text="ForgerEMS" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </StackPanel>
+
+          <StackPanel DockPanel.Dock="Bottom" Margin="8,0" Spacing="2">
+            <TextBlock Classes="muted" Text="{Binding Version}" />
+            <TextBlock Classes="muted" Text="Forger Digital Solutions" />
+          </StackPanel>
+
+          <ListBox x:Name="Navigation" Classes="nav" ItemsSource="{Binding Pages}"
+                   SelectedItem="{Binding CurrentPage}"
+                   AutomationProperties.Name="Main navigation">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:PageViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="11" VerticalAlignment="Center">
+                  <Path Classes="icon" Data="{Binding IconKey, Converter={x:Static views:Converters.Icon}}" />
+                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+
+      <!-- Rows, not docking: keyboard order follows declaration order, so the page comes before the log. -->
+      <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
+        <Border Padding="24,16,24,12"
+                BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="0,0,0,1">
+          <StackPanel Spacing="2" MaxWidth="1120">
+            <TextBlock Classes="h1" Text="{Binding CurrentPage.Title}" />
+            <TextBlock Classes="secondary" Text="{Binding CurrentPage.Summary}" />
+          </StackPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+          <ContentControl Content="{Binding CurrentPage}" Margin="24,18" MaxWidth="1120"
+                          HorizontalContentAlignment="Stretch" />
+        </ScrollViewer>
+
+        <!-- Activity log drawer -->
+        <Border Grid.Row="2" Background="{DynamicResource RailBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrushToken}" BorderThickness="0,1,0,0">
+          <StackPanel>
+            <Button Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    Padding="24,6" Command="{Binding ToggleLogCommand}"
+                    AutomationProperties.Name="Show or hide the activity log">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Text="Activity" FontWeight="SemiBold" />
+                <TextBlock Classes="muted" Text="{Binding Log.Latest}" MaxLines="1" TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <ScrollViewer x:Name="LogScroll" Height="168" IsVisible="{Binding IsLogOpen}" Padding="24,4,24,10">
+              <ItemsControl ItemsSource="{Binding Log.Entries}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:LogLine">
+                    <SelectableTextBlock
+                                         Classes="mono" TextWrapping="Wrap" Text="{Binding DisplayText}"
+                                         Foreground="{Binding Severity, Converter={x:Static views:Converters.Severity}}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Grid>
+
+    <!-- First run: terms -->
+    <Border Background="#E60C0E10" IsVisible="{Binding IsConsentRequired}" KeyboardNavigation.TabNavigation="Cycle">
+      <Border Classes="panel" MaxWidth="560" VerticalAlignment="Center" Margin="24" Padding="24">
+        <ScrollViewer>
+          <StackPanel Spacing="14">
+            <TextBlock Classes="h1" Text="Before you start" />
+            <TextBlock Classes="secondary"
+                       Text="ForgerEMS is preview technician-assist software. It reads hardware facts locally and writes to drives only when you ask. Nothing is uploaded automatically." />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="Read Terms of Use" Command="{Binding ShowTermsCommand}" />
+              <Button Content="Read Privacy" Command="{Binding ShowPrivacyCommand}" />
+            </StackPanel>
+            <CheckBox x:Name="AgreementBox" IsChecked="{Binding AgreementChecked}">
+              <TextBlock Text="{Binding AgreementText}" TextWrapping="Wrap" />
+            </CheckBox>
+            <CheckBox x:Name="SharingBox" IsChecked="{Binding SharingChecked}">
+              <TextBlock Text="{Binding SharingText}" TextWrapping="Wrap" />
+            </CheckBox>
+            <TextBlock Classes="muted" Text="{Binding TermsRevision}" />
+            <TextBlock Foreground="{DynamicResource ProblemBrush}" Text="{Binding ConsentError}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button Content="Decline and quit" Command="{Binding DeclineTermsCommand}" />
+              <Button x:Name="AcceptButton" Classes="primary" Content="Accept and continue"
+                      Command="{Binding AcceptTermsCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Border>
+
+    <!-- Confirmation before writing to a drive -->
+    <Border Background="#B30C0E10" IsVisible="{Binding App.IsConfirmOpen}" KeyboardNavigation.TabNavigation="Cycle">
+      <Border Classes="panel" MaxWidth="520" VerticalAlignment="Center" Margin="24" Padding="20">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="h2" Text="{Binding App.ConfirmTitle}" TextWrapping="Wrap" />
+          <TextBlock Classes="secondary" Text="{Binding App.ConfirmBody}" />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button x:Name="ConfirmCancelButton" Content="Cancel" Command="{Binding App.CancelConfirmCommand}" />
+            <Button Classes="primary" Content="{Binding App.ConfirmActionText}" Command="{Binding App.ConfirmCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- Legal and help documents -->
+    <Border Background="#B30C0E10" IsVisible="{Binding App.IsDocumentOpen}" KeyboardNavigation.TabNavigation="Cycle">
+      <Border Classes="panel" MaxWidth="760" Margin="32" Padding="20">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Button x:Name="DocumentCloseButton" DockPanel.Dock="Right" Content="Close"
+                    Command="{Binding App.CloseDocumentCommand}" />
+            <TextBlock Classes="h1" Text="{Binding App.DocumentTitle}" VerticalAlignment="Center" />
+          </DockPanel>
+          <ScrollViewer>
+            <SelectableTextBlock Text="{Binding App.DocumentBody}" TextWrapping="Wrap" LineHeight="19" />
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Border>
+  </Panel>
+</Window>

@@ -1,0 +1,127 @@
+name: preview-release
+
+# Builds and tests both downloads from one commit and puts them in a DRAFT
+# prerelease for the owner to review. A draft is not public; publishing it is a
+# separate, manual act. It accepts preview tags only: stable releases are signed
+# and certified through release.yml and promote-release.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Preview tag to draft, e.g. v1.3.0-preview.1"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the tag
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: The tag must be a new preview of the version in VERSION
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          [[ "$TAG" =~ ^v${version//./\\.}-preview\.[0-9]+$ ]] || { echo "Tag must look like v$version-preview.N, got '$TAG'"; exit 1; }
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then echo "Tag $TAG already exists"; exit 1; fi
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "A release for $TAG already exists"; exit 1; fi
+
+  linux:
+    needs: check
+    uses: ./.github/workflows/linux.yml
+
+  windows:
+    name: Build and install-test (Windows)
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer and portable ZIP
+        shell: pwsh
+        run: .\tools\build-release.ps1 -UnsignedCandidate
+
+      - name: Test
+        shell: pwsh
+        run: dotnet test .\ForgerEMS.sln -c Release
+
+      - name: Fetch the published release to upgrade from
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.2.4-preview.1/ForgerEMS-Setup-v1.2.4.exe'
+          $file = Join-Path $env:RUNNER_TEMP 'previous-setup.exe'
+          curl.exe --fail --location --proto '=https' --proto-redir '=https' --output $file $url
+          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne 'F7C3541860015A533D437CE80B8D0D8B70DD78F0DE9CF47091353C1175B8A9BB') { throw 'Previous installer does not match its published hash' }
+
+      - name: Install, run and uninstall
+        shell: powershell
+        run: .\tools\ci\Test-WindowsPackage.ps1 -PreviousInstaller (Join-Path $env:RUNNER_TEMP 'previous-setup.exe')
+
+      - name: Upload packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: forgerems-windows-packages
+          if-no-files-found: error
+          path: |
+            release/current/ForgerEMS-Setup-v*.exe
+            release/current/ForgerEMS-v*.zip
+            release/current/CHECKSUMS.sha256
+            release/current/release.json
+            release/current/DOWNLOAD_BETA.txt
+
+  draft:
+    name: Create the draft prerelease
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Collect the artifacts of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n forgerems-windows-packages -D out/windows
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n forgerems-linux-packages -D out/linux
+
+      - name: Verify checksums
+        run: |
+          (cd out/windows && sed 's/\r$//' CHECKSUMS.sha256 | sha256sum -c -)
+          (cd out/linux && sha256sum -c CHECKSUMS-linux.sha256)
+
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          {
+            echo "> **Public preview.** These files are unsigned, so Windows SmartScreen may warn."
+            echo "> Check the SHA-256 in the CHECKSUMS files before running a download."
+            echo
+            cat "docs/RELEASE_NOTES_v$version.md"
+          } > notes.md
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --prerelease \
+            --target "$GITHUB_SHA" --title "ForgerEMS $TAG" --notes-file notes.md \
+            out/windows/* out/linux/*.tar.gz out/linux/*.deb out/linux/*.AppImage out/linux/CHECKSUMS-linux.sha256

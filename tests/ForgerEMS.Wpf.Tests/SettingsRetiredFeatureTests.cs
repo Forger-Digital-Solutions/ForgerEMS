@@ -21,7 +21,7 @@ public sealed class SettingsRetiredFeatureTests
     public void SettingsTab_DoesNotMentionRetiredFeatures()
     {
         var xaml = File.ReadAllText(FindRepoFile("src", "ForgerEMS.Wpf", "MainWindow.xaml"));
-        var settingsStart = xaml.IndexOf("<TabItem Header=\"☰  Settings\">", StringComparison.Ordinal);
+        var settingsStart = xaml.IndexOf("<TabItem Header=\"Settings\">", StringComparison.Ordinal);
         Assert.True(settingsStart >= 0, "Settings tab not found.");
         var settings = xaml[settingsStart..];
 

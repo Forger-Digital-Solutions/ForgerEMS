@@ -1,0 +1,119 @@
+name: linux
+
+# Builds, tests and packages the Linux app. Uploads workflow artifacts only;
+# it never creates a release or publishes a download.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Build, test and package (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install packaging and display tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y desktop-file-utils xvfb
+
+      - name: Build
+        run: dotnet build ForgerEMS.Linux.sln -c Release
+
+      - name: Test
+        run: dotnet test ForgerEMS.Linux.sln -c Release --no-build
+
+      - name: Package (tar.gz, deb, AppImage)
+        run: tools/linux/build-linux-release.sh
+
+      - name: Verify checksums
+        run: cd release/linux && sha256sum -c CHECKSUMS-linux.sha256
+
+      - name: Smoke test the Debian package (install, run, remove)
+        run: |
+          sudo apt-get install -y ./release/linux/forgerems_*_amd64.deb
+          forgerems --version
+          forgerems --self-test
+          # The window must still be open after 20 seconds; timeout then ends it (exit 124).
+          code=0
+          HOME=$(mktemp -d) xvfb-run -a timeout 20 forgerems || code=$?
+          test "$code" -eq 124
+          sudo apt-get remove -y forgerems
+          test ! -e /opt/forgerems
+
+      - name: Test the portable archive and the AppImage (with FUSE)
+        run: |
+          sudo apt-get install -y libfuse2t64
+          cd release/linux
+          ./ForgerEMS-v*-x86_64.AppImage --self-test
+          work=$(mktemp -d)
+          tar -xzf ForgerEMS-v*-linux-x64.tar.gz -C "$work"
+          HOME="$work/home" "$work"/ForgerEMS-v*-linux-x64/install.sh
+          "$work/home/.local/bin/forgerems" --self-test
+          HOME="$work/home" "$work/home/.local/opt/forgerems/uninstall.sh" --purge
+          test ! -e "$work/home/.local/opt/forgerems"
+
+      # What the download page may claim: these distributions install and start it.
+      - name: Test on Ubuntu 22.04, Debian 12 and Fedora
+        run: |
+          for image in ubuntu:22.04 debian:12; do
+            docker run --rm -v "$PWD/release/linux:/pkg:ro" "$image" sh -euc '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -y -qq /pkg/forgerems_*_amd64.deb xvfb xauth fonts-dejavu-core >/dev/null
+              . /etc/os-release; echo "== $PRETTY_NAME"
+              forgerems --self-test
+              code=0; xvfb-run -a timeout 20 forgerems || code=$?
+              test "$code" -eq 124; echo "window stayed open"
+              apt-get remove -y -qq forgerems >/dev/null; test ! -e /opt/forgerems'
+          done
+          # Fedora 45 ships OpenSSL 4 only, which .NET cannot load: the app must say so,
+          # and must work once the compatibility package is installed.
+          docker run --rm -v "$PWD/release/linux:/pkg:ro" fedora:latest sh -euc '
+            dnf install -y -q xorg-x11-server-Xvfb xorg-x11-xauth libicu fontconfig freetype libX11 libICE libSM util-linux tar gzip dejavu-sans-fonts >/dev/null
+            . /etc/os-release; echo "== $PRETTY_NAME"
+            ls /usr/lib64/libssl.so*
+            mkdir /tmp/fems; tar -xzf /pkg/ForgerEMS-v*-linux-x64.tar.gz -C /tmp/fems
+            cd /tmp/fems/ForgerEMS-v*-linux-x64
+            if [ ! -e /usr/lib64/libssl.so.3 ]; then
+              code=0; ./app/forgerems --self-test > missing.txt || code=$?
+              cat missing.txt; test "$code" -eq 1; grep -q "openssl3-libs" missing.txt
+              dnf install -y -q openssl3-libs >/dev/null
+            fi
+            ./app/forgerems --self-test
+            code=0; xvfb-run -a timeout 20 ./app/forgerems || code=$?
+            test "$code" -eq 124; echo "window stayed open"'
+
+      - name: Add release notes
+        run: cp "docs/RELEASE_NOTES_v$(tr -d "[:space:]" < VERSION).md" release/linux/
+
+      - name: Upload packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: forgerems-linux-packages
+          if-no-files-found: error
+          path: |
+            release/linux/*.tar.gz
+            release/linux/*.deb
+            release/linux/*.AppImage
+            release/linux/CHECKSUMS-linux.sha256
+            release/linux/RELEASE_NOTES_*.md

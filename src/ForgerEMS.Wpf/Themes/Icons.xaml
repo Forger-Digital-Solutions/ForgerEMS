@@ -1,0 +1,10 @@
+<!-- Original 24x24 line icons drawn for ForgerEMS. Same path data as the Linux app. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Geometry x:Key="IconHome">M3,11 L12,3.5 L21,11 M5.5,9 L5.5,20 L18.5,20 L18.5,9 M10,20 L10,14 L14,14 L14,20</Geometry>
+    <Geometry x:Key="IconDrive">M7,9.5 L17,9.5 L17,21 L7,21 Z M9,9.5 L9,3 L15,3 L15,9.5 M11,5.5 L11,6.5 M13,5.5 L13,6.5</Geometry>
+    <Geometry x:Key="IconActivity">M3,12 L7,12 L10,5 L14,19 L17,12 L21,12</Geometry>
+    <Geometry x:Key="IconToolkit">M3,8 L21,8 L21,20 L3,20 Z M8.5,8 L8.5,4.5 L15.5,4.5 L15.5,8 M3,13 L21,13 M10,11.5 L10,14.5 M14,11.5 L14,14.5</Geometry>
+    <Geometry x:Key="IconChip">M7,7 L17,7 L17,17 L7,17 Z M10,10 L14,10 L14,14 L10,14 Z M9.5,3 L9.5,7 M14.5,3 L14.5,7 M9.5,17 L9.5,21 M14.5,17 L14.5,21 M3,9.5 L7,9.5 M3,14.5 L7,14.5 M17,9.5 L21,9.5 M17,14.5 L21,14.5</Geometry>
+    <Geometry x:Key="IconSliders">M4,6 L13,6 M17,6 L20,6 M15,4 L15,8 M4,12 L6,12 M10,12 L20,12 M8,10 L8,14 M4,18 L12,18 M16,18 L20,18 M14,16 L14,20</Geometry>
+</ResourceDictionary>

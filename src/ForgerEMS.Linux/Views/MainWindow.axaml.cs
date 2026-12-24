@@ -1,0 +1,164 @@
+using System;
+using System.ComponentModel;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using ForgerEMS.Linux.ViewModels;
+
+namespace ForgerEMS.Linux.Views;
+
+public partial class MainWindow : Window, IDialogs
+{
+    private readonly DispatcherTimer _driveWatch;
+    private IInputElement? _focusBeforeOverlay;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        // Block devices and mounts are cheap to compare, so hot-plug is picked up by polling.
+        _driveWatch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _driveWatch.Tick += async (_, _) =>
+        {
+            if (DataContext is MainViewModel { IsReady: true } model)
+            {
+                try
+                {
+                    await model.App.RefreshIfChangedAsync();
+                }
+                catch (Exception ex)
+                {
+                    model.App.Report(ex);
+                }
+            }
+        };
+    }
+
+    public MainWindow(MainViewModel model) : this()
+    {
+        DataContext = model;
+        model.App.Dialogs = this;
+        model.ExitRequested += (_, _) => Close();
+        model.App.PropertyChanged += OnAppPropertyChanged;
+        model.Log.Entries.CollectionChanged += (_, _) =>
+            Dispatcher.UIThread.Post(() => this.FindControl<ScrollViewer>("LogScroll")?.ScrollToEnd());
+
+        Opened += async (_, _) =>
+        {
+            try
+            {
+                await model.StartAsync();
+            }
+            catch (Exception ex)
+            {
+                model.App.Report(ex);
+            }
+
+            _driveWatch.Start();
+        };
+        Closed += (_, _) => _driveWatch.Stop();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (DataContext is not MainViewModel model || e.Handled)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            if (model.App.IsDocumentOpen)
+            {
+                model.App.IsDocumentOpen = false;
+                e.Handled = true;
+            }
+            else if (model.App.IsConfirmOpen)
+            {
+                model.App.CancelConfirmCommand.Execute(null);
+                e.Handled = true;
+            }
+
+            return;
+        }
+
+        // Nothing behind a dialog reacts to shortcuts.
+        if (model.App.IsDocumentOpen || model.App.IsConfirmOpen)
+        {
+            return;
+        }
+
+        // Ctrl+1..6 switch pages; Ctrl+L shows the activity log; F5 rescans drives.
+        if (e.KeyModifiers == KeyModifiers.Control && model.IsReady)
+        {
+            var index = e.Key - Key.D1;
+            if (index >= 0 && index < model.Pages.Count)
+            {
+                model.CurrentPage = model.Pages[index];
+                e.Handled = true;
+            }
+            else if (e.Key == Key.L)
+            {
+                model.IsLogOpen = !model.IsLogOpen;
+                e.Handled = true;
+            }
+        }
+        else if (e.Key == Key.F5 && model.IsReady)
+        {
+            _ = model.App.RefreshDrivesAsync();
+            e.Handled = true;
+        }
+    }
+
+    public async Task<string?> PickFolderAsync(string title, string? startPath)
+    {
+        var options = new FolderPickerOpenOptions { Title = title, AllowMultiple = false };
+        if (!string.IsNullOrEmpty(startPath) && System.IO.Directory.Exists(startPath))
+        {
+            options.SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(startPath);
+        }
+
+        var folders = await StorageProvider.OpenFolderPickerAsync(options);
+        return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
+    }
+
+    public async Task CopyTextAsync(string text)
+    {
+        if (Clipboard is not null)
+        {
+            await Clipboard.SetTextAsync(text);
+        }
+    }
+
+    private void OnAppPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (DataContext is not MainViewModel model)
+        {
+            return;
+        }
+
+        // Move keyboard focus into an overlay when it opens, onto the safe choice,
+        // and hand it back to where it was when the last overlay closes.
+        var confirm = e.PropertyName == nameof(AppContextViewModel.IsConfirmOpen);
+        if (!confirm && e.PropertyName != nameof(AppContextViewModel.IsDocumentOpen))
+        {
+            return;
+        }
+
+        if (confirm ? model.App.IsConfirmOpen : model.App.IsDocumentOpen)
+        {
+            _focusBeforeOverlay ??= FocusManager?.GetFocusedElement();
+            var target = confirm ? "ConfirmCancelButton" : "DocumentCloseButton";
+            Dispatcher.UIThread.Post(() => this.FindControl<Button>(target)?.Focus(NavigationMethod.Tab));
+        }
+        else if (!model.App.IsConfirmOpen && !model.App.IsDocumentOpen && _focusBeforeOverlay is { } previous)
+        {
+            _focusBeforeOverlay = null;
+            Dispatcher.UIThread.Post(() => previous.Focus(NavigationMethod.Tab));
+        }
+    }
+}

@@ -115,7 +115,7 @@ public sealed class DeepSensorDisclosureCopyTests
             Path.Combine("docs", "SENSOR-PROVIDER-POLICY.md"),
             Path.Combine("docs", "PRIVACY.md"),
             Path.Combine("docs", "BETA_TESTER_QUICKSTART.md"),
-            Path.Combine("src", "ForgerEMS.Wpf", "Infrastructure", "InfoDocumentTexts.cs")
+            Path.Combine("src", "ForgerEMS.Core", "Infrastructure", "InfoDocumentTexts.cs")
         };
 
         foreach (var relative in relativeFiles)
@@ -164,7 +164,7 @@ public sealed class DeepSensorDisclosureCopyTests
             Path.Combine("docs", "ABOUT_FORGEREMS.md"),
             Path.Combine("installer", "ForgerEMS.iss"),
             Path.Combine("installer", "ForgerEMS-Installed-README.txt"),
-            Path.Combine("src", "ForgerEMS.Wpf", "Infrastructure", "InfoDocumentTexts.cs")
+            Path.Combine("src", "ForgerEMS.Core", "Infrastructure", "InfoDocumentTexts.cs")
         };
 
         foreach (var relative in relativeFiles)

@@ -162,7 +162,7 @@ Test-FileContains -Rel "docs\USER_CONSENT_FLOW.md" -Pattern "terms-consent\.json
 Test-FileContains -Rel "CHANGELOG.md" -Pattern ([regex]::Escape($Version)) -Id "changelog-version"
 
 # --- AppReleaseInfo (source) ---
-$appRel = Join-Path $RepoRoot "src\ForgerEMS.Wpf\Infrastructure\AppReleaseInfo.cs"
+$appRel = Join-Path $RepoRoot "src\ForgerEMS.Core\Infrastructure\AppReleaseInfo.cs"
 if (Test-Path -LiteralPath $appRel) {
     $src = Get-Content -LiteralPath $appRel -Raw
     # AppReleaseInfo.Version must come from the assembly informational version

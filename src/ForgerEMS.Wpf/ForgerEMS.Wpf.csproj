@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
@@ -35,6 +35,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\ForgerEMS.Core\ForgerEMS.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <PackageReference Include="System.Management" Version="10.0.12" />
     <PackageReference Include="System.IO.Ports" Version="10.0.12" />
@@ -44,7 +48,6 @@
   <ItemGroup>
     <Resource Include="Assets\ForgerEMS.ico" />
     <Resource Include="Assets\ForgerEMS_Icon.png" />
-    <Resource Include="Assets\ForgerEMS_CommandCenterBackground.png" />
   </ItemGroup>
 
   <ItemGroup>
@@ -98,8 +101,8 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>Always</CopyToPublishDirectory>
     </Content>
-    <Content Include="..\..\docs\RELEASE_NOTES_v1.2.4.md">
-      <Link>docs\RELEASE_NOTES_v1.2.4.md</Link>
+    <Content Include="..\..\docs\RELEASE_NOTES_v$(ForgerEMSReleaseVersion).md">
+      <Link>docs\RELEASE_NOTES_v$(ForgerEMSReleaseVersion).md</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>Always</CopyToPublishDirectory>
     </Content>

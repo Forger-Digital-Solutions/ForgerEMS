@@ -3,7 +3,7 @@
 Builds a complete ForgerEMS release staging folder.
 
 .DESCRIPTION
-Publishes the .NET 8 WPF app, builds and stages the PowerShell backend bundle,
+Publishes the .NET 10 WPF app, builds and stages the PowerShell backend bundle,
 copies public manifests, optionally compiles the Inno Setup installer, produces a
 versioned portable app ZIP for beta distribution, and writes SHA256 checksums under
 release\current\.

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ForgerEMS
+GenericName=Technician USB toolkit
+Comment=Build and check technician USB drives
+Exec=forgerems
+Icon=forgerems
+Terminal=false
+Categories=System;
+Keywords=usb;ventoy;toolkit;drivers;rescue;
+StartupWMClass=forgerems

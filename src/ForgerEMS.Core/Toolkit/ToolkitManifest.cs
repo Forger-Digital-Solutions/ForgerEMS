@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace ForgerEMS.Core.Toolkit;
+
+public enum ToolkitItemKind
+{
+    /// <summary>A file ForgerEMS can download and verify (manifest type "file").</summary>
+    ManagedFile,
+
+    /// <summary>A shortcut to an official vendor page (manifest type "page").</summary>
+    VendorShortcut
+}
+
+public sealed record ToolkitItem(
+    string Name,
+    ToolkitItemKind Kind,
+    string Destination,
+    string Url,
+    string CategoryId,
+    string ResourceId,
+    string PinnedSha256,
+    string Family,
+    string Description,
+    string LicenseNote)
+{
+    public string FileName => Destination.Split('\\', '/').Last();
+}
+
+public sealed record ToolkitCategory(string Id, string DisplayName, bool DefaultIncluded, bool Required);
+
+public sealed record ToolkitReadme(string Destination, string CategoryId, string Body);
+
+/// <summary>Read-only view of manifests/ForgerEMS.updates.json.</summary>
+public sealed class ToolkitManifest
+{
+    public required string Version { get; init; }
+    public required IReadOnlyList<ToolkitItem> Items { get; init; }
+    public required IReadOnlyList<ToolkitCategory> Categories { get; init; }
+    public required IReadOnlyList<string> SeedDirectories { get; init; }
+    public required IReadOnlyList<ToolkitReadme> Readmes { get; init; }
+
+    public static ToolkitManifest Load(string path) => Parse(File.ReadAllText(path));
+
+    public static ToolkitManifest Parse(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+
+        var items = new List<ToolkitItem>();
+        foreach (var element in Array(root, "items"))
+        {
+            if (element.TryGetProperty("enabled", out var enabled) && enabled.ValueKind == JsonValueKind.False)
+            {
+                continue;
+            }
+
+            var name = Text(element, "name");
+            var destination = Text(element, "dest");
+            var url = Text(element, "url");
+            if (name.Length == 0 || destination.Length == 0 || url.Length == 0)
+            {
+                throw new InvalidDataException($"Manifest item '{name}' is missing name, dest or url.");
+            }
+
+            var type = Text(element, "type");
+            var kind = type.Equals("page", StringComparison.OrdinalIgnoreCase)
+                ? ToolkitItemKind.VendorShortcut
+                : ToolkitItemKind.ManagedFile;
+            var family = Text(element, "family");
+
+            items.Add(new ToolkitItem(
+                name,
+                kind,
+                destination,
+                url,
+                ToolkitCategories.Resolve(Text(element, "categoryId"), destination, name, family),
+                Text(element, "resourceId"),
+                Text(element, "sha256").ToLowerInvariant(),
+                family,
+                Text(element, "recommendedUse"),
+                Text(element, "licenseNote")));
+        }
+
+        var categories = Array(root, "builderCategories")
+            .Select(element => new ToolkitCategory(
+                Text(element, "categoryId"),
+                Text(element, "categoryDisplayName"),
+                Flag(element, "defaultIncluded"),
+                Flag(element, "required")))
+            .Where(category => category.Id.Length > 0)
+            .ToList();
+
+        var seeds = new List<string>();
+        var readmes = new List<ToolkitReadme>();
+        if (root.TryGetProperty("extras", out var extras) && extras.ValueKind == JsonValueKind.Object)
+        {
+            seeds.AddRange(Array(extras, "seedDirectories")
+                .Where(e => e.ValueKind == JsonValueKind.String)
+                .Select(e => e.GetString()!)
+                .Where(value => !string.IsNullOrWhiteSpace(value)));
+
+            foreach (var element in Array(extras, "readmes"))
+            {
+                var destination = Text(element, "dest");
+                if (destination.Length == 0)
+                {
+                    continue;
+                }
+
+                var body = element.TryGetProperty("body", out var bodyElement) && bodyElement.ValueKind == JsonValueKind.Array
+                    ? string.Join('\n', bodyElement.EnumerateArray().Select(line => line.GetString() ?? string.Empty))
+                    : Text(element, "body");
+
+                readmes.Add(new ToolkitReadme(
+                    destination,
+                    ToolkitCategories.Resolve(Text(element, "categoryId"), destination, string.Empty, string.Empty),
+                    body));
+            }
+        }
+
+        return new ToolkitManifest
+        {
+            Version = Text(root, "coreVersion"),
+            Items = items,
+            Categories = categories,
+            SeedDirectories = seeds,
+            Readmes = readmes
+        };
+    }
+
+    private static IEnumerable<JsonElement> Array(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Array
+            ? value.EnumerateArray().ToList()
+            : Enumerable.Empty<JsonElement>();
+
+    private static string Text(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object &&
+        element.TryGetProperty(name, out var value) &&
+        value.ValueKind == JsonValueKind.String
+            ? value.GetString()!.Trim()
+            : string.Empty;
+
+    private static bool Flag(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+}

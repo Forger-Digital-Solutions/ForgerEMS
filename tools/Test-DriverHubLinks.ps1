@@ -43,7 +43,7 @@ pwsh tools/Test-DriverHubLinks.ps1 -ReportPath artifacts/driver-hub-links.md -Fa
 #>
 [CmdletBinding()]
 param(
-    [string]$CatalogPath = (Join-Path (Split-Path -Parent $PSScriptRoot) "src\ForgerEMS.Wpf\Services\DriverHubCatalog.cs"),
+    [string]$CatalogPath = (Join-Path (Split-Path -Parent $PSScriptRoot) "src\ForgerEMS.Core\Services\DriverHubCatalog.cs"),
     [int]$TimeoutSec = 15,
     [string]$ReportPath = "",
     [switch]$FailOnNotFound

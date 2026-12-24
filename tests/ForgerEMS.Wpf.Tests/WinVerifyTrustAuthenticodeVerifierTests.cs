@@ -145,7 +145,7 @@ public sealed class WinVerifyTrustAuthenticodeVerifierTests
         var current = new DirectoryInfo(AppContext.BaseDirectory);
         while (current is not null)
         {
-            var candidate = Path.Combine(new[] { current.FullName, "src", "ForgerEMS.Wpf" }.Concat(segments).ToArray());
+            var candidate = Path.Combine(new[] { current.FullName, "src", "ForgerEMS.Core" }.Concat(segments).ToArray());
             if (File.Exists(candidate) || Directory.Exists(candidate))
             {
                 return candidate;

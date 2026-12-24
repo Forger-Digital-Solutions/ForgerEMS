@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ForgerEMS.Linux.ViewModels"
+             xmlns:m="using:VentoyToolkitSetup.Wpf.Models"
+             x:Class="ForgerEMS.Linux.Views.DriverHubView"
+             x:DataType="vm:DriverHubPage">
+  <StackPanel Spacing="12">
+    <DockPanel>
+      <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" MinWidth="220"
+                Margin="8,0,0,0" AutomationProperties.Name="Source category">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:DriverFilter">
+            <TextBlock Text="{Binding Name}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <TextBox Watermark="Search by maker, product or keyword" Text="{Binding Search}"
+               AutomationProperties.Name="Search driver sources" />
+    </DockPanel>
+    <TextBlock Classes="muted" Text="{Binding CountText}" />
+
+    <Grid ColumnDefinitions="340,16,*">
+      <Border Classes="panel" Padding="6">
+        <Panel>
+          <TextBlock Classes="secondary" Text="No source matches your search." IsVisible="{Binding HasNoEntries}" Margin="10" />
+          <ListBox ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}" Height="460"
+                   AutomationProperties.Name="Driver sources">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="m:DriverHubEntry">
+                <StackPanel>
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="muted" Text="{Binding Vendor}" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Panel>
+      </Border>
+
+      <Border Grid.Column="2" Classes="panel" IsVisible="{Binding HasSelection}" VerticalAlignment="Top">
+        <StackPanel Spacing="12">
+          <StackPanel Spacing="3">
+            <TextBlock Classes="h2" Text="{Binding Selected.Name}" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" Text="{Binding Selected.Vendor}" />
+          </StackPanel>
+          <TextBlock Text="{Binding Selected.Description}" TextWrapping="Wrap" />
+          <Border Classes="callout" IsVisible="{Binding Selected.SafetyNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock Classes="secondary" Text="{Binding Selected.SafetyNote}" />
+          </Border>
+          <SelectableTextBlock Classes="mono" Text="{Binding Selected.EffectiveOfficialPageUrl}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+          <WrapPanel>
+            <Button Margin="0,0,8,8" Classes="primary" Content="Open official page" Command="{Binding OpenCommand}" />
+            <Button Margin="0,0,8,8" Content="Copy link" Command="{Binding CopyCommand}" />
+            <Button Margin="0,0,8,8" Content="Add shortcut to drive" Command="{Binding AddShortcutCommand}" />
+          </WrapPanel>
+          <TextBlock Classes="muted" Text="{Binding ShortcutHint}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+  </StackPanel>
+</UserControl>
