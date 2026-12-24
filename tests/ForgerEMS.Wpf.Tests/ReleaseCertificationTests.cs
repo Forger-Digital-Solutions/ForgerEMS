@@ -833,6 +833,26 @@ public sealed class ReleaseCertificationTests
     }
 
     [Fact]
+    public void StableReleasePath_PublishesTheLinuxPackagesBuiltAlongsideTheSignedCandidate()
+    {
+        var staging = File.ReadAllText(Path.Combine(RepoRoot, ".github", "workflows", "release.yml"));
+        Assert.Contains("uses: ./.github/workflows/linux.yml", staging, StringComparison.Ordinal);
+
+        var promote = File.ReadAllText(Path.Combine(RepoRoot, ".github", "workflows", "promote-release.yml"));
+        var download = promote.IndexOf("-n forgerems-linux-packages", StringComparison.Ordinal);
+        var verify = promote.IndexOf("CHECKSUMS-linux.sha256", StringComparison.Ordinal);
+        var publish = promote.IndexOf("softprops/action-gh-release", StringComparison.Ordinal);
+        Assert.True(download > 0, "promotion must take the Linux packages from the candidate run");
+        Assert.True(verify > download && verify < publish, "Linux checksums must be checked before publishing");
+
+        var published = promote.Substring(publish);
+        foreach (var file in new[] { "*.AppImage", "*.deb", "*.tar.gz", "CHECKSUMS-linux.sha256" })
+        {
+            Assert.Contains($"release/linux/{file}", published, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void BuilderMetadata_CannotPromoteByLegacyReleaseJson()
     {
         var builder = File.ReadAllText(Path.Combine(RepoRoot, "tools", "build-release.ps1"));
