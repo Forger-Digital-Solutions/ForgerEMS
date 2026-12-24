@@ -31,6 +31,8 @@ any earlier version, for Windows and Linux.
 
 - Downloads are **not code-signed**. Windows shows an unknown publisher and
   SmartScreen may warn; check the SHA-256 before running a file.
+- Because of that, the app's own installer download refuses this installer. Its
+  ZIP download works, and the installer is on the release page.
 - Drive features are tested on virtual drives, not on physical USB hardware.
 - The Windows package is tested on Windows Server 2022 and 2025 and on Windows 11
   on Arm, not on an x64 Windows 10 or 11 desktop.

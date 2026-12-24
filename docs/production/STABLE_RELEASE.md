@@ -13,6 +13,8 @@ What unsigned costs users:
 
 - Windows shows an unknown publisher, and SmartScreen may warn.
 - Nothing in the file itself proves who made it.
+- The app's installer download refuses an unsigned installer. Its ZIP download,
+  checked by hash, still works.
 
 What still protects them:
 

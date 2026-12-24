@@ -13132,7 +13132,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             {
                 RunOnUi(() =>
                 {
-                    AppUpdateBannerDetail = "Download failed verification: " + (download.Reason ?? download.State.ToString());
+                    AppUpdateBannerDetail = download.State == ForgerEMS.Wpf.Services.Resources.ArtifactDownloadService.DownloadState.SignatureInvalid
+                        ? "This installer has no valid Forger Digital Solutions signature, so it was not saved. " +
+                          "Download the ZIP here, or get the installer from the release page and compare its SHA-256."
+                        : "Download failed verification: " + (download.Reason ?? download.State.ToString());
                     AppUpdateStateDisplay = "Download failed.";
                 });
                 return;
