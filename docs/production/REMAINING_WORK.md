@@ -2,8 +2,9 @@
 
 ## Before any release (needs the owner's equipment or accounts)
 
-1. **Push the branch and let CI run.** `build.yml`, `linux.yml` and `package.yml`
-   have never run on GitHub.
+1. **Open a pull request so CI runs.** The branch is pushed, but `build.yml` and
+   `linux.yml` run only for pull requests and `main`, and `package.yml` can be
+   started by hand only once it is on `main`. None has run on GitHub.
 2. **Test the Windows app on real Windows 10 and 11.** Install, first run, every
    page, keyboard order, upgrade from the published preview, uninstall.
 3. **Test with real USB drives on both platforms.** Detection, hot-plug, mounting,
@@ -38,8 +39,8 @@ State on 2026-12-24, branch `claude/charming-heisenberg-pvt4dl`, started from `5
 - Done: baseline and audit, shared Core, Linux app and packages, Windows UI
   reconstruction, validation cache fix, accessibility pass, CI workflows, documents.
 - Not done: everything under "Before any release".
-- Next step: push, run `package.yml`, test its artifacts on real machines, and
-  record the results in [TEST_RESULTS](../qa/TEST_RESULTS.md).
+- Next step: open a pull request, fix whatever CI reports, test its artifacts on
+  real machines, and record the results in [TEST_RESULTS](../qa/TEST_RESULTS.md).
 - Verify locally: `dotnet test ForgerEMS.sln -c Release` on Windows;
   `dotnet test ForgerEMS.Linux.sln -c Release` and
   `tools/linux/build-linux-release.sh` on Linux.
