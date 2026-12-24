@@ -1,7 +1,7 @@
 # ForgerEMS 1.3.0: final release report
 
-Updated 2026-12-24. **ForgerEMS `v1.3.0-preview.1` is published. The website
-update is ready and not yet deployed.**
+Updated 2026-12-24. **ForgerEMS `v1.3.0-preview.1` is published, and the website
+is deployed and verified.** It is a preview, not a stable release.
 
 ## Where things stand
 
@@ -10,11 +10,10 @@ update is ready and not yet deployed.**
 | Pull request, CI and merge into `main` | **Completed** |
 | Windows package, tested on a GitHub Windows runner | **Completed** |
 | Linux packages, tested on four distributions | **Completed** |
-| Website page and download data | **Completed**, not deployed |
+| Website deployed and checked live | **Completed** |
 | Stable release | **Blocked**: no code-signing certificate |
 | Preview release published, public files verified | **Completed** |
-| Deploying the website | **Waiting for approval** |
-| Physical USB drives, a Windows 10/11 desktop, the website after deployment | **Unverified** |
+| Physical USB drives, a Windows 10 or 11 desktop | **Unverified** |
 
 ## Repository
 
@@ -71,18 +70,34 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 | Packages from the release | All three pass their self-test on Ubuntu and report 1.3.0 |
 | Downloads | [ForgerEMS-v1.3.0-x86_64.AppImage](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.0-preview.1/ForgerEMS-v1.3.0-x86_64.AppImage), [forgerems_1.3.0_amd64.deb](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.0-preview.1/forgerems_1.3.0_amd64.deb), [ForgerEMS-v1.3.0-linux-x64.tar.gz](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.0-preview.1/ForgerEMS-v1.3.0-linux-x64.tar.gz) |
 
-## Website
+## Website and production deployment
 
 | | |
 | --- | --- |
-| Pull request | [#18](https://github.com/Forger-Digital-Solutions/forger-digital-solutions.github.io/pull/18), draft |
-| Changed | ForgerEMS page rebuilt; release facts across the site read from one file; sync script; dependency fix |
-| Release recorded | Head `37ba503`: five files with sizes and SHA-256 |
-| Checks with the published release | Locally: 1100 of 1100 tests, validation and 26 browser checks pass. On GitHub: all checks pass, including 231 of 231 browser tests |
-| Browser checks (Chromium, 360 to 1920 px) | No overflow, console errors or serious accessibility findings; all images load |
-| Download links | All five on the rebuilt page serve their files to a normal download request |
-| Deployment | Not deployed |
-| Live URL | `https://forgerdigitalsolutions.com/forgerems/`: checked before deployment. It serves `v1.2.4-preview.1`, and its two download links and hashes match the published files |
+| Pull request | [#18](https://github.com/Forger-Digital-Solutions/forger-digital-solutions.github.io/pull/18), merged as `8eeac32` |
+| Deploy run | [51640831021](https://github.com/Forger-Digital-Solutions/forger-digital-solutions.github.io/actions/runs/51640831021): security gate, tests, browser certification and publish all passed |
+| Deployment | GitHub Pages `8827307191`, 18:19 UTC |
+| Live page | [forgerdigitalsolutions.com/forgerems/](https://forgerdigitalsolutions.com/forgerems/) |
+
+### Checked on the live site
+
+| Check | Result |
+| --- | --- |
+| Version and labelling | `v1.3.0-preview.1`, "Public preview", "Unsigned binaries". No page calls ForgerEMS stable |
+| Download buttons | Seven controls for five files, clicked in Chromium at desktop and phone width: each starts the right file |
+| Files behind those buttons | Downloaded; all five match the hashes on the page and the release's checksum files |
+| Copy SHA-256 | Copies the full hash |
+| Install instructions, Linux | Followed as written on Ubuntu 24.04: `.deb`, `./install.sh` and AppImage all work |
+| Requirements | Windows build 19041, x64 and administrator approval match the installer |
+| Layout | Product page inspected at 1440 and 390 px |
+| All 69 pages, before and after | All return 200. No new console errors, overflow or broken images |
+| Links | 186 internal targets and 15 GitHub links on the release pages respond |
+| The repository's `verify-production.cjs` | All pass |
+| Previous release | 1.2.4 is still listed, and both its files download with matching hashes |
+
+Not checked from here: the footer's GitHub organisation link and the visitor
+counter, both blocked by this session's network. Present before the change: three
+arcade pages without exactly one main heading.
 
 ## Defects found in this phase, all fixed
 
@@ -97,6 +112,10 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 6. Two misses in the version bump, caught by CI.
 7. A website browser test expected the 1.2.4 hash, so recording the new release
    failed it. It now reads the release data and checks every file.
+8. The rollback first written here would not have worked: a plain revert also
+   removes the dependency fix, and the deploy gate then blocks it.
+9. The signed-release pipeline built and published no Linux files. Fixed on the
+   branch, with a test that failed first; **not yet merged**.
 
 ## Security
 
@@ -118,6 +137,7 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 - `tools/Validate-ForgerEMSRelease.ps1` reports one failure for a `"0.0.0"`
   fallback that is also on `main`.
 - The Linux terms differ from Windows in the product description; have them reviewed.
+- The downloads page says "unsigned" twice for 1.3.0.
 
 ## Release reference
 
@@ -134,13 +154,27 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 | Its installer | `F7C3541860015A533D437CE80B8D0D8B70DD78F0DE9CF47091353C1175B8A9BB` |
 | Its ZIP | `61A000203FD3E866C10221856322AD318A38562B5CE9E122626205997373B137` |
 | `main` before merge | `5a71a4b` |
-| Website in production | `dc24dc5` (GitHub Pages deployment `8736439599`) |
+| Website before this release | `dc24dc5` (GitHub Pages deployment `8736439599`) |
+| Website now | `8eeac32` (GitHub Pages deployment `8827307191`) |
 
 ### Rollback
 
 Nothing overwrites an earlier release or file.
 
-1. Website: revert the merge commit on `main`; `deploy.yml` redeploys the previous page.
+1. Website: run these on an up-to-date `main` of the website repository. They
+   restore the previous pages and keep the two dependency files.
+
+   ```bash
+   git revert -m 1 --no-commit 8eeac32
+   git checkout 8eeac32 -- package.json package-lock.json
+   git commit -m "revert: restore the previous ForgerEMS page"
+   git push origin main
+   ```
+
+   Tried on a throwaway copy: it builds, validates with no broken links, passes
+   all 1100 tests, shows 1.2.4 again and passes the dependency audit. In the
+   browser suite 161 tests passed, and two failed only as they do in this
+   container on the current site too.
 2. Release: in GitHub, turn the new release back into a draft. The updater then
    stops offering it.
 3. Users who already installed 1.3.0: uninstall, then install the 1.2.4 preview.
@@ -148,10 +182,13 @@ Nothing overwrites an earlier release or file.
 
 ## Remaining steps
 
-1. **Merge** website pull request #18, which deploys it. Needs approval.
-2. Check the live page and every download button.
-3. Still recommended: try 1.3.0 on a Windows 10 or 11 PC with a spare USB stick.
-   No test results have been reported.
+1. Try 1.3.0 on a Windows 10 or 11 PC with a spare USB stick. No test results
+   have been reported.
+2. Merge the branch's report, stable-release note and pipeline fix into `main`
+   (needs a pull request).
+3. Stable release: see [what is still needed](docs/production/STABLE_RELEASE.md).
+   The main decisions are buying code signing and the version number: preview
+   users would not be offered a stable release also numbered 1.3.0.
 
 The `release` workflow started by the new tag failed while provisioning the
 signing identity, as expected without a certificate. It changed nothing in the
