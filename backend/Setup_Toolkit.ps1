@@ -1888,6 +1888,29 @@ function Remove-LegacyGeneratedReadme {
     Remove-PathIfPresent -Path $Path -Description "Remove legacy generated README.txt" | Out-Null
 }
 
+function Write-DriverGuide {
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$Content,
+        [Parameter(Mandatory)][string]$Description
+    )
+
+    # Every guide ForgerEMS writes opens with its name. Refresh those; leave anyone else's file.
+    if ((Test-Path -LiteralPath $Path -PathType Leaf) -and
+        -not (@(Get-Content -LiteralPath $Path -TotalCount 1) -match '^\s*ForgerEMS ')) {
+        Write-Log "Kept the existing file ForgerEMS did not write: $Path" "INFO"
+        return
+    }
+
+    if ($PSCmdlet.ShouldProcess($Path, "Write $Description")) {
+        Set-Content -LiteralPath $Path -Value $Content -Encoding UTF8
+        Write-Log "$Description written: $Path" "OK"
+    }
+    else {
+        Write-Log "Would write ${Description}: $Path" "INFO"
+    }
+}
+
 function Test-InteractivePromptAvailable {
     try {
         if (-not [Environment]::UserInteractive) {
@@ -2432,13 +2455,7 @@ Tips
 - Archive superseded driver bundles in _archive if you want local rollback copies.
 "@
 
-if ($PSCmdlet.ShouldProcess($driverGuidePath, "Write driver guide")) {
-    Set-Content -LiteralPath $driverGuidePath -Value $driverGuide -Encoding UTF8
-    Write-Log "Driver guide written: $driverGuidePath" "OK"
-}
-else {
-    Write-Log "Would write driver guide: $driverGuidePath" "INFO"
-}
+Write-DriverGuide -Path $driverGuidePath -Content $driverGuide -Description "Driver guide"
 
 $driverCategoryNotes = [ordered]@{
     "Audio" = @"
@@ -2535,13 +2552,7 @@ foreach ($driverCategory in $driverCategoryNotes.Keys) {
     $driverCategoryReadmePath = J $root ("Drivers\" + $driverCategory + "\README.txt")
     $driverCategoryReadme = $driverCategoryNotes[$driverCategory]
 
-    if ($PSCmdlet.ShouldProcess($driverCategoryReadmePath, "Write driver category guide")) {
-        Set-Content -LiteralPath $driverCategoryReadmePath -Value $driverCategoryReadme -Encoding UTF8
-        Write-Log "Driver category guide written: $driverCategoryReadmePath" "OK"
-    }
-    else {
-        Write-Log "Would write driver category guide: $driverCategoryReadmePath" "INFO"
-    }
+    Write-DriverGuide -Path $driverCategoryReadmePath -Content $driverCategoryReadme -Description "Driver category guide"
 }
 
 $downloadCatalogPath = Join-Path $supportRoot "ForgerEMS-Download-Catalog.txt"

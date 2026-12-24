@@ -42,6 +42,8 @@ try {
     Set-Content (Join-Path $root 'photos\holiday.txt') 'mine'
     New-Item -ItemType Directory -Force (Join-Path $root 'Docs') | Out-Null
     Set-Content (Join-Path $root 'Docs\tax-return.txt') 'mine'
+    New-Item -ItemType Directory -Force (Join-Path $root 'Drivers\Audio') | Out-Null
+    Set-Content (Join-Path $root 'Drivers\Audio\README.txt') 'mine'
     function Invoke-Layout {
         powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'backend\Setup_Toolkit.ps1') -DriveLetter $letter -NonInteractive -LayoutOnly | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "Setup_Toolkit.ps1 failed (exit $LASTEXITCODE)." }
@@ -52,6 +54,8 @@ try {
     if ((Get-Content (Join-Path $root 'README.txt') -Raw).Trim() -ne $notes) { throw "The toolkit layout changed the user's README.txt." }
     if ((Get-Content (Join-Path $root 'photos\holiday.txt') -Raw).Trim() -ne 'mine') { throw "The toolkit layout changed the user's files." }
     if (-not (Test-Path (Join-Path $root 'Docs\tax-return.txt'))) { throw "The toolkit layout moved the user's Docs folder." }
+    if ((Get-Content (Join-Path $root 'Drivers\Audio\README.txt') -Raw).Trim() -ne 'mine') { throw "The toolkit layout overwrote the user's driver notes." }
+    if (-not (Test-Path (Join-Path $root 'Drivers\Chipset\README.txt'))) { throw 'The driver guides were not written.' }
     Write-Host "PASS  the user's own files are untouched"
 
     # The README.txt an early ForgerEMS wrote there is still tidied away.
