@@ -617,7 +617,7 @@
                               HorizontalScrollBarVisibility="Disabled"
                               CanContentScroll="False"
                               PreviewMouseWheel="OnMainContentPreviewMouseWheel">
-                    <TabControl x:Name="MainTabControl"
+                    <infra:PageHost x:Name="MainTabControl"
                                 Style="{StaticResource ContentOnlyTabControlStyle}"
                                 SelectedIndex="0"
                                 HorizontalContentAlignment="Stretch"
@@ -3227,7 +3227,7 @@
                             </GroupBox>
                         </StackPanel>
                     </TabItem>
-                    </TabControl>
+                    </infra:PageHost>
                 </ScrollViewer>
 
                 <!-- Activity drawer: the status line and any running progress are always visible. -->

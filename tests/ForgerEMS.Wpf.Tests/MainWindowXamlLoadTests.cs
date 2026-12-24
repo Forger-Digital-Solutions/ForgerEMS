@@ -315,6 +315,16 @@ public sealed class MainWindowXamlLoadTests
                         System.Windows.Automation.AutomationProperties.GetName(button));
                 }
 
+                // Assistive technology must reach what is on a page, not only the navigation.
+                var pages = mainWindow.FindName("MainTabControl") as TabControl;
+                Assert.NotNull(pages);
+                pages.ApplyTemplate();
+                pages.Measure(new Size(1280, 800));
+                pages.Arrange(new Rect(0, 0, 1280, 800));
+                pages.UpdateLayout();
+                var pageHost = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(pages);
+                Assert.Contains(Descendants(pageHost), peer => peer.GetName() == "Open USB Builder");
+
                 mainWindow.Close();
                 app.Shutdown();
             }
@@ -328,6 +338,19 @@ public sealed class MainWindowXamlLoadTests
         thread.Start();
         Assert.True(thread.Join(TimeSpan.FromSeconds(120)), "STA thread timed out.");
         Assert.Null(caught);
+    }
+
+    private static IEnumerable<System.Windows.Automation.Peers.AutomationPeer> Descendants(
+        System.Windows.Automation.Peers.AutomationPeer peer)
+    {
+        foreach (var child in peer.GetChildren() ?? new List<System.Windows.Automation.Peers.AutomationPeer>())
+        {
+            yield return child;
+            foreach (var descendant in Descendants(child))
+            {
+                yield return descendant;
+            }
+        }
     }
 
     private static string FindRepoFile(params string[] segments)

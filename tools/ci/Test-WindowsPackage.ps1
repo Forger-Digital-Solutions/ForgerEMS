@@ -112,6 +112,8 @@ $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Obj
 $quality = New-Object System.Drawing.Imaging.EncoderParameters(1)
 $quality.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]72)
 function Save-Shot($name) {
+    # Park the pointer so no tooltip or hover state is captured.
+    [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(($screen.Width - 1), ($screen.Height - 1))
     Start-Sleep -Seconds 2
     $r = $window.Current.BoundingRectangle
     $x = [Math]::Max(0, [int]$r.X); $y = [Math]::Max(0, [int]$r.Y)
@@ -134,14 +136,21 @@ Check ($null -ne $accept) 'Accept and continue button'
 if ($accept) { Invoke-Element $accept }
 $dismiss = Wait-For { Find-Name $window 'Close for now' } 20
 if ($dismiss) { Save-Shot '01-welcome'; Invoke-Element $dismiss }
+Start-Sleep -Seconds 15  # let the start-up refresh finish before photographing pages
 
+# Navigation button, screenshot name, and a control on that page that a screen reader must be able to reach.
 $pages = @(
-    @('NavOverviewButton', '02-overview'), @('NavUsbButton', '03-usb-builder'), @('NavPortUsbIntelligenceButton', '04-usb-intelligence'),
-    @('NavToolkitButton', '05-toolkit'), @('NavDriverHubButton', '06-driver-hub'), @('NavSettingsButton', '07-settings'))
+    @('NavOverviewButton', '02-overview', 'Open USB Builder'), @('NavUsbButton', '03-usb-builder', 'Refresh USB Targets'),
+    @('NavPortUsbIntelligenceButton', '04-usb-intelligence', 'Open Mapping Wizard'), @('NavToolkitButton', '05-toolkit', 'Open Toolkit Folder'),
+    @('NavDriverHubButton', '06-driver-hub', 'Recommended'), @('NavSettingsButton', '07-settings', 'Copy Update Diagnostics'))
 foreach ($page in $pages) {
     $button = Find-Id $window $page[0]
     Check ($null -ne $button) "navigation $($page[0])"
-    if ($button) { Invoke-Element $button; Start-Sleep -Seconds 2; Save-Shot $page[1] }
+    if ($button) {
+        Invoke-Element $button; Start-Sleep -Seconds 2
+        Check ($null -ne (Find-Name $window $page[2])) "page content is exposed to assistive technology: $($page[2])"
+        Save-Shot $page[1]
+    }
 }
 
 Step "Keyboard order from the Overview button"
@@ -157,6 +166,7 @@ foreach ($i in 1..14) {
 }
 $order | ForEach-Object { Write-Host "      Tab -> $_" }
 Check (($order | Select-Object -Unique).Count -ge 6) 'Tab moves through distinct controls'
+Check (@($order | Where-Object { $_ -like 'Window *' }).Count -eq 0) 'every Tab stop is a control with a name'
 Save-Shot '08-keyboard-focus'
 
 Step "Smallest window"
