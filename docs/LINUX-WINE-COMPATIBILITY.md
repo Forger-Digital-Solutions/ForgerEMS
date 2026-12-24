@@ -1,5 +1,9 @@
 # Running ForgerEMS on Linux under Wine
 
+> There is now a native Linux app (`src/ForgerEMS.Linux`, see the
+> [release notes](RELEASE_NOTES_LINUX_v1.2.4.md)). This page is about running the
+> **Windows** app under Wine.
+
 > ForgerEMS is a Windows-first technician suite. This document describes
 > the **experimental compatibility mode** that lets the app start and run
 > a useful subset of its functionality under Wine on Linux. ForgerEMS is

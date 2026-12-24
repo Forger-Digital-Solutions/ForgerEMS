@@ -16,6 +16,20 @@ dotnet build .\ForgerEMS.sln -c Release
 dotnet test .\ForgerEMS.sln -c Release
 ```
 
+## Linux app
+
+On Linux, with the .NET 8 SDK:
+
+```bash
+dotnet test ForgerEMS.Linux.sln -c Release
+```
+
+```bash
+tools/linux/build-linux-release.sh
+```
+
+`src/ForgerEMS.Core` is shared by both apps and must not reference WPF or Avalonia. Colour and type tokens are duplicated between the two apps; change both together ([design system](docs/design/DESIGN_SYSTEM.md)).
+
 ## Pull Request Guidelines
 
 - Keep changes focused and reviewable.

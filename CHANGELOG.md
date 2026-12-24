@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+Not released. The version is still 1.2.4; choose the next number before publishing.
+
+- **Fixed:** drive validation and benchmark read speeds could be served from the operating system's file cache instead of the drive.
+- **Added:** a native Linux app (Avalonia) with `.deb`, AppImage and `.tar.gz` packaging.
+- **Changed:** the Windows interface was rebuilt on a new design system, with an Overview page. The painted background with non-working tool buttons was removed.
+- **Changed:** shared logic moved to `ForgerEMS.Core`; the Linux projects have their own solution, `ForgerEMS.Linux.sln`.
+- **Accessibility:** higher-contrast input borders; keyboard focus handling in the Linux app.
+- **CI:** Linux build and package workflow, and a manual workflow that builds both downloads without publishing.
+
 ## v1.2.4 — Public Preview v1.2.4-preview.1 (2026-10-08)
 
 Public preview release published on GitHub Releases as `v1.2.4-preview.1` on 2026-10-08. See `docs/RELEASE_NOTES_v1.2.4.md` for the current provisional release notes.
