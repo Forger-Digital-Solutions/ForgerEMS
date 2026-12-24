@@ -1,28 +1,29 @@
 # ForgerEMS 1.3.0: final release report
 
-Prepared 2026-12-24. **Nothing has been merged, tagged, published or deployed.**
-Everything up to those steps is done and waiting for the owner's approval.
+Updated 2026-12-24. **Pull request #6 is merged and 1.3.0 is built as a draft
+release. Nothing has been published or deployed.**
 
 ## Where things stand
 
 | Area | State |
 | --- | --- |
-| Draft pull request and CI | **Completed** |
+| Pull request, CI and merge into `main` | **Completed** |
 | Windows package, tested on a GitHub Windows runner | **Completed** |
 | Linux packages, tested on four distributions | **Completed** |
 | Website page and download data | **Completed**, not deployed |
 | Stable release | **Blocked**: no code-signing certificate |
-| Merge, release, deployment | **Waiting for approval** |
+| Draft preview release, files verified | **Completed** |
+| Publishing the release, deploying the website | **Waiting for approval** |
 | Physical USB drives, a Windows 10/11 desktop, the website after deployment | **Unverified** |
 
 ## Repository
 
 | | |
 | --- | --- |
-| Source branch | `claude/charming-heisenberg-pvt4dl`, code commit `fd1f258` |
-| Pull request | [#6](https://github.com/Forger-Digital-Solutions/ForgerEMS/pull/6), draft |
-| Merge commit | None yet |
-| Release tag | None yet. Proposed: `v1.3.0-preview.1` |
+| Source branch | `claude/charming-heisenberg-pvt4dl`, merged head `3540397` |
+| Pull request | [#6](https://github.com/Forger-Digital-Solutions/ForgerEMS/pull/6), merged |
+| Merge commit | `e401e75`, same file tree as the tested head |
+| Release tag | `v1.3.0-preview.1`, a **draft**: the tag is created on publication |
 
 ## Version
 
@@ -56,7 +57,8 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 | Screen-reader access to each page, keyboard order | Pass |
 | Install over the published 1.2.4 preview | Pass: one installed entry, reports folder kept |
 | Uninstall, user data kept | Pass |
-| Download link | Created by publication; does not exist yet |
+| Draft release files | Verified against GitHub's digests and `CHECKSUMS.sha256` |
+| Download link | Goes live on publication |
 
 ## Linux
 
@@ -66,7 +68,8 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 | `.deb`: install, run, remove | Pass on Ubuntu 24.04, Ubuntu 22.04, Debian 12 |
 | AppImage (with FUSE) and `.tar.gz`: install, run, remove | Pass on Ubuntu 24.04 |
 | `.tar.gz` on Fedora 45 | Pass after `sudo dnf install openssl3-libs`; without it the app says so |
-| Download links | Created by publication; do not exist yet |
+| Packages from the draft release | All three pass their self-test on Ubuntu and report 1.3.0 |
+| Download links | Go live on publication |
 
 ## Website
 
@@ -75,8 +78,9 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 | Pull request | [#18](https://github.com/Forger-Digital-Solutions/forger-digital-solutions.github.io/pull/18), draft |
 | Changed | ForgerEMS page rebuilt; release facts across the site read from one file; sync script; dependency fix |
 | Checks | On GitHub: security gate, unit tests, production build and browser certification pass. Locally: 1100 of 1100 tests |
+| Dry run with the draft's files | 1100 of 1100 tests, validation and 26 browser checks pass; then undone |
 | Browser checks (Chromium, 360 to 1920 px) | No overflow, console errors or serious accessibility findings; all images load |
-| Downloads | The current preview's two files were downloaded and match the site's SHA-256. The new files do not exist yet. |
+| Downloads | The current preview's two files match the site's SHA-256. The new links are not public yet. |
 | Deployment | Not deployed |
 | Live URL | `https://forgerdigitalsolutions.com/forgerems/`: checked before deployment. It serves `v1.2.4-preview.1`, and its two download links and hashes match the published files |
 
@@ -119,7 +123,11 @@ Verified on a GitHub-hosted Windows Server runner, not a Windows 10 or 11 deskto
 | --- | --- |
 | Version | 1.3.0 |
 | Release date | Set on publication |
-| Checksums | Produced by the release run: `CHECKSUMS.sha256`, `CHECKSUMS-linux.sha256` |
+| `ForgerEMS-Setup-v1.3.0.exe` | `16816104460D70E0445D762C4F8E0748636CB7330C19F317CF572C0E84D3684E` |
+| `ForgerEMS-v1.3.0.zip` | `7EC7F6DA308AF18E10365B24DE282547C49B6E51CFA57C940A82A92284AC3D55` |
+| `ForgerEMS-v1.3.0-x86_64.AppImage` | `07E8AC6819D73A5BC3D4AAB4154AAD7083E8A530505B8983CAD8387400B4163E` |
+| `forgerems_1.3.0_amd64.deb` | `997D83FAADC5BB9EB836BB3A5D6EC14E673628E226FC86483611FF43E8895AEE` |
+| `ForgerEMS-v1.3.0-linux-x64.tar.gz` | `AC4AB9D86835245851157A54034C1F5B85B59643BFD02111DC6D01899AA4182E` |
 | Previous release, kept | `v1.2.4-preview.1`, commit `fc54150` |
 | Its installer | `F7C3541860015A533D437CE80B8D0D8B70DD78F0DE9CF47091353C1175B8A9BB` |
 | Its ZIP | `61A000203FD3E866C10221856322AD318A38562B5CE9E122626205997373B137` |
@@ -135,13 +143,14 @@ Nothing overwrites an earlier release or file.
 3. Users who already installed 1.3.0: uninstall, then install the 1.2.4 preview.
    Installing the older version straight over the newer one has not been tested.
 
-## Approval needed, in order
+## Remaining steps, each needing approval
 
-1. **Merge** ForgerEMS pull request #6 into `main`.
-2. **Run** the `preview-release` workflow with tag `v1.3.0-preview.1`. It builds,
-   tests and creates a draft release.
-3. **Publish** that draft after reviewing it.
-4. The website branch then records the release
+1. **Try the draft first (recommended).** Download `ForgerEMS-Setup-v1.3.0.exe`
+   from the draft on a Windows PC and check a spare USB stick. This covers the two
+   largest gaps above.
+2. **Publish** the draft release. Publishing creates the tag, which starts
+   `release.yml`. Expect that run to fail at signing; it never publishes anything.
+3. The website branch then records the release
    (`node scripts/sync-forgerems-release.mjs v1.3.0-preview.1`).
-5. **Merge** website pull request #18, which deploys it.
-6. Check the live page and both download buttons.
+4. **Merge** website pull request #18, which deploys it.
+5. Check the live page and every download button.
