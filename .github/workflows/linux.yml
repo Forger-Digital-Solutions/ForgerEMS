@@ -1,0 +1,72 @@
+name: linux
+
+# Builds, tests and packages the Linux app. Uploads workflow artifacts only;
+# it never creates a release or publishes a download.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Build, test and package (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Install packaging and display tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y desktop-file-utils xvfb
+
+      - name: Build
+        run: dotnet build ForgerEMS.Linux.sln -c Release
+
+      - name: Test
+        run: dotnet test ForgerEMS.Linux.sln -c Release --no-build
+
+      - name: Package (tar.gz, deb, AppImage)
+        run: tools/linux/build-linux-release.sh
+
+      - name: Verify checksums
+        run: cd release/linux && sha256sum -c CHECKSUMS-linux.sha256
+
+      - name: Smoke test the Debian package (install, run, remove)
+        run: |
+          sudo apt-get install -y ./release/linux/forgerems_*_amd64.deb
+          forgerems --version
+          forgerems --self-test
+          # The window must still be open after 20 seconds; timeout then ends it (exit 124).
+          code=0
+          HOME=$(mktemp -d) xvfb-run -a timeout 20 forgerems || code=$?
+          test "$code" -eq 124
+          sudo apt-get remove -y forgerems
+          test ! -e /opt/forgerems
+
+      - name: Upload packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: forgerems-linux-packages
+          if-no-files-found: error
+          path: |
+            release/linux/*.tar.gz
+            release/linux/*.deb
+            release/linux/*.AppImage
+            release/linux/CHECKSUMS-linux.sha256

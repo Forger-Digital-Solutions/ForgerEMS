@@ -1,0 +1,51 @@
+name: package
+
+# Manual build of both desktop downloads from one commit, for testing.
+# Unsigned, uploaded as workflow artifacts only. It cannot publish: release.yml
+# builds the signed Windows candidate and promote-release.yml publishes it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    uses: ./.github/workflows/linux.yml
+
+  windows:
+    name: Build, test and package (Windows, unsigned)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer and portable ZIP
+        run: .\tools\build-release.ps1 -UnsignedCandidate
+
+      - name: Test
+        run: dotnet test .\ForgerEMS.sln -c Release
+
+      - name: Upload packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: forgerems-windows-packages
+          if-no-files-found: error
+          path: |
+            release/current/ForgerEMS-Setup-v*.exe
+            release/current/ForgerEMS-v*.zip
+            release/current/CHECKSUMS.sha256
+            release/current/release.json
