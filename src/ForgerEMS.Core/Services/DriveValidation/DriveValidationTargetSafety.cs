@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using VentoyToolkitSetup.Wpf.Models;
 
 namespace VentoyToolkitSetup.Wpf.Services.DriveValidation;
@@ -62,7 +63,25 @@ public static class DriveValidationTargetSafety
             return "BitLocker or encrypted volumes cannot be validated safely from this panel.";
         }
 
+        if (IsLink(Path.Combine(target.RootPath, TempFolderName)))
+        {
+            return $"The folder {TempFolderName} on this drive is a link to another place. Delete the link and run the check again.";
+        }
+
         return null;
+    }
+
+    /// <summary>A symbolic link or junction: writing and cleaning up through it would act elsewhere.</summary>
+    private static bool IsLink(string path)
+    {
+        try
+        {
+            return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
+        }
     }
 
     public static bool IsSafeToStart(UsbTargetInfo? target, DriveValidationOptions options, out string blockReason)

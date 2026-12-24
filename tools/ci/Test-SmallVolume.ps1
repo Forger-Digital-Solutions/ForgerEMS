@@ -63,6 +63,44 @@ try {
     Invoke-Layout
     if (Test-Path (Join-Path $root 'README.txt')) { throw 'The old generated README.txt was left behind.' }
     Write-Host 'PASS  the old generated README.txt is removed'
+
+    Write-Host '== A junction on the drive is refused, and what it points at is left alone'
+    # Junctions need NTFS, so this uses a second virtual disk.
+    $ntfsVhd = Join-Path $env:RUNNER_TEMP 'forgerems-ntfs.vhd'
+    $ntfsLetter = [char[]](90..68) | Where-Object { -not (Test-Path "$($_):\") } | Select-Object -First 1
+    if (Test-Path $ntfsVhd) { Remove-Item $ntfsVhd -Force }
+    Invoke-DiskPart @(
+        "create vdisk file=`"$ntfsVhd`" maximum=300 type=fixed",
+        'attach vdisk',
+        'create partition primary',
+        'format fs=ntfs quick label=FEMSNTFS',
+        "assign letter=$ntfsLetter")
+    try {
+        $outside = Join-Path $env:RUNNER_TEMP 'forgerems-outside'
+        foreach ($link in 'Drivers', 'ForgerTools\DisplayForger') {
+            if (Test-Path $outside) { Remove-Item $outside -Recurse -Force }
+            New-Item -ItemType Directory -Force $outside | Out-Null
+            Set-Content (Join-Path $outside 'README.txt') 'on the PC'
+            $linkPath = "$($ntfsLetter):\$link"
+            New-Item -ItemType Directory -Force (Split-Path $linkPath) | Out-Null
+            New-Item -ItemType Junction -Path $linkPath -Target $outside | Out-Null
+            foreach ($script in 'Setup_Toolkit.ps1', 'Update-ForgerEMS.ps1') {
+                # Neither switch set downloads anything, even if the refusal were missing.
+                $extra = if ($script -eq 'Setup_Toolkit.ps1') { @('-NonInteractive', '-LayoutOnly') } else { @('-VerifyOnly') }
+                $output = powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo "backend\$script") -DriveLetter $ntfsLetter @extra 2>&1 | Out-String
+                if ($LASTEXITCODE -eq 0) { throw "$script ran through the junction $link." }
+                if ($output -notmatch 'is a link to another place') { Write-Host $output; throw "$script failed for another reason." }
+                $left = @(Get-ChildItem $outside -Force)
+                if ($left.Count -ne 1 -or (Get-Content $left[0].FullName -Raw).Trim() -ne 'on the PC') { throw "$script changed files outside the drive through $link." }
+                Write-Host "PASS  $script refuses the junction $link"
+            }
+            [IO.Directory]::Delete($linkPath)
+        }
+    }
+    finally {
+        Invoke-DiskPart @("select vdisk file=`"$ntfsVhd`"", 'detach vdisk')
+        Remove-Item $ntfsVhd -Force -ErrorAction SilentlyContinue
+    }
 }
 finally {
     Invoke-DiskPart @("select vdisk file=`"$vhd`"", 'detach vdisk')

@@ -1,7 +1,10 @@
 using System;
+using System.Diagnostics;
 using System.IO;
-using System.Linq;
+using System.Threading.Tasks;
+using VentoyToolkitSetup.Wpf.Models;
 using VentoyToolkitSetup.Wpf.Services;
+using VentoyToolkitSetup.Wpf.Services.DriveValidation;
 using Xunit;
 
 namespace ForgerEMS.Wpf.Tests;
@@ -123,6 +126,45 @@ public sealed class UsbDriveTidyUpSafetyTests : IDisposable
 
         Assert.False(File.Exists(At("START-HERE.html")));
         Assert.False(File.Exists(At("README.md")));
+    }
+
+    [Fact]
+    public async Task TheDriveCheck_RefusesATemporaryFolderThatIsAJunction()
+    {
+        var elsewhere = At("elsewhere");
+        Put("elsewhere/sample-keep.bin", "not ForgerEMS's");
+        var link = At("drive/" + DriveValidationTargetSafety.TempFolderName);
+        Directory.CreateDirectory(At("drive"));
+        using (var mklink = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{elsewhere}\"") { CreateNoWindow = true })!)
+        {
+            await mklink.WaitForExitAsync();
+            Assert.Equal(0, mklink.ExitCode);
+        }
+
+        try
+        {
+            var result = await new DriveValidationService().RunAsync(
+                new UsbTargetInfo
+                {
+                    DriveLetter = "Z",
+                    RootPath = At("drive"),
+                    FileSystem = "NTFS",
+                    TotalBytes = 32_000_000_000,
+                    FreeBytes = 8_000_000_000,
+                    IsLikelyUsb = true,
+                    IsRemovableMedia = true,
+                    IsSelectable = true
+                },
+                new DriveValidationOptions { Mode = DriveValidationMode.QuickSafeCheck });
+
+            Assert.Equal(DriveValidationStatus.UnsafeTargetBlocked, result.Status);
+            Assert.Contains("link to another place", result.Detail, StringComparison.Ordinal);
+            AssertHolds("elsewhere/sample-keep.bin", "not ForgerEMS's");
+        }
+        finally
+        {
+            Directory.Delete(link); // removes the junction only
+        }
     }
 
     [Fact]

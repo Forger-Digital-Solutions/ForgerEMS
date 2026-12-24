@@ -1629,6 +1629,33 @@ function Assert-UsbRootIsSafe {
     Write-ProgressLog ("Assert-UsbRootIsSafe accepted: {0}" -f $Root)
 }
 
+function Assert-NoLinkedToolkitFolders {
+    param([Parameter(Mandatory)][string]$Root)
+
+    # A link on the drive could send writes or clean-up somewhere else, such as a folder on
+    # the PC. Links are never followed: the first one found stops the run.
+    $pending = New-Object System.Collections.Generic.Stack[System.IO.FileSystemInfo]
+    foreach ($name in "ISO", "Tools", "Drivers", "Docs", "_apps", "_docs", "_forgerems", "_logs", "_reports", "MediCat.USB", "ForgerTools", "IfScriptFails(ManualSetup)") {
+        $path = Join-Path $Root $name
+        if (Test-Path -LiteralPath $path) {
+            $pending.Push((Get-Item -LiteralPath $path -Force))
+        }
+    }
+
+    while ($pending.Count -gt 0) {
+        $item = $pending.Pop()
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw "'$($item.FullName)' is a link to another place. ForgerEMS does not write through links; remove or rename it, then run this again."
+        }
+
+        if ($item -is [IO.DirectoryInfo]) {
+            foreach ($child in $item.GetFileSystemInfos()) {
+                $pending.Push($child)
+            }
+        }
+    }
+}
+
 function Resolve-RootChildPath {
     param(
         [Parameter(Mandatory)][string]$Root,
@@ -2565,6 +2592,7 @@ if ($ShowVersion) {
 }
 
 $root = Resolve-UsbRoot -Drive $DriveLetter -Root $UsbRoot
+Assert-NoLinkedToolkitFolders -Root $root
 Write-ProgressLog ("UsbRoot safety resolved: {0}" -f $root)
 $manifestPath = Resolve-ManifestPath -Root $root -ManifestSpecifier $ManifestName
 Write-ProgressLog ("manifest file found: {0}" -f $manifestPath)
