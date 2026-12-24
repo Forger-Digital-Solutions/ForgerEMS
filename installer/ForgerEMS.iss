@@ -79,6 +79,9 @@ SetupLogging=yes
 MinVersion=10.0.19041
 AllowNoIcons=yes
 UsePreviousAppDir=yes
+; Earlier releases logged "delete this folder and everything in it". By default an upgrade appends
+; to that log and those rules would still run, so this release writes a fresh one.
+UninstallLogMode=overwrite
 UsePreviousLanguage=yes
 ChangesAssociations=no
 #ifdef RequireSigning

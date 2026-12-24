@@ -267,6 +267,10 @@ $gone = Wait-For { -not (Test-Path $exe) } 90
 Check ([bool]$gone) 'program files removed'
 Check (Test-Path $userData) 'user data kept'
 Check (Test-Path $theirs) 'uninstall leaves a file it did not install'
+# Listed for the record: anything of ForgerEMS's own that uninstalling left in the folder.
+Get-ChildItem $appDir -Recurse -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -ne $theirs -and $_.Name -notlike 'unins*' } |
+    ForEach-Object { Write-Host "      left behind: $($_.FullName.Substring($appDir.Length))" }
 Remove-Item $theirs -ErrorAction SilentlyContinue
 if ($PreviousInstaller) { Check (Test-Markers) 'uninstall keeps the user''s settings, cache and reports' }
 
