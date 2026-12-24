@@ -8,6 +8,9 @@ public static class InfoDocumentTexts
     private const string DeepSensorShortDisclosure =
         "Hardware X-Ray uses local read-only hardware sensors. When Deep Sensor Mode is enabled, ForgerEMS may use the bundled LibreHardwareMonitor provider to improve sensor coverage for temperatures, clocks, load, fan RPM, and storage wear where supported. Sensor access is local; ForgerEMS does not control fans, voltages, clocks, overclocking, undervolting, BIOS, firmware, or hardware writes. Deep Sensor Mode is not permanent admin permission; Windows may ask for UAC approval when you run Admin Inventory Scan. Unavailable readings are coverage limits, not failures.";
 
+    private const string WindowsProductDescription =
+        "ForgerEMS is a Windows technician utility/toolkit: USB build maintenance, portable technician USB profiles, Driver Hub/vendor guidance, local device summaries (battery health and system specs), safe removable-target benchmark workflows, drive validation, and port/USB mapping. It is a tool that helps you work; it does not act on your behalf without your input, and it does not replace professional judgement.";
+
     public static string BuildDrForgeRoadmap()
     {
         return $"""
@@ -180,9 +183,9 @@ public static class InfoDocumentTexts
             """;
     }
 
-    public static string BuildLegal()
+    public static string BuildLegal(bool includeSensorProvider = true)
     {
-        return $"""
+        var text = $"""
             {BetaSupportInfo.CopyrightNotice}
             Beta feedback: {BetaSupportInfo.SupportEmail}
             {BetaSupportInfo.BetaIssueSupportLine}
@@ -237,9 +240,18 @@ public static class InfoDocumentTexts
             SUPPORT
             Do not email API keys, passwords, serial numbers, product keys, private documents, recovery keys, or sensitive personal data to support.
             """;
+        return includeSensorProvider ? text : RemoveSection(text, "LIBREHARDWAREMONITOR / SENSOR PROVIDERS", "MANUAL DOWNLOADS");
     }
 
-    public static string BuildTermsOfService()
+    private static string RemoveSection(string text, string heading, string nextHeading)
+    {
+        var start = text.IndexOf(heading, StringComparison.Ordinal);
+        var end = text.IndexOf(nextHeading, StringComparison.Ordinal);
+        return start < 0 || end <= start ? text : text.Remove(start, end - start);
+    }
+
+    /// <param name="productDescription">What the product is on this platform; the Windows wording by default.</param>
+    public static string BuildTermsOfService(string? productDescription = null)
     {
         return $"""
             {BetaSupportInfo.CopyrightNotice}
@@ -253,7 +265,7 @@ public static class InfoDocumentTexts
             These are project-provided software terms for this build. They are plain-English software-use terms, not legal advice, and no attorney review is claimed.
 
             WHAT FORGEREMS IS
-            ForgerEMS is a Windows technician utility/toolkit: USB build maintenance, portable technician USB profiles, Driver Hub/vendor guidance, local device summaries (battery health and system specs), safe removable-target benchmark workflows, drive validation, and port/USB mapping. It is a tool that helps you work; it does not act on your behalf without your input, and it does not replace professional judgement.
+            {productDescription ?? WindowsProductDescription}
 
             WHAT FORGEREMS IS NOT
             ForgerEMS is not a finished enterprise product, a magic automatic fixer, a complete replacement for OEM tools, a full live sensor suite, legal/warranty/compliance advice, or a substitute for certified repair services.

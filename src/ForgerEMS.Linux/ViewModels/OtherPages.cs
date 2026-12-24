@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using ForgerEMS.Linux.Documents;
 using ForgerEMS.Linux.Platform;
 using VentoyToolkitSetup.Wpf.Infrastructure;
 using VentoyToolkitSetup.Wpf.Services;
@@ -234,18 +235,13 @@ public sealed class SettingsPage : PageViewModel
     {
         var body = name switch
         {
-            "Terms of Use" => InfoDocumentTexts.BuildTermsOfService(),
-            "Privacy" => InfoDocumentTexts.BuildPrivacy(),
-            "Legal notices" => InfoDocumentTexts.BuildLegal(),
-            "Third-party notices" => InfoDocumentTexts.BuildThirdPartyNotices() + LinuxNotices,
-            "FAQ" => InfoDocumentTexts.BuildFaq(),
-            _ => InfoDocumentTexts.BuildAbout(AppReleaseInfo.Version, AppReleaseInfo.DisplayVersion, AppReleaseInfo.Version, "built in")
+            "Terms of Use" => LinuxDocumentTexts.Terms(),
+            "Privacy" => LinuxDocumentTexts.Privacy(),
+            "Legal notices" => LinuxDocumentTexts.Legal(),
+            "Third-party notices" => LinuxDocumentTexts.ThirdPartyNotices(),
+            "FAQ" => LinuxDocumentTexts.Faq(),
+            _ => LinuxDocumentTexts.About()
         };
         App.ShowDocument(name, body);
     }
-
-    private const string LinuxNotices =
-        "\n\nLinux application\n" +
-        "Avalonia UI (MIT), SkiaSharp and Skia (MIT / BSD), HarfBuzzSharp (MIT), Inter typeface (SIL Open Font License 1.1), " +
-        "Tmds.DBus (MIT), .NET runtime (MIT).";
 }

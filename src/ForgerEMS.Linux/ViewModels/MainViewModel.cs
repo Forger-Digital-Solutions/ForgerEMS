@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ForgerEMS.Linux.Documents;
 using ForgerEMS.Linux.Platform;
 using VentoyToolkitSetup.Wpf.Infrastructure;
 using VentoyToolkitSetup.Wpf.Services;
@@ -40,8 +41,8 @@ public sealed class MainViewModel : ObservableObject
 
         AcceptTermsCommand = new Command(AcceptTerms, () => AgreementChecked && SharingChecked);
         DeclineTermsCommand = new Command(() => ExitRequested?.Invoke(this, EventArgs.Empty));
-        ShowTermsCommand = new Command(() => App.ShowDocument("Terms of Use", InfoDocumentTexts.BuildTermsOfService()));
-        ShowPrivacyCommand = new Command(() => App.ShowDocument("Privacy", InfoDocumentTexts.BuildPrivacy()));
+        ShowTermsCommand = new Command(() => App.ShowDocument("Terms of Use", LinuxDocumentTexts.Terms()));
+        ShowPrivacyCommand = new Command(() => App.ShowDocument("Privacy", LinuxDocumentTexts.Privacy()));
         ToggleLogCommand = new Command(() => IsLogOpen = !IsLogOpen);
 
         Log.Info($"{AppReleaseInfo.DisplayVersion} for Linux started.");
