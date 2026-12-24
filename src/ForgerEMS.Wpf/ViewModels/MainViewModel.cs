@@ -43,18 +43,26 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private static readonly string[] WslHostListVerboseArgs = { "--list", "--verbose" };
     private static readonly string[] WslHostStatusArgs = { "--status" };
 
-    private static readonly Brush ReadyBackground = new SolidColorBrush(Color.FromRgb(0x16, 0x26, 0x1F));
-    private static readonly Brush ReadyBorder = new SolidColorBrush(Color.FromRgb(0x2F, 0x6B, 0x4E));
-    private static readonly Brush ReadyForeground = new SolidColorBrush(Color.FromRgb(0x8B, 0xD8, 0xB0));
-    private static readonly Brush RunningBackground = new SolidColorBrush(Color.FromRgb(0x15, 0x22, 0x30));
-    private static readonly Brush RunningBorder = new SolidColorBrush(Color.FromRgb(0x35, 0x60, 0x7F));
-    private static readonly Brush RunningForeground = new SolidColorBrush(Color.FromRgb(0x9C, 0xCB, 0xF0));
-    private static readonly Brush WarningBackground = new SolidColorBrush(Color.FromRgb(0x2A, 0x23, 0x15));
-    private static readonly Brush WarningBorder = new SolidColorBrush(Color.FromRgb(0x7A, 0x63, 0x30));
-    private static readonly Brush WarningForeground = new SolidColorBrush(Color.FromRgb(0xEB, 0xC6, 0x75));
-    private static readonly Brush ErrorBackground = new SolidColorBrush(Color.FromRgb(0x2C, 0x1A, 0x19));
-    private static readonly Brush ErrorBorder = new SolidColorBrush(Color.FromRgb(0x8A, 0x40, 0x3C));
-    private static readonly Brush ErrorForeground = new SolidColorBrush(Color.FromRgb(0xF4, 0xA1, 0x9B));
+    // Frozen, so a binding on any thread can use them.
+    private static Brush FrozenBrush(byte red, byte green, byte blue)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(red, green, blue));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static readonly Brush ReadyBackground = FrozenBrush(0x16, 0x26, 0x1F);
+    private static readonly Brush ReadyBorder = FrozenBrush(0x2F, 0x6B, 0x4E);
+    private static readonly Brush ReadyForeground = FrozenBrush(0x8B, 0xD8, 0xB0);
+    private static readonly Brush RunningBackground = FrozenBrush(0x15, 0x22, 0x30);
+    private static readonly Brush RunningBorder = FrozenBrush(0x35, 0x60, 0x7F);
+    private static readonly Brush RunningForeground = FrozenBrush(0x9C, 0xCB, 0xF0);
+    private static readonly Brush WarningBackground = FrozenBrush(0x2A, 0x23, 0x15);
+    private static readonly Brush WarningBorder = FrozenBrush(0x7A, 0x63, 0x30);
+    private static readonly Brush WarningForeground = FrozenBrush(0xEB, 0xC6, 0x75);
+    private static readonly Brush ErrorBackground = FrozenBrush(0x2C, 0x1A, 0x19);
+    private static readonly Brush ErrorBorder = FrozenBrush(0x8A, 0x40, 0x3C);
+    private static readonly Brush ErrorForeground = FrozenBrush(0xF4, 0xA1, 0x9B);
     private static readonly JsonSerializerOptions IndentedJsonOptions = new() { WriteIndented = true };
 
     private readonly IBackendDiscoveryService _backendDiscoveryService;
