@@ -12,11 +12,15 @@ Setup USB and Update Toolkit. See
 - Setup USB no longer deletes `README.txt`, renames a `Docs` folder, or
   overwrites `README.txt` files under `Drivers` that ForgerEMS did not write.
 - Setup USB and Update Toolkit no longer move or delete your files in `_logs` and
-  `_reports`, or overwrite your `README.html`.
-- The drive check, Setup USB and Update Toolkit refuse to work through a link or
-  junction on the drive.
-- The drive Windows runs from, and the stick a Linux live system booted from,
-  are not offered as targets.
+  `_reports`, or overwrite your `README.html` or custom `_docs` pages.
+- Drive actions now verify the live volume serial number (Windows) or filesystem
+  UUID (Linux) before writing, blocking identical-looking swapped drives.
+- The drive check, speed check, Setup USB, Update Toolkit, toolkit health
+  reports, Driver Hub shortcuts, and drive tidy-up all refuse to follow symbolic
+  links or junctions on the drive.
+- The drive Windows runs from (`C:` or any `SystemDrive` letter), and the stick a
+  Linux live system booted from, are refused across all toolkit and health tools;
+  unlocked LUKS volumes on removable USB sticks are now visible on Linux.
 
 ## Fixed
 
