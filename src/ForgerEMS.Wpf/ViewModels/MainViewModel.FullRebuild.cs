@@ -26,7 +26,7 @@ public sealed partial class MainViewModel
             ? SelectedUsbTarget
             : null;
         var window = new FullRebuildWindow(
-            new FullRebuildViewModel(new FullRebuildOperations(this), target?.RootPath, target?.LabelDisplay ?? string.Empty))
+            new FullRebuildViewModel(new FullRebuildOperations(this, target), target?.RootPath, target?.LabelDisplay ?? string.Empty))
         {
             Owner = Application.Current?.MainWindow
         };
@@ -34,7 +34,7 @@ public sealed partial class MainViewModel
         await RefreshUsbTargetsAsync();
     }
 
-    private sealed class FullRebuildOperations(MainViewModel app) : IFullRebuildOperations
+    private sealed class FullRebuildOperations(MainViewModel app, UsbTargetInfo? rebuildTarget) : IFullRebuildOperations
     {
         private static readonly string[] FreshEntries = { "System Volume Information", "$RECYCLE.BIN", "ventoy" };
 
@@ -87,6 +87,7 @@ public sealed partial class MainViewModel
                 "-Erase",
                 "-DiskNumber", disk.Number.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 "-UniqueId", disk.UniqueId,
+                "-CheckSerial",
                 "-SizeBytes", disk.SizeBytes.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 "-Confirmation", confirmation.Trim()
             };
@@ -111,6 +112,11 @@ public sealed partial class MainViewModel
                 root.GetProperty("driveLetter").GetString() ?? string.Empty,
                 root.GetProperty("message").GetString() ?? string.Empty);
         }
+
+        public bool VerifyTargetUnchanged(string root) =>
+            rebuildTarget is null ||
+            !rebuildTarget.RootPath.Equals(root, StringComparison.OrdinalIgnoreCase) ||
+            app.IsStillTheListedDrive("Rebuild toolkit", rebuildTarget);
 
         public async Task<EraseOutcome> LaunchVentoyAsync()
         {

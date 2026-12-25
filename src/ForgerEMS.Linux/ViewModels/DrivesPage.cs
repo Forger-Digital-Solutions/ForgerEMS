@@ -210,7 +210,7 @@ public sealed class DrivesPage : PageViewModel
     {
         if (Volume?.MountPoint is { } mountPoint)
         {
-            App.ToolkitFolder = mountPoint;
+            App.SetToolkitVolume(Volume);
             App.Log.Info($"Toolkit folder set to {mountPoint}");
             App.Navigate?.Invoke("Toolkit");
         }

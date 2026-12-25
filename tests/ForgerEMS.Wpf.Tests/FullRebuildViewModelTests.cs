@@ -21,6 +21,7 @@ public sealed class FullRebuildViewModelTests
         public List<string> Log = new();
         public bool Elevated = true;
         public bool ConfirmAnswer = true;
+        public bool TargetUnchanged = true;
         public bool Fresh = true;
         public EraseOutcome EraseResult = new(true, "E", "");
         public RebuildPlan Plan = new(new[] { new RebuildItem("README.html", "Page ForgerEMS generated", 1, false) }, Array.Empty<string>());
@@ -60,6 +61,7 @@ public sealed class FullRebuildViewModelTests
         }
 
         public bool Confirm(string title, string message) => ConfirmAnswer;
+        public bool VerifyTargetUnchanged(string root) => TargetUnchanged;
         public void RestartAsAdministrator() => Log.Add("restart");
     }
 
@@ -281,5 +283,38 @@ public sealed class FullRebuildViewModelTests
 
         Assert.Empty(model.PlannedFiles);
         Assert.False(model.RebuildCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void ToolkitOnly_RefusesRebuildWhenTargetDriveSwapped()
+    {
+        var fake = new Fake { TargetUnchanged = false };
+        var model = new FullRebuildViewModel(fake, @"E:\", "STICK") { IsToolkitMode = true };
+        model.PreviewCommand.Execute(null);
+
+        model.RebuildCommand.Execute(null);
+
+        Assert.Empty(fake.Log);
+        Assert.Contains("changed or been removed", model.Status, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void WithVentoy_RefusesToContinueWhenDiskSerialChanged()
+    {
+        var fake = new Fake();
+        var model = EraseModel(fake, ventoy: true);
+        Choose(model, 2);
+        model.EraseCommand.Execute(null);
+        Assert.True(model.WaitingForVentoy);
+
+        fake.Disks[0] = fake.Disks[0] with
+        {
+            SerialNumber = "DIFFERENT-SERIAL",
+            Volumes = new[] { new UsbVolume("G", "Ventoy", "exFAT", 31_000_000_000) }
+        };
+        model.ContinueAfterVentoyCommand.Execute(null);
+
+        Assert.Equal(new[] { "ventoy" }, fake.Log);
+        Assert.True(model.WaitingForVentoy);
     }
 }

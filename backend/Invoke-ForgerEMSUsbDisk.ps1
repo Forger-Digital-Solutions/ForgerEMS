@@ -17,6 +17,7 @@ param(
     [int]$DiskNumber = -1,
     [string]$UniqueId = "",
     [string]$SerialNumber = "",
+    [switch]$CheckSerial,
     [long]$SizeBytes = 0,
     [string]$Confirmation = "",
     [string]$ApplicationDrive = "",
@@ -49,6 +50,7 @@ function Get-UsbDiskList {
             isSystem     = [bool]$disk.IsSystem
             isBoot       = [bool]$disk.IsBoot
             isReadOnly   = [bool]$disk.IsReadOnly
+            isOffline    = [bool]$disk.IsOffline
             volumes      = $volumes
         }
     })
@@ -87,6 +89,7 @@ function Get-EraseBlockReason {
     }
 
     if ($Disk.isReadOnly) { return "This disk is write-protected." }
+    if ($Disk.isOffline) { return "This disk is offline. Bring it online before erasing." }
     if ($Disk.sizeBytes -lt 1GB) { return "This disk is smaller than 1 GB." }
 
     $others = @($AllDisks | Where-Object { $_.number -ne $Disk.number })
@@ -135,9 +138,11 @@ try {
         throw "There is no disk $DiskNumber now. Nothing was erased."
     }
 
-    $serialMismatch = (-not [string]::IsNullOrWhiteSpace($SerialNumber)) -and
-                      (-not [string]::Equals($disk.serialNumber, $SerialNumber.Trim(), [System.StringComparison]::OrdinalIgnoreCase))
-    if ($disk.uniqueId -ne $UniqueId -or $disk.sizeBytes -ne $SizeBytes -or $serialMismatch) {
+    $expectedUniqueId = ([string]$UniqueId).Trim()
+    $expectedSerial = ([string]$SerialNumber).Trim()
+    $serialMismatch = ($CheckSerial -or -not [string]::IsNullOrWhiteSpace($expectedSerial)) -and
+                      (-not [string]::Equals($disk.serialNumber, $expectedSerial, [System.StringComparison]::OrdinalIgnoreCase))
+    if ($disk.uniqueId -ne $expectedUniqueId -or $disk.sizeBytes -ne $SizeBytes -or $serialMismatch) {
         throw "Disk $DiskNumber is not the one that was confirmed. Nothing was erased."
     }
 

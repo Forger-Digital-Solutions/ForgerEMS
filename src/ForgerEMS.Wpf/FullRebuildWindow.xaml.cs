@@ -12,6 +12,14 @@ public partial class FullRebuildWindow : Window
         DataContext = viewModel;
     }
 
+    private void CloseButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not FullRebuildViewModel { IsBusy: true })
+        {
+            Close();
+        }
+    }
+
     /// <summary>Closing mid-operation would leave the drive half done with nobody watching.</summary>
     protected override void OnClosing(CancelEventArgs e)
     {

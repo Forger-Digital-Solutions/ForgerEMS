@@ -152,7 +152,9 @@ public static partial class ToolkitRebuild
                     continue;
                 }
 
-                if (file.LinkTarget is not null || file.Length != item.SizeBytes || file.LastWriteTimeUtc != item.LastWriteUtc)
+                if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(path) ||
+                    file.Length != item.SizeBytes ||
+                    file.LastWriteTimeUtc != item.LastWriteUtc)
                 {
                     failed.Add($"{item.RelativePath}: changed since it was listed, so it was left alone.");
                     continue;

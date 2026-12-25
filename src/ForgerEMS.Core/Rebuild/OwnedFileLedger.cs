@@ -83,8 +83,15 @@ public sealed class OwnedFileLedger
         return string.Equals(Hash(file.FullName), entry.Sha256, StringComparison.OrdinalIgnoreCase);
     }
 
-    public void Record(string relative, string fullPath, string sha256) =>
+    public void Record(string relative, string fullPath, string sha256)
+    {
+        if (UsbTargetSafety.IsLinkOrReparsePoint(fullPath))
+        {
+            throw new IOException($"Refused to record symbolic link in owned-files ledger: {fullPath}");
+        }
+
         _files[Normalize(relative)] = new Entry(sha256.ToLowerInvariant(), new FileInfo(fullPath).Length);
+    }
 
     public void Forget(string relative) => _files.Remove(Normalize(relative));
 
