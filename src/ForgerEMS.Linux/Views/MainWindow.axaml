@@ -8,7 +8,7 @@
         Title="ForgerEMS"
         Icon="/Assets/forgerems.png"
         Width="1280" Height="820"
-        MinWidth="920" MinHeight="600"
+        MinWidth="760" MinHeight="460"
         WindowStartupLocation="CenterScreen">
 
   <Window.DataTemplates>
@@ -97,7 +97,7 @@
 
     <!-- First run: terms -->
     <Border Background="#E60C0E10" IsVisible="{Binding IsConsentRequired}" KeyboardNavigation.TabNavigation="Cycle">
-      <Border Classes="panel" MaxWidth="560" VerticalAlignment="Center" Margin="24" Padding="24">
+      <Border Classes="panel" MaxWidth="560" VerticalAlignment="Center" Margin="16" Padding="20">
         <ScrollViewer>
           <StackPanel Spacing="14">
             <TextBlock Classes="h1" Text="Before you start" />
