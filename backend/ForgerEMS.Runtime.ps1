@@ -319,3 +319,102 @@ function Resolve-ForgerEMSUsbRawLogDirectory {
     $layout = Ensure-ForgerEMSUsbInternalLayout -Root $Root
     return $layout.RawLogsRoot
 }
+
+# --- Whose file is it? ---------------------------------------------------------------------------
+# The drive belongs to its owner. ForgerEMS records what it downloads, and replaces a file without
+# keeping it only when the record shows ForgerEMS put that exact content there.
+
+function Get-ForgerOwnedFileListPath {
+    param([Parameter(Mandatory)][string]$Root)
+
+    Join-Path (Join-Path (Join-Path $Root "_forgerems") "metadata") "owned-files.json"
+}
+
+function Read-ForgerOwnedFiles {
+    param([Parameter(Mandatory)][string]$Root)
+
+    $files = @{}
+    $path = Get-ForgerOwnedFileListPath -Root $Root
+    if (Test-Path -LiteralPath $path -PathType Leaf) {
+        try {
+            $document = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+            foreach ($property in $document.files.PSObject.Properties) {
+                $files[$property.Name] = $property.Value
+            }
+        }
+        catch {
+            # Unreadable means nothing is claimed, so every existing file is kept.
+            $files = @{}
+        }
+    }
+
+    return $files
+}
+
+function Test-ForgerOwnedFile {
+    param(
+        [Parameter(Mandatory)][string]$Root,
+        [Parameter(Mandatory)][string]$RelativePath,
+        [Parameter(Mandatory)][string]$Path
+    )
+
+    $entry = (Read-ForgerOwnedFiles -Root $Root)[($RelativePath -replace '\\', '/')]
+    if (-not $entry -or (Get-Item -LiteralPath $Path -Force).Length -ne [long]$entry.size) {
+        return $false
+    }
+
+    return (Get-ForgerSha256 -LiteralPath $Path) -eq [string]$entry.sha256
+}
+
+function Add-ForgerOwnedFile {
+    param(
+        [Parameter(Mandatory)][string]$Root,
+        [Parameter(Mandatory)][string]$RelativePath,
+        [Parameter(Mandatory)][string]$Path
+    )
+
+    $files = Read-ForgerOwnedFiles -Root $Root
+    $files[($RelativePath -replace '\\', '/')] = [pscustomobject]@{
+        sha256 = ([string](Get-ForgerSha256 -LiteralPath $Path)).ToLowerInvariant()
+        size   = [long](Get-Item -LiteralPath $Path -Force).Length
+    }
+
+    $list = Get-ForgerOwnedFileListPath -Root $Root
+    New-Item -ItemType Directory -Path (Split-Path -Parent $list) -Force | Out-Null
+    $temporary = "$list.tmp"
+    [IO.File]::WriteAllText($temporary, (ConvertTo-Json -InputObject @{ version = 1; files = $files } -Depth 5))
+    Move-Item -LiteralPath $temporary -Destination $list -Force
+}
+
+# Moves a file aside, under _forgerems\kept-files. Nothing there is ever pruned.
+function Move-ForgerFileAside {
+    param(
+        [Parameter(Mandatory)][string]$Root,
+        [Parameter(Mandatory)][string]$RelativePath,
+        [Parameter(Mandatory)][string]$Path
+    )
+
+    $kept = Join-Path (Join-Path (Join-Path $Root "_forgerems") "kept-files") $RelativePath
+    $folder = Split-Path -Parent $kept
+    $number = 1
+    while (Test-Path -LiteralPath $kept) {
+        $kept = Join-Path $folder ("{0} ({1}){2}" -f [IO.Path]::GetFileNameWithoutExtension($RelativePath), $number, [IO.Path]::GetExtension($RelativePath))
+        $number++
+    }
+
+    New-Item -ItemType Directory -Path $folder -Force | Out-Null
+    Move-Item -LiteralPath $Path -Destination $kept
+    return $kept
+}
+
+# True when there is nothing there, or only the two-line shortcut ForgerEMS writes.
+function Test-ForgerMayWriteShortcut {
+    param([Parameter(Mandatory)][string]$Path)
+
+    if (-not (Test-Path -LiteralPath $Path)) {
+        return $true
+    }
+
+    $lines = @(Get-Content -LiteralPath $Path -TotalCount 3 | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    return $lines.Count -eq 2 -and $lines[0] -eq "[InternetShortcut]" -and $lines[1].StartsWith("URL=")
+}

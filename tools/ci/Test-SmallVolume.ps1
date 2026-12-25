@@ -72,6 +72,37 @@ try {
     if (Test-Path (Join-Path $root 'README.txt')) { throw 'The old generated README.txt was left behind.' }
     Write-Host 'PASS  the old generated README.txt is removed'
 
+    Write-Host '== An update keeps a file it did not download, and archives one it did'
+    # Two fixed files of this repository stand in for a tool and its newer version.
+    $base = 'https://raw.githubusercontent.com/Forger-Digital-Solutions/ForgerEMS/e401e75d737a336efc525b8c5ee67896ae1728eb'
+    function Set-SampleManifest([string]$file) {
+        $download = Join-Path $env:RUNNER_TEMP "sample-$file"
+        Invoke-WebRequest "$base/$file" -OutFile $download -UseBasicParsing
+        $script:sampleText = Get-Content $download -Raw
+        $item = @{ name = 'Sample Tool'; type = 'file'; dest = 'Tools\sample.txt'; url = "$base/$file"
+                   sha256 = (Get-FileHash $download -Algorithm SHA256).Hash.ToLowerInvariant(); enabled = $true; archive = $true }
+        @{ coreName = 'test'; coreVersion = 'test'; buildTimestampUtc = '2026-01-01T00:00:00Z'; releaseType = 'stable'
+           managedChecksumPolicy = 'require-for-release'; manifestVersion = 1; items = @($item)
+           settings = @{ downloadFolder = '_downloads'; archiveFolder = '_archive'; logFolder = '_logs'; timeoutSec = 60; retryCount = 2; maxArchivePerItem = 2 }
+        } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $root 'sample-manifest.json') -Encoding UTF8
+    }
+    New-Item -ItemType Directory -Force (Join-Path $root 'Tools'), (Join-Path $root '_downloads') | Out-Null
+    Set-Content (Join-Path $root 'Tools\sample.txt') 'mine'
+    Set-Content (Join-Path $root '_downloads\Sample Tool.download') 'half a download'
+    $update = "-DriveLetter $letter -ManifestName '$(Join-Path $root 'sample-manifest.json')'"
+    $kept = Join-Path $root '_forgerems\kept-files\Tools\sample.txt'
+    foreach ($file in 'LICENSE', 'SECURITY.md') {
+        Set-SampleManifest $file
+        $run = Invoke-Backend 'Update-ForgerEMS.ps1' $update
+        if ($run.Code -ne 0) { Write-Host $run.Output; throw "Update-ForgerEMS.ps1 failed (exit $($run.Code))." }
+        if ((Get-Content (Join-Path $root 'Tools\sample.txt') -Raw) -ne $script:sampleText) { Write-Host $run.Output; throw "The tool was not updated to $file." }
+        if ((Get-Content $kept -Raw).Trim() -ne 'mine') { throw "The user's own file was not kept." }
+    }
+    if (Test-Path (Join-Path $root '_downloads\Sample Tool.download')) { throw 'The unfinished download was left behind.' }
+    if (@(Get-ChildItem (Split-Path $kept)).Count -ne 1) { throw 'A file ForgerEMS downloaded itself was set aside as the user''s.' }
+    if (@(Get-ChildItem (Join-Path $root '_archive') -Filter 'Sample Tool_*').Count -ne 1) { throw 'The replaced version was not archived.' }
+    Write-Host 'PASS  your file kept, the older download archived, the unfinished one removed'
+
     Write-Host '== The drive Windows runs from is refused, however it is named'
     $system = $env:SystemDrive.TrimEnd(':')
     foreach ($script in 'Setup_Toolkit.ps1', 'Update-ForgerEMS.ps1') {
