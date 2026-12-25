@@ -37,6 +37,9 @@ jobs:
       - name: Drive check on a nearly full virtual disk
         run: .\tools\ci\Test-SmallVolume.ps1
 
+      - name: Erase and rebuild on a virtual disk
+        run: .\tools\ci\Test-UsbDiskErase.ps1
+
       - name: Validate manifests
         run: |
           Get-Content .\manifests\ForgerEMS.updates.json -Raw | ConvertFrom-Json | Out-Null

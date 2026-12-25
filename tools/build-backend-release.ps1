@@ -352,6 +352,7 @@ function Get-ReleaseChecksumRelativePaths {
         "Setup_USB_Toolkit.ps1",
         "Setup_Toolkit.ps1",
         "Update-ForgerEMS.ps1",
+        "Invoke-ForgerEMSUsbDisk.ps1",
         "Verify-VentoyCore.ps1",
         "ForgerEMS.Runtime.ps1",
         "Get-ForgerEMSWindowsMaintenance.ps1",
@@ -723,6 +724,7 @@ foreach ($scriptName in @(
     "Setup_USB_Toolkit.ps1",
     "Setup_Toolkit.ps1",
     "Update-ForgerEMS.ps1",
+    "Invoke-ForgerEMSUsbDisk.ps1",
     "Verify-VentoyCore.ps1",
     "ForgerEMS.Runtime.ps1",
     "Get-ForgerEMSWindowsMaintenance.ps1"
