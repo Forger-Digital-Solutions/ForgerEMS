@@ -1,11 +1,13 @@
 # ForgerEMS — Sponsorship & Grant Evidence Pack
 
 **Organization:** Forger Digital Solutions (FDS)  
+**Founder:** Edward Schmidt (Independent, unincorporated solo founder; New Jersey, USA; founded December 2025)  
+**Contact:** `edward@forgerdigitalsolutions.com` / `grants@forgerdigitalsolutions.com` / `support@forgerdigitalsolutions.com`  
 **Product:** ForgerEMS (Forger Engineering Maintenance Suite)  
-**Document Version:** 1.0 (Prepared 2026-12-25)  
-**Audience:** Developer grants, startup programs, cloud credit programs, open-source/infrastructure partnerships, and hardware sponsorship reviewers  
+**Document Version:** 2.0 (Updated 2026-12-25)  
+**Audience:** Developer grants, startup programs, distribution & signing platforms, hardware/storage sponsorship reviewers, and FDS Resource Acquisition Command Center  
 
-> **Accuracy & Verification Notice:** Every statement in this pack reflects verified repository state, published GitHub releases, live website deployments, and recorded CI runs as of 2026-12-25. Unverified physical hardware behavior is explicitly marked as not yet verified, and no pending grant or sponsorship application is represented as awarded.
+> **Accuracy & Verification Notice:** Every statement in this pack reflects verified repository state, published GitHub releases, live website deployments, verified business facts (`VERIFIED_COMPANY_PROFILE.md`), and recorded CI runs as of 2026-12-25. FDS currently has `$0.00` revenue, 0 paying customers, `$0.00` external grant/credit awards, and no LLC/corporation/EIN/DBA. Physical USB hardware testing on the owner's local Windows workstation (`J:`) remains pending execution (`tools/Test-PhysicalUsbSafe.ps1`). No pending grant or sponsorship application is represented as submitted or awarded.
 
 ---
 
@@ -15,9 +17,10 @@
 
 Core verified capabilities:
 
-- **USB Toolkit Creation & Maintenance (Setup USB / Update Toolkit):** Creates structured technician toolkit layouts, official vendor shortcuts, local HTML dashboards, and SHA-256/SHA-512 verified downloads from official sources while preserving unrelated user files on the drive.
-- **Storage Diagnostics & Fake-Capacity Detection:** Runs unbuffered sequential/random speed checks (`FILE_FLAG_NO_BUFFERING` on Windows; `posix_fadvise(DONTNEED)` after flush on Linux) and multi-phase write-then-read free-space validation to surface counterfeit/wrapped-capacity flash drives.
-- **Data-Safety & System-Drive Protection:** Blocks the OS drive (Windows `C:` and any `SystemDrive` letter; Linux system and live-session mounts), refuses symbolic links and directory junctions across toolkit/validation/reporting paths, and re-verifies live volume serial/UUID identity before acting on a drive.
+- **USB Toolkit Creation & Maintenance (Setup USB / Update Toolkit):** Creates structured technician toolkit layouts, official vendor shortcuts, local HTML dashboards, and SHA-256/SHA-512 verified downloads from official sources while preserving unrelated user files on the drive (v1.3.1 candidate+).
+- **Storage Diagnostics & Fake-Capacity Detection:** Runs unbuffered sequential/random speed checks (`FILE_FLAG_NO_BUFFERING` on Windows; `posix_fadvise(DONTNEED)` after flush on Linux) and multi-phase write-then-read free-space validation to surface counterfeit/wrapped-capacity flash drives (v1.3.1 candidate+).
+- **Data-Safety & System-Drive Protection:** Blocks the OS drive (Windows `C:` and any `SystemDrive` letter; Linux system and live-session mounts), refuses live and dangling symbolic links/directory junctions across toolkit/validation/reporting paths, normalizes POSIX traversal paths, marks `iso9660`/`squashfs` read-only, and re-verifies live volume serial/UUID identity before acting on a drive.
+- **Full Rebuild USB (v1.4.0 Draft Track):** Separates non-destructive **Rebuild Toolkit Only** (SHA-256 `owned-files.json` ledger + preview, preserving user files) from gated **Erase and Rebuild Entire USB** (Windows only, deliberate drive selection, live disk identity/serial revalidation, system-drive refusal, typed phrase confirmation).
 - **Driver Hub & System Intelligence:** Curated official OEM/chipset driver portal links with safe non-overwriting USB shortcut generation, plus local-only hardware/system telemetry (Windows WMI + optional read-only LibreHardwareMonitor deep sensor mode; Linux kernel `/proc` and `/sys` readers).
 - **Ventoy Workflow Support (Windows):** Integrates with the official Ventoy2Disk installer to prepare bootable multi-ISO technician USB drives while excluding `VTOYEFI` boot partitions from normal toolkit targeting.
 - **Privacy-First Local Architecture:** Zero mandatory telemetry or cloud accounts; network calls occur only when the user checks for GitHub releases, downloads verified vendor tools, or opens an official vendor page.
@@ -29,118 +32,66 @@ Core verified capabilities:
 | Platform | Runtime & UI Stack | Verified Distribution Formats | CI-Verified Target Environments |
 | --- | --- | --- | --- |
 | **Windows (x64)** | .NET 10 LTS (self-contained), WPF, PowerShell 5.1/7 backend scripts | Inno Setup installer (`ForgerEMS-Setup-v<ver>.exe`), Portable ZIP (`ForgerEMS-v<ver>.zip`) | Windows Server 2022, Windows Server 2025 (`windows-latest`), Windows 11 on Arm (x64 emulation) |
-| **Linux (x86-64)** | .NET 10 LTS (self-contained), Avalonia UI 11.3.x | Debian/Ubuntu `.deb`, AppImage (`.AppImage`), Portable `.tar.gz` with user `install.sh` / `uninstall.sh` | Ubuntu 24.04, Ubuntu 22.04, Debian 12, Fedora (with `openssl3-libs` diagnostic check & verification) |
+| **Linux (x86-64)** | .NET 10 LTS (self-contained), Avalonia UI 11.3.x | Debian/Ubuntu `.deb`, AppImage (`.AppImage`), Portable `.tar.gz` with user `install.sh` / `uninstall.sh` | Ubuntu 24.04, Ubuntu 22.04, Debian 12, Fedora (with `openssl3-libs` diagnostic check & verification); High-DPI 100%/200% scaling verified on Xvfb |
 
-*Note on physical hardware testing:* Native x64 Windows 10/11 consumer desktops and physical USB flash drives remain pending manual hardware sign-off (`docs/production/PHYSICAL_USB_TEST.md`); all CI verification to date uses real OS runners and virtual block devices (`scsi_debug` on Linux, VHD/VHDX on Windows).
+*Note on physical hardware testing:* Native x64 Windows 10/11 consumer desktops (owner workstation: Dell Precision 5540, Core i7-9850H, 32 GB RAM, Quadro T2000) and physical USB flash drives (`J:`) remain pending manual hardware sign-off (`docs/production/PHYSICAL_USB_TEST.md` + `tools/Test-PhysicalUsbSafe.ps1`). All CI verification to date uses real OS runners and virtual block devices (`scsi_debug` on Linux, VHD/VHDX on Windows).
 
 ---
 
-## 3. Current Development Status
+## 3. Current Development Status (2026-12-25)
 
 | Milestone | Branch / PR | Status | Notes |
 | --- | --- | --- | --- |
-| **v1.3.0-preview.1** | `main` (`e401e75`) | **Published (Public Preview)** | First cross-platform release with native Linux app and .NET 10 LTS runtime. Data-loss and drive-validator warnings are published on the website pending v1.3.1. |
-| **v1.3.1 Stable Candidate** | PR #7 (`claude/charming-heisenberg-pvt4dl`) + PR #9 (`antigravity/v1.3.1-safety-hardening`) + continuation | **Release Candidate — Not Yet Published** | Resolves all 20 documented data-safety, fake-capacity validation, symlink/dangling-junction traversal, system-drive/Unix path-traversal, volume-serial swap, read-only ISO9660/SquashFS, and cross-platform release-set defects. Awaiting physical USB hardware pass and owner sign-off on unsigned stable release. |
-| **v1.4.0 Full Rebuild USB** | PR #8 (`claude/forgerems-full-rebuild`) + PR #10 (`antigravity/v1.4.0-full-rebuild-parity`) + continuation | **Draft / Active Development** | Adds Mode C (Rebuild Toolkit Only with explicit `owned-files.json` hash ledger and preview; Erase & Rebuild Entire USB on Windows with multi-step confirmation and live disk identity revalidation), Linux Mode B Update Toolkit with live drive-swap revalidation and rollback safety, and Linux redacted support bundle export. |
+| **v1.3.0-preview.1** | `main` (`e401e75`) | **Published (Public Preview)** | First cross-platform release with native Linux app and .NET 10 LTS runtime. Data-loss and drive-validator warnings are prominently published on the website pending v1.3.1. |
+| **v1.3.1 Stable Candidate** | PR #7 -> PR #9 -> PR #11 (`antigravity/v1.3.1-safety-continuation` @ `99ff506`) | **Release Candidate — CI 100% Green — Not Yet Published** | Resolves all 20 documented data-safety, fake-capacity validation, symlink/dangling-junction traversal, POSIX path-traversal, volume-serial swap, read-only `iso9660`/`squashfs`, Linux 200% High-DPI overflow, and page-disposal defects; adds non-destructive `tools/Test-PhysicalUsbSafe.ps1`. Awaiting physical USB `J:` run on Windows workstation and owner sign-off. |
+| **v1.4.0 Full Rebuild USB** | PR #8 -> PR #10 -> PR #12 (`antigravity/v1.4.0-rebuild-continuation` @ `09a3685`) | **Draft / Active Development — CI Passing** | Adds Mode C1 (Rebuild Toolkit Only with `owned-files.json` ledger + preview), Mode C2 (Windows Erase & Rebuild Entire USB with serial/offline/phrase safeguards), Linux Mode B Update Toolkit with live drive-swap revalidation and `_forgerems/kept-files` rollback, and hardened Linux redacted support bundle export. |
 
 ---
 
 ## 4. Public Links & Verification Artifacts
 
-- **Official Website:** https://forgerdigitalsolutions.com/forgerems/ (also `/downloads/` and `/releases/`; hosted via GitHub Pages)
-- **Primary Source Repository:** https://github.com/Forger-Digital-Solutions/ForgerEMS
+- **Official Website:** https://forgerdigitalsolutions.com/forgerems/ (also `/downloads/`, `/releases/`, `/products/`, `/forged`, `/projects/forgerems`)
+- **Primary Source Repository:** https://github.com/Forger-Digital-Solutions/ForgerEMS (publicly viewable; proprietary license — redistribution forbidden without authorization)
 - **Website Repository:** https://github.com/Forger-Digital-Solutions/forger-digital-solutions.github.io
 - **GitHub Releases:** https://github.com/Forger-Digital-Solutions/ForgerEMS/releases
-- **Build Provenance:** GitHub Actions `actions/attest-build-provenance` enabled on the `stable-release` workflow (verifiable via `gh attestation verify <file> -R Forger-Digital-Solutions/ForgerEMS`).
-- **Release Integrity Gate:** `tools/release/release_set.py` enforces that every release contains both Windows and Linux packages, matching SHA-256 checksums, valid `release.json`, and `release-manifest.json` consumed by website sync automation (`scripts/sync-forgerems-release.mjs`).
+- **Build Provenance:** GitHub Actions `actions/attest-build-provenance` enabled on `stable-release.yml` (verifiable via `gh attestation verify <file> -R Forger-Digital-Solutions/ForgerEMS`).
+- **Release Integrity Gate:** `tools/release/release_set.py` enforces complete Windows + Linux package sets, matching SHA-256 checksums, valid `release.json`, and `release-manifest.json` consumed by `scripts/sync-forgerems-release.mjs`.
 
 ---
 
-## 5. Release History
+## 5. Verified Automated Testing & Quality Evidence
 
-| Tag | Date | Channel | Platforms | Signing Status | Public Disclosures |
-| --- | --- | --- | --- | --- | --- |
-| `v1.2.3-preview.1` | 2026-07-02 | Pre-release | Windows x64 | Unsigned | Affected by historical Setup/Update data-safety & drive-check bugs (disclosed on website & `docs/DATA_SAFETY.md`) |
-| `v1.2.4-preview.1` | 2026-10-08 | Pre-release | Windows x64 | Unsigned | Removed legacy assistant, added release security & lifecycle gates; affected by same historical USB bugs (disclosed) |
-| `v1.3.0-preview.1` | 2026-12-24 | Pre-release | Windows x64 + Linux x64 | Unsigned | Added native Linux Avalonia app, .NET 10 LTS, unbuffered media reader; affected by historical USB bugs (disclosed) |
-| `v1.3.1` *(candidate)* | Pending owner approval | Stable candidate | Windows x64 + Linux x64 | Unsigned *(certificate funding needed)* | Full data-safety remediation, real fake-capacity detection, complete cross-platform release pipeline |
-
----
-
-## 6. Verified Automated Testing & Quality Evidence
-
-- **Windows Unit & Integration Tests (CI on `windows-latest`):** 1,801 (v1.3.1 candidate) / 1,817 (v1.4.0 stack) automated xUnit tests covering core safety rules, drive validation, download policy & checksum resolution, manifest schema validation, XAML loading, layout, accessibility/UI automation, Full Rebuild confirmation safety, and release packaging closure.
-- **Windows Virtual-Disk Safety Tests (`tools/ci/Test-SmallVolume.ps1` & `Test-UsbDiskErase.ps1`):** Runs on real NTFS and FAT32 virtual disks (VHD) to verify disk-full handling, user file preservation (`README.txt`, `Docs`, `Drivers/*/README.txt`), system-drive refusal, live and broken/dangling NTFS junction refusal, and Full Rebuild disk-erase identity/serial/phrase/application-drive refusals.
+- **Windows Unit & Integration Tests (`build.yml` on `windows-latest`):** 1,801 passing (v1.3.1 PR #11) / 1,817 passing (v1.4.0 PR #12) automated xUnit tests covering safety rules, drive validation, download policy & checksum resolution, manifest validation, XAML loading, layout, UI automation/accessibility, Full Rebuild confirmation safety, and release packaging closure.
+- **Windows Virtual-Disk Safety Tests (`tools/ci/Test-SmallVolume.ps1` & `Test-UsbDiskErase.ps1`):** Runs on real NTFS and FAT32 virtual disks (VHD) verifying disk-full handling, user file preservation (`README.txt`, `Docs`, `Drivers/*/README.txt`), system-drive refusal, live and dangling NTFS junction refusal, and Full Rebuild disk-erase identity/serial/phrase/application-drive refusals.
 - **Windows Lifecycle Certification (`windows-install-test.yml`):** 102 automated checks per build across Windows Server 2022, Windows Server 2025, and Windows 11 Arm64 verifying clean install, upgrade from v1.2.4 and v1.3.0-preview.1, settings/report/user-file preservation, UI launch, keyboard focus order, uninstall, and rollback.
-- **Linux Automated Tests & Multi-Distro Verification (`linux.yml`):** 159 (v1.3.1 candidate) / 192 (v1.4.0 stack) unit/integration/ViewModel tests plus 5 `scsi_debug` kernel virtual-disk tests proving honest drive pass, 2 GB-claimed / 96 MB-real counterfeit detection failure, and nearly-full partial-test reporting; package install/launch/remove verified in Docker across Ubuntu 24.04, Ubuntu 22.04, Debian 12, and Fedora.
+- **Linux Automated Tests & Multi-Distro Verification (`linux.yml`):** 164 passing (v1.3.1 PR #11) / 197 passing (v1.4.0 PR #12) unit/integration/ViewModel/HiDPI tests plus 5 `scsi_debug` kernel virtual-disk tests proving honest drive pass, 2 GB-claimed / 96 MB-real counterfeit detection failure, and nearly-full partial-test reporting; package install/launch/remove verified in Docker across Ubuntu 24.04, Ubuntu 22.04, Debian 12, and Fedora; live GUI verified on Xvfb at 100% and 200% DPI scaling (`1920x1080`).
 - **Dependency & Supply-Chain Hygiene:** Zero known vulnerable NuGet packages (`dotnet list package --vulnerable --include-transitive`), GitHub Actions pinned by full commit SHA, SHA-256 verification for downloaded packaging tools.
 
 ---
 
-## 7. Visual Evidence (Verified Screenshots)
+## 6. Verified Funding, Signing, Distribution & Hardware Opportunities (Screened 2026-12-25)
 
-Maintained in-repository under `docs/qa/screenshots/after/`:
+All opportunities below were verified against live December 2026 primary documentation under FDS's strict `$0.00` spend rule and verified unincorporated solo-founder status. **None has been submitted automatically.**
 
-- **Windows (`docs/qa/screenshots/after/windows/`):** `overview.jpg`, `usbbuilder.jpg`, `usbintel.jpg`, `toolkit.jpg`, `driverhub.jpg`, `settings.jpg`, `drive-validator.jpg`, `mapping-wizard.jpg`, `full-logs.jpg`, plus minimum-viewport (`1100x700`) captures (`min-overview.jpg`, `min-builder.jpg`, `min-toolkit.jpg`).
-- **Linux (`docs/qa/screenshots/after/linux/`):** `overview.jpg`, `usb-drives.jpg`, `toolkit.jpg`, `toolkit-checked.jpg`, `driverhub.jpg`, `system.jpg`, `settings.jpg`, `speed-check.jpg`, `validation.jpg`, `confirm-dialog.jpg`, `privacy.jpg`, `terms-gate.jpg`.
-- **Website Gallery:** Published WebP captures under `public/images/forgerems/1.3/` in `forger-digital-solutions.github.io`.
-
----
-
-## 8. Technical Architecture
-
-```text
-ForgerEMS Solution Architecture (.NET 10 LTS)
-├── src/ForgerEMS.Core/               # Shared platform-independent engine
-│   ├── Models/                       # UsbTargetInfo, UsbTargetSafety (OS/link/serial guards)
-│   ├── Toolkit/                      # Manifest loader, path/symlink resolver, builder, inspector, verifier
-│   ├── Rebuild/                      # OwnedFileLedger (SHA-256 manifest), ToolkitRebuild, DiskErase rules (v1.4.0)
-│   └── Services/                     # Unbuffered MediaReader, DriveValidation, UsbFileBenchmarkEngine,
-│                                     # ResourceCatalog/Check/ArtifactDownload, GitHubReleaseUpdateCheckService
-├── src/ForgerEMS.Wpf/                # Native Windows 10/11 desktop app (WPF + PowerShell backend integration)
-├── src/ForgerEMS.Linux/              # Native Linux desktop app (Avalonia UI + lsblk/udisksctl/sysfs readers)
-├── backend/                          # PowerShell toolkit scripts (Setup_Toolkit, Update-ForgerEMS,
-│                                     # Get-ForgerEMSToolkitHealth, Invoke-ForgerEMSUsbDisk)
-├── manifests/                        # Update catalog, vendor inventory, strict resource download policy
-├── installer/                        # Inno Setup x64 Windows installer (upgrade/rollback safe)
-└── tools/                            # Release packaging, release_set.py integrity gate, CI test harnesses
-```
+| Opportunity | Category | Cost | Eligibility (FDS Profile) | Concrete Value to ForgerEMS | Blocker / Missing Prerequisite | Packet |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Microsoft Store Free Developer Onboarding & MSIX Signing** (`storedeveloper.microsoft.com`) | Windows Distribution & Signing | `$0.00` registration; `$0.00` Microsoft MSIX re-signing & CDN | **Conditional (High Value):** Individual account (`$0`, gov ID + selfie) is explicitly for non-commercial/personal distribution only; Company account (`$0` since July 2026) covers business/commercial distribution but requires D-U-N-S or official business formation docs. Cannot convert Individual -> Company later. | Eliminates SmartScreen warnings on Store MSIX installs at `$0.00`; official Windows Store discoverability & auto-updates (requires `runFullTrust` Store review). | Owner decision: non-commercial Individual vs defer Company Store until NJ business registration + D-U-N-S. | `packets/01_MICROSOFT_STORE_FREE_MSIX_SIGNING_PACKET.md` |
+| **Flathub Upstream Proprietary Distribution** (`docs.flathub.org`) | Linux Distribution & Signing | `$0.00` | **Eligible (Conditional on Technical Sandbox & AI Disclosure):** Upstream authors may publish proprietary apps with `LicenseRef-proprietary=<url>` (no `extra-data` needed). Sept 2026 Flathub policy requires truthful disclosure of AI-assisted code and human-authored manifests. | Official signed OSTree Linux distribution across Ubuntu, Fedora, Debian, SteamOS, Linux Mint. | Flatpak manifest + `udisks2`/host device sandbox validation + owner approval of Flathub AI disclosure. | `packets/02_FLATHUB_LINUX_DISTRIBUTION_PACKET.md` |
+| **Visual Studio Community 2026** (`visualstudio.microsoft.com`) | Developer Tools | `$0.00` | **Eligible Now:** Free for individual developers and non-enterprise organizations (`< $1M` revenue, `< 250` PCs, up to 5 users), including commercial apps. | Native Windows WPF/C#/.NET 10 profiling, MSIX packaging, XAML Live Visual Tree & accessibility inspection on Dell Precision 5540. | None (`$0`, ready for owner use). | Tracked in Command Center integration |
+| **USB Hardware Validation Lab Sponsorships** (SanDisk `FDS-HW-005` submitted; Plugable, Kingston `FDS-HW-021`, Sabrent `FDS-HW-026`/`FDS-OPP-160`, WD `FDS-HW-022`; Lenovo `FDS-HW-001` due Dec 31) | Hardware & Test Equipment | `$0.00` | **Conditional / Channel-Only:** SanDisk Ambassador already submitted Dec 20 (awaiting reply); Plugable/Kingston/Sabrent/WD lack open grant forms and require tailored technical/creator partnership outreach. | Physical multi-controller USB 2.0/3.0/3.2 flash drives, NVMe enclosures, powered USB hubs/docks, and test workstation for real hardware certification. | Owner approval for each outreach email; verify shipping/ownership/tax (1099-MISC) terms before accepting any hardware. | `packets/03_USB_HARDWARE_VALIDATION_LAB_OUTREACH_PACKET.md` |
+| **New Jersey SBDC Counseling** (`njsbdc.com`) | Business Advisory | `$0.00` | **Eligible Now (NJ Residents / Pre-Venture):** No LLC or revenue required. | Free guidance on NJ LLC formation (`$125` state fee when funded), EIN (`$0` IRS), D-U-N-S (`$0`), and NJEDA grant readiness. | Owner scheduling only. | Tracked in Command Center integration |
+| **Cloudflare for Startups Tier 3** (`FDS-OPP-010` / `APR-009`) & **Sentry for Startups** (`FDS-OPP-012` / `APR-011`) | Cloud / Observability | `$0` to apply *(verify card/overage caps)* | **Conditional (Existing Command Center Queue):** ForgerEMS adds a live shipping cross-platform product to strengthen FDS's application alongside `forgerdigitalsolutions.com`. | CDN/Pages/Workers infrastructure (Cloudflare) and optional opt-in crash telemetry (Sentry). | Already queued in Command Center (`APR-009` / `APR-011`); requires legal-form confirmation & strict `$0` overage boundary check. | Existing Command Center drafts + ForgerEMS evidence link |
+| **Azure Artifact Signing (formerly Trusted Signing)** | Non-Store Windows Code Signing | `$9.99/mo` *(NOT `$0`)* | **Eligible (US Individual Developer Path Exists), DEFERRED under `$0` limit:** Basic plan `$9.99/mo` (up to 5,000 signatures/mo), GitHub Actions native, no hardware USB HSM token. Note: EV certs (`$400+/yr`) no longer bypass SmartScreen instantly as of 2024. | Signs direct GitHub Releases `.exe` installer and `.dll`/`.exe` binaries, enabling ForgerEMS's in-app signed auto-updater. | Strictly deferred until revenue or cash grant covers `$9.99/mo` (`$119.88/yr`). | Documented as #1 funded signing target |
+| **SignPath Foundation / Open Source Collective / NLnet** (`FDS-OPP-096`, `FDS-OPP-138`) | OSS Grants / Signing | `$0.00` | **INELIGIBLE (Proprietary License):** All require an OSI-approved open-source license. ForgerEMS is currently proprietary. | Would only apply if FDS intentionally open-sources ForgerEMS or a standalone core library. | License policy decision (do not apply under current proprietary license). | Disqualification documented cleanly |
+| **NJEDA Small Business Improvement / Lease Grants** | NJ State Grants | Reimbursement | **INELIGIBLE / CLOSED (Verified Dec 2026):** Both programs are fully subscribed/closed, and active NJEDA grants require a registered NJ business entity + tax clearance + prior expenditure. | N/A until NJ business registration and qualifying capital spend exist. | Missing NJ LLC registration, EIN, tax clearance, and revenue/budget. | Disqualification documented cleanly |
 
 ---
 
-## 9. Product Roadmap
+## 7. Missing Business Prerequisites (Consolidated Owner Action Summary)
 
-1. **v1.3.1 (Immediate — Safety & Stable Candidate):** Physical USB hardware certification on Windows 10/11 x64 and Linux, followed by owner-authorized stable publication and website sync.
-2. **v1.4.0 (Next — Full Rebuild & Cross-Platform Parity):** Ship Full Rebuild USB (Toolkit-Only Rebuild with hash-verified ownership ledger + gated Erase & Rebuild Entire USB on Windows), Linux Update Toolkit parity (outdated-tool updates + `_forgerems/kept-files` + temp/log cleanup), and Linux redacted support bundle export.
-3. **v1.5.0+ (Planned — Ecosystem & Accessibility):** Signed Windows Authenticode installer/binaries (eliminating SmartScreen unknown-publisher friction and enabling in-app auto-installer upgrades), Linux arm64 builds, screen-reader AT certification (NVDA/Narrator/Orca), structured Windows USB port map UI, and Dr. Forge companion workflow integration.
+To unlock the highest-value programs currently blocked by legal/entity gates (Microsoft Store Company account, NJEDA grants, NVIDIA Inception, AMD AI Startup Program, Azure Artifact Signing org profile), FDS currently lacks:
 
----
-
-## 10. Current Limitations (Honest Disclosure)
-
-- **Code Signing:** All current releases are **unsigned** due to $0 budget for Authenticode OV/EV certificates or cloud signing HSMs. Windows displays SmartScreen unknown-publisher warnings, and ForgerEMS's own in-app installer updater intentionally refuses unsigned `.exe` installers (portable ZIP and manual GitHub downloads work with SHA-256 and GitHub provenance attestation verification).
-- **Physical Hardware Verification:** Automated validation runs on virtual block devices (`scsi_debug` and VHD); dedicated physical USB hardware matrix testing (USB 2.0/3.0/3.2, genuine & counterfeit sticks, multi-vendor controllers, Ventoy real-hardware boot verification) has not yet been completed.
-- **Platform Feature Gaps:** Linux does not erase/format physical drives or install Ventoy (avoiding elevated root disk operations) and does not include Dr. Forge Windows CLI intake or LibreHardwareMonitor deep sensors.
-- **Assistive Technology Testing:** UI Automation properties and keyboard focus order are tested automatically, but manual testing with live screen readers (NVDA, Narrator, Orca) has not yet been performed.
-
----
-
-## 11. Hardware, Signing & Infrastructure Needs (Grant & Sponsorship Alignment)
-
-Forger Digital Solutions operates on a bootstrap budget ($0 spent on ForgerEMS infrastructure to date). Targeted grant, credit, or hardware sponsorship support directly unlocks concrete engineering milestones:
-
-| Resource Category | Concrete Technical Need | Direct Product Impact | Estimated Cost / Scope |
-| --- | --- | --- | --- |
-| **Windows Code Signing** | Cash grant / sponsorship for Azure Artifact Signing (~$10/mo) or OV Code Signing Certificate + HSM | Eliminates SmartScreen warnings; enables in-app signed installer auto-updates; unblocks enterprise/IT-shop adoption | ~$120–$500/year *(note: free/trial/sponsored Azure credits are ineligible for Azure Artifact Signing, and SignPath Foundation requires 100% OSI open source; Microsoft Store MSIX is a $0 secondary channel)* |
-| **Physical Hardware Test Lab** | Consumer x64 Windows 10/11 test laptop + Linux test laptop + disposable USB 2.0/3.0/3.2 flash drive & enclosure matrix (8 GB–256 GB) | Enables genuine physical USB certification, Ventoy real-boot testing, unplug-recovery validation, and repeatable QA matrix | ~$800–$1,500 one-time (or hardware donation) |
-| **CI/CD & Build Infrastructure** | GitHub Actions minutes / self-hosted Windows & Linux ARM64+x64 runners | Faster multi-OS release certification, native Linux arm64 builds, extended virtual-disk & GUI regression coverage | Cloud/CI credits |
-| **Accessibility QA** | Screen-reader & HiDPI (150%/200%) testing pass across Windows and Linux | Full WCAG / AT verification with NVDA, Windows Narrator, and Linux Orca | Community/QA sponsorship |
-
----
-
-## 12. Verification Checklist for Grant Applications
-
-Before attaching this pack to any external application, confirm:
-- [ ] All URLs (`forgerdigitalsolutions.com/forgerems/`, `github.com/Forger-Digital-Solutions/ForgerEMS`) resolve live.
-- [ ] Latest published release tag and CI workflow status match Section 3 and Section 5.
-- [ ] Owner reviews and approves any external submission (this document is prepared for owner reuse; no applications have been submitted automatically).
+1. **Legal Business Entity (NJ LLC or Corporation):** Unincorporated solo founder today (`$125` NJ LLC filing fee is intentionally paused under the `$0.00` spending limit).
+2. **IRS EIN & D-U-N-S Number:** Free (`$0.00`) once entity formation is decided (sole-proprietor EIN is `$0` via IRS, though Company Store / Startup programs generally require registered entity papers).
+3. **Code-Signing Budget (`$9.99/mo` Azure Artifact Signing or cash grant):** Required to sign direct GitHub `.exe` installers outside the Microsoft Store MSIX channel.
+4. **Physical USB Hardware Certification Run (`J:`):** Run `tools/Test-PhysicalUsbSafe.ps1 -DriveLetter J` on the Dell Precision 5540 to generate real hardware evidence before promoting v1.3.1 to Stable.
