@@ -38,10 +38,17 @@ public sealed class DriveDetectionTests
     // A live session runs from the stick itself; its other partitions are not spare space.
     [Theory]
     [InlineData("/cdrom")]
+    [InlineData("/isodevice")]
+    [InlineData("/rofs")]
+    [InlineData("/live/image")]
     [InlineData("/run/live/medium")]
+    [InlineData("/run/live/medium/sub")]
     [InlineData("/run/initramfs/live")]
     [InlineData("/run/archiso/bootmnt")]
     [InlineData("/lib/live/mount/medium")]
+    [InlineData("/var/log")]
+    [InlineData("/opt")]
+    [InlineData("/etc")]
     public void TheStickALiveSystemBootedFrom_IsNeverListed(string liveMount)
     {
         var volumes = Parse(Disk("sdb", "usb", true,
@@ -50,6 +57,56 @@ public sealed class DriveDetectionTests
 
         Assert.Empty(volumes);
         Assert.True(UsbTargetSafety.IsProtectedUnixMountPoint(liveMount));
+    }
+
+    [Fact]
+    public void SerialAndUuid_ArePropagatedToUsbTargetInfo()
+    {
+        var volumes = LsblkParser.Parse("""
+            {"blockdevices":[{"name":"sdb","path":"/dev/sdb","type":"disk","size":64000000000,"fstype":null,"mountpoints":[null],
+              "rm":true,"hotplug":true,"tran":"usb","vendor":"SanDisk","model":"Extreme","serial":"AA11223344",
+              "children":[{"name":"sdb1","path":"/dev/sdb1","type":"part","size":60000000000,"fstype":"exfat","label":"TECHBENCH",
+                "uuid":"1234-ABCD","mountpoints":["/media/u/TECHBENCH"],"ro":false,"parttype":"0x07","fsavail":20000000000}]}]}
+            """);
+
+        var volume = Assert.Single(volumes);
+        Assert.Equal("AA11223344", volume.Serial);
+        Assert.Equal("1234-ABCD", volume.Uuid);
+        var target = volume.ToTarget();
+        Assert.Equal("AA11223344", target.DeviceSerialNumber);
+        Assert.Equal("1234-ABCD", target.VolumeSerialNumber);
+    }
+
+    [Fact]
+    public void UnlockedLuksUsbVolume_IsListed_WhileLockedLuksIsSkipped_AndSystemLuksIsBlocked()
+    {
+        var unlocked = LsblkParser.Parse("""
+            {"blockdevices":[{"name":"sdb","path":"/dev/sdb","type":"disk","size":64000000000,"fstype":null,"mountpoints":[null],
+              "rm":true,"hotplug":true,"tran":"usb","vendor":"Acme","model":"Vault","serial":"SN-VAULT",
+              "children":[{"name":"sdb1","path":"/dev/sdb1","type":"part","size":64000000000,"fstype":"crypto_LUKS","label":"","uuid":"outer",
+                "mountpoints":[null],"ro":false,"parttype":"0x83",
+                "children":[{"name":"luks-usb","path":"/dev/mapper/luks-usb","type":"crypt","size":63000000000,"fstype":"ext4","label":"VAULT",
+                  "uuid":"inner-uuid","mountpoints":["/media/u/VAULT"],"ro":false,"fsavail":50000000000}]}]}]}
+            """);
+        var volume = Assert.Single(unlocked);
+        Assert.Equal("/dev/mapper/luks-usb", volume.DevicePath);
+        Assert.Equal("VAULT", volume.Label);
+        Assert.Equal("inner-uuid", volume.Uuid);
+
+        var locked = LsblkParser.Parse("""
+            {"blockdevices":[{"name":"sdc","path":"/dev/sdc","type":"disk","size":64000000000,"fstype":null,"mountpoints":[null],
+              "rm":true,"hotplug":true,"tran":"usb","vendor":"Acme","model":"Locked",
+              "children":[{"name":"sdc1","path":"/dev/sdc1","type":"part","size":64000000000,"fstype":"crypto_LUKS","label":"","mountpoints":[null],"ro":false}]}]}
+            """);
+        Assert.Empty(locked);
+
+        var systemLuks = LsblkParser.Parse("""
+            {"blockdevices":[{"name":"sdd","path":"/dev/sdd","type":"disk","size":64000000000,"fstype":null,"mountpoints":[null],
+              "rm":true,"hotplug":true,"tran":"usb","vendor":"Acme","model":"SysUsb",
+              "children":[{"name":"sdd1","path":"/dev/sdd1","type":"part","size":64000000000,"fstype":"crypto_LUKS","mountpoints":[null],"ro":false,
+                "children":[{"name":"cryptroot","path":"/dev/mapper/cryptroot","type":"crypt","size":63000000000,"fstype":"ext4","mountpoints":["/"],"ro":false}]}]}]}
+            """);
+        Assert.Empty(systemLuks);
     }
 
     [Fact]
@@ -120,6 +177,8 @@ public sealed class DriveDetectionTests
     [InlineData("/usr/local", true)]
     [InlineData("/home", true)]
     [InlineData("/var/tmp", true)]
+    [InlineData("/efi", true)]
+    [InlineData("/isodevice", true)]
     [InlineData("/media/user/Ventoy", false)]
     [InlineData("/run/media/user/Ventoy", false)]
     [InlineData("/mnt/usb", false)]
@@ -140,7 +199,14 @@ public sealed class DriveDetectionTests
 /// <summary>Drive letters are reused: what was listed may not be what is there now.</summary>
 public sealed class ChangedDriveTests
 {
-    private static readonly UsbTargetInfo Listed = new() { RootPath = "E:\\", DriveLetter = "E", Label = "TECHBENCH", TotalBytes = 32_000_000_000 };
+    private static readonly UsbTargetInfo Listed = new()
+    {
+        RootPath = "E:\\",
+        DriveLetter = "E",
+        Label = "TECHBENCH",
+        TotalBytes = 32_000_000_000,
+        VolumeSerialNumber = "ABCD-1234"
+    };
 
     [Theory]
     [InlineData("TECHBENCH", 31_900_000_000L, false)] // the file system is a little smaller than its partition
@@ -152,5 +218,15 @@ public sealed class ChangedDriveTests
     public void AnotherDriveAtTheSameLetter_IsRefused(string? label, long size, bool refused)
     {
         Assert.Equal(refused, UsbTargetSafety.GetChangedDriveReason(Listed, label, size) is not null);
+    }
+
+    [Theory]
+    [InlineData("ABCD1234", false)]   // same serial without hyphen
+    [InlineData("abcd-1234", false)]  // same serial lowercased
+    [InlineData("9999-8888", true)]   // identical label + size, different stick
+    [InlineData(null, false)]         // serial unavailable falls back cleanly
+    public void IdenticalLookingDriveWithDifferentVolumeSerial_IsRefused(string? liveSerial, bool refused)
+    {
+        Assert.Equal(refused, UsbTargetSafety.GetChangedDriveReason(Listed, "TECHBENCH", 32_000_000_000L, liveSerial) is not null);
     }
 }

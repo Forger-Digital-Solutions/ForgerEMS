@@ -26,27 +26,45 @@ public static class UsbHtmlDocumentationGenerator
     {
         var written = new List<string>();
         var root = request.UsbRoot;
+        if (string.IsNullOrWhiteSpace(root) || UsbTargetSafety.IsLinkOrReparsePoint(root))
+        {
+            return written;
+        }
+
         Directory.CreateDirectory(root);
-        Directory.CreateDirectory(Path.Combine(root, "_docs"));
-        Directory.CreateDirectory(Path.Combine(root, "_logs"));
-        Directory.CreateDirectory(Path.Combine(root, "_reports"));
+        EnsureSafeSubfolder(root, "_docs");
+        EnsureSafeSubfolder(root, "_logs");
+        EnsureSafeSubfolder(root, "_reports");
 
         UsbRootPolisher.Polish(root);
 
-        WriteFile(Path.Combine(root, "README.html"), BuildDashboardHtml(request), written);
-        WriteFile(Path.Combine(root, "_docs", "start-here.html"), BuildStartHereHtml(request), written);
-        WriteFile(Path.Combine(root, "_docs", "manual-media-guide.html"), BuildManualMediaGuideHtml(request), written);
-        WriteFile(Path.Combine(root, "_docs", "latest-updates.html"), BuildLatestUpdatesHtml(root), written);
-        WriteFile(Path.Combine(root, "_reports", "index.html"), BuildReportsIndexHtml(root), written);
-        WriteFile(Path.Combine(root, "_logs", "index.html"), BuildLogsIndexHtml(root), written);
+        WriteFile(root, "README.html", BuildDashboardHtml(request), written);
+        WriteFile(root, "_docs/start-here.html", BuildStartHereHtml(request), written);
+        WriteFile(root, "_docs/manual-media-guide.html", BuildManualMediaGuideHtml(request), written);
+        WriteFile(root, "_docs/latest-updates.html", BuildLatestUpdatesHtml(root), written);
+        WriteFile(root, "_reports/index.html", BuildReportsIndexHtml(root), written);
+        WriteFile(root, "_logs/index.html", BuildLogsIndexHtml(root), written);
 
         UsbRootPolisher.Polish(root);
 
         return written;
     }
 
-    private static void WriteFile(string path, string html, List<string> written)
+    private static void EnsureSafeSubfolder(string root, string relative)
     {
+        if (ForgerEMS.Core.Toolkit.ToolkitPaths.TryResolve(root, relative, out var path, out _))
+        {
+            Directory.CreateDirectory(path);
+        }
+    }
+
+    private static void WriteFile(string root, string relative, string html, List<string> written)
+    {
+        if (!ForgerEMS.Core.Toolkit.ToolkitPaths.TryResolve(root, relative, out var path, out _))
+        {
+            return;
+        }
+
         // Refresh our own pages; a file of the same name that someone else wrote stays.
         if (File.Exists(path) && !IsForgerEmsPage(path))
         {

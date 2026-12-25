@@ -31,6 +31,12 @@ public sealed class UsbTargetInfo
 
     public string DeviceModel { get; init; } = string.Empty;
 
+    /// <summary>Filesystem volume serial number (Windows) or filesystem UUID (Linux), when known.</summary>
+    public string VolumeSerialNumber { get; init; } = string.Empty;
+
+    /// <summary>Physical disk serial number reported by the OS, when known.</summary>
+    public string DeviceSerialNumber { get; init; } = string.Empty;
+
     public string ReadSpeedDisplay { get; init; } = "Not tested";
 
     public string WriteSpeedDisplay { get; init; } = "Not tested";

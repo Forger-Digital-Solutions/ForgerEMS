@@ -169,7 +169,8 @@ if (Test-Path -LiteralPath $appRel) {
     # (sourced from VERSION via ForgerEMSReleaseVersion), never a hardcoded literal.
     if ($src -match 'AssemblyInformationalVersionAttribute') { Add-Row -Level "PASS" -Id "AppReleaseInfo-Version" -Message "AppReleaseInfo.Version sourced from assembly informational version" }
     else { Add-Row -Level "FAIL" -Id "AppReleaseInfo-Version" -Message "AppReleaseInfo.Version not sourced from assembly informational version" }
-    if ($src -notmatch '"\d+\.\d+\.\d+(-[0-9A-Za-z.\-]+)?"') { Add-Row -Level "PASS" -Id "AppReleaseInfo-NoLiteral" -Message "No hardcoded version literal in AppReleaseInfo" }
+    $srcWithoutFallbackSentinel = $src -replace '"0\.0\.0"', ''
+    if ($srcWithoutFallbackSentinel -notmatch '"\d+\.\d+\.\d+(-[0-9A-Za-z.\-]+)?"') { Add-Row -Level "PASS" -Id "AppReleaseInfo-NoLiteral" -Message "No hardcoded version literal in AppReleaseInfo" }
     else { Add-Row -Level "FAIL" -Id "AppReleaseInfo-NoLiteral" -Message "Hardcoded version literal found in AppReleaseInfo" }
     if ($src -match 'ForgerEMS v\{Version\}') { Add-Row -Level "PASS" -Id "AppReleaseInfo-Display" -Message "DisplayVersion derived from Version" }
     else { Add-Row -Level "FAIL" -Id "AppReleaseInfo-Display" -Message "DisplayVersion not derived from Version" }

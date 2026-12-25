@@ -199,4 +199,71 @@ public sealed class UsbDriveTidyUpSafetyTests : IDisposable
         Assert.Equal(6, written.Count);
         Assert.DoesNotContain(">old<", File.ReadAllText(At("README.html")), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void UserOwnedDuplicateDashboardFile_IsPreserved_WhileGeneratedOneIsRemoved()
+    {
+        const string userDashboard = "<html><head><title>My Custom Dashboard</title></head><body>keep</body></html>";
+        Put("_docs/forgerems-usb-dashboard.html", userDashboard);
+
+        UsbRootPolisher.Polish(_drive);
+        AssertHolds("_docs/forgerems-usb-dashboard.html", userDashboard);
+
+        Put("_docs/forgerems-usb-dashboard.html", "<html><head><title>ForgerEMS USB Dashboard</title></head><body>old</body></html>");
+        UsbRootPolisher.Polish(_drive);
+        Assert.False(File.Exists(At("_docs/forgerems-usb-dashboard.html")));
+    }
+
+    [Fact]
+    public async Task PolisherAndHtmlGenerator_NeverFollowJunctions()
+    {
+        var elsewhere = At("elsewhere");
+        Put("elsewhere/setup_20260101_120000.log", "not ForgerEMS's");
+        Put("elsewhere/start-here.html", "<html><head><title>ForgerEMS USB — Start Here</title></head><body>outside</body></html>");
+        var driveRoot = Directory.CreateDirectory(At("drive")).FullName;
+        var logsLink = Path.Combine(driveRoot, "_logs");
+        var docsLink = Path.Combine(driveRoot, "_docs");
+
+        using (var mkLogs = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{logsLink}\" \"{elsewhere}\"") { CreateNoWindow = true })!)
+        {
+            await mkLogs.WaitForExitAsync();
+            Assert.Equal(0, mkLogs.ExitCode);
+        }
+
+        using (var mkDocs = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{docsLink}\" \"{elsewhere}\"") { CreateNoWindow = true })!)
+        {
+            await mkDocs.WaitForExitAsync();
+            Assert.Equal(0, mkDocs.ExitCode);
+        }
+
+        try
+        {
+            UsbRootPolisher.Polish(driveRoot);
+            UsbHtmlDocumentationGenerator.GenerateAll(new UsbHtmlDocumentationRequest { UsbRoot = driveRoot, ProfileOptions = [] });
+
+            AssertHolds("elsewhere/setup_20260101_120000.log", "not ForgerEMS's");
+            AssertHolds("elsewhere/start-here.html", "<html><head><title>ForgerEMS USB — Start Here</title></head><body>outside</body></html>");
+        }
+        finally
+        {
+            Directory.Delete(logsLink);
+            Directory.Delete(docsLink);
+        }
+    }
+
+    [Fact]
+    public void IdenticalDriveWithDifferentVolumeSerial_IsRefusedByChangedDriveCheck()
+    {
+        var target = new UsbTargetInfo
+        {
+            RootPath = @"E:\",
+            DriveLetter = "E",
+            Label = "TECHBENCH",
+            TotalBytes = 32_000_000_000,
+            VolumeSerialNumber = "1234ABCD"
+        };
+
+        Assert.Null(UsbTargetSafety.GetChangedDriveReason(target, "TECHBENCH", 32_000_000_000, "1234-ABCD"));
+        Assert.NotNull(UsbTargetSafety.GetChangedDriveReason(target, "TECHBENCH", 32_000_000_000, "9999-8888"));
+    }
 }

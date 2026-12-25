@@ -97,7 +97,7 @@ try {
         "assign letter=$ntfsLetter")
     try {
         $outside = Join-Path $env:RUNNER_TEMP 'forgerems-outside'
-        foreach ($link in 'Drivers', 'ForgerTools\DisplayForger') {
+        foreach ($link in 'Drivers', 'ForgerTools\DisplayForger', '_downloads', '_archive') {
             if (Test-Path $outside) { Remove-Item $outside -Recurse -Force }
             New-Item -ItemType Directory -Force $outside | Out-Null
             Set-Content (Join-Path $outside 'README.txt') 'on the PC'
@@ -117,6 +117,28 @@ try {
                 Write-Host "PASS  $script refuses the junction $link"
             }
             [IO.Directory]::Delete($linkPath)
+        }
+
+        # Toolkit health must not write reports through a _reports junction either.
+        if (Test-Path $outside) { Remove-Item $outside -Recurse -Force }
+        New-Item -ItemType Directory -Force $outside | Out-Null
+        Set-Content (Join-Path $outside 'keep.txt') 'on the PC'
+        $reportsLink = "$($ntfsLetter):\_reports"
+        New-Item -ItemType Junction -Path $reportsLink -Target $outside | Out-Null
+        try {
+            $healthPath = Join-Path $repo 'backend\ToolkitManager\Get-ForgerEMSToolkitHealth.ps1'
+            $healthOut = powershell.exe -NoProfile -ExecutionPolicy Bypass -File $healthPath -TargetRoot "$($ntfsLetter):\" 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host $healthOut
+                throw "Get-ForgerEMSToolkitHealth.ps1 failed unexpectedly (exit $LASTEXITCODE)."
+            }
+            if ((Test-Path (Join-Path $outside 'toolkit-health.json')) -or (Test-Path (Join-Path $outside 'toolkit-health.md'))) {
+                throw "Get-ForgerEMSToolkitHealth.ps1 wrote through the _reports junction."
+            }
+            Write-Host "PASS  Get-ForgerEMSToolkitHealth.ps1 refuses writing through _reports junction"
+        }
+        finally {
+            [IO.Directory]::Delete($reportsLink)
         }
     }
     finally {
