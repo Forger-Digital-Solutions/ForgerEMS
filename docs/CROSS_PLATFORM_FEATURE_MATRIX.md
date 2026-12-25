@@ -36,7 +36,9 @@ and passes its tests. It does not mean it was re-verified on real Windows.
 | Capacity validation | Full (wizard, tile map) | Partial | U, S | Linux: same engine and three modes, no wizard or tile map. |
 | Build the toolkit folder layout | Full (PowerShell) | Differs | U, S | Linux: C# builder using the same manifest and category rules. |
 | Toolkit health check and full verify | Full | Differs | U, S | Linux: fewer states than the Windows health report; no readiness score. |
-| Managed downloads with SHA-256 | Full | Differs, not tested against vendors | U (local fake server) | Linux downloads only items with a published checksum; others become shortcuts. |
+| Managed downloads & Update Toolkit (Mode B) | Full | Full (verified sources) | U (local fake server) | Both platforms verify SHA-256, replace outdated ForgerEMS-owned files, move user-owned conflicts to `_forgerems/kept-files`, clean unfinished downloads, and rotate old logs. |
+| Full Rebuild: Toolkit Only (Mode C1) | Full | Full | U, S | Both platforms preview ForgerEMS-owned files and optionally remove ledger-verified downloads while keeping user files. |
+| Full Rebuild: Erase & Rebuild Entire USB (Mode C2) | Full (virtual-disk tested) | Unsupported | U | Windows-only elevated disk erase with live identity revalidation; Linux intentionally remains non-destructive. |
 | Pack and category selection | Full (profiles, items) | Partial | U, S | Linux: categories only; no per-item profile or capacity planner. |
 | Ventoy install or update | Full (assisted), not tested | Unsupported | U | Linux users run Ventoy's own installer. |
 | Rename a USB volume | Full | Unsupported | U | |
@@ -46,8 +48,8 @@ and passes its tests. It does not mean it was re-verified on real Windows.
 | Deep Sensor Mode (LibreHardwareMonitor) | Full, not tested | Unsupported | U | Linux shows only what the kernel exposes. |
 | USB port mapping | Full, not tested | Unsupported | U, S (window) | |
 | Dr. Forge intake | Full (needs the CLI) | Unsupported | U | The CLI is a Windows package. |
-| Support bundle export | Full | Unsupported | U | Linux: logs are plain files in the state folder. |
-| Update check | Full | Differs | U | Linux opens the release page; no in-app download. No Linux release exists yet. |
+| Support bundle export | Full | Full (redacted ZIP) | U, S | Linux exports a local ZIP under `~/.local/state/forgerems/support-bundles/` redacting home paths, username, hostname, and secret/token patterns. |
+| Update check | Full | Differs | U | Linux opens the release page; no in-app download. |
 | Activity log | Full | Full | S | |
 | Settings and legal documents | Full | Differs | U, S | Linux has its own About, FAQ, Privacy and notices. |
 | Wine compatibility mode | Full | Not applicable | U, S | Superseded on Linux by the native app, still works. |
@@ -57,11 +59,11 @@ and passes its tests. It does not mean it was re-verified on real Windows.
 
 | Capability | Windows implementation | Linux implementation | Hardware and drivers | Permissions | Availability | Tested |
 | --- | --- | --- | --- | --- | --- | --- |
-| USB drive listing | WMI + volume APIs | `lsblk -J` | Any USB mass storage | User | Always | Parser and safety rules only |
+| USB drive listing | WMI + volume APIs (with volume/device serials) | `lsblk -J` (with UUID/serial and unlocked LUKS) | Any USB mass storage | User | Always | Parser, safety rules, and virtual disks |
 | Hot-plug | `WM_DEVICECHANGE` | Polling | Same | User | Always | No |
-| System-disk protection | Drive type, system/boot/EFI checks | Excludes any disk carrying `/`, `/boot`, `/home`, swap and similar | - | User | Always | Unit tests |
-| Write/read speed | Unbuffered read (`FILE_FLAG_NO_BUFFERING`) | `posix_fadvise(DONTNEED)` before reading | Free space on the drive | User with write access | Read may be withheld | Cache behaviour measured on an ext4 virtual disk, not a USB drive |
-| Capacity validation | Same engine | Same engine | Free space on the drive | User with write access | Always | Unit tests on a folder |
+| System-disk protection | Drive type, `C:` + `SystemDrive`, boot/EFI checks | Excludes any disk carrying `/`, `/boot`, `/home`, live-session mounts, swap, and sub-mounts | - | User | Always | Unit tests |
+| Write/read speed | Unbuffered read (`FILE_FLAG_NO_BUFFERING`) | `posix_fadvise(DONTNEED)` before reading | Free space on the drive | User with write access | Read may be withheld | Cache behaviour measured on virtual disks, not a physical USB drive |
+| Capacity validation | Same engine | Same engine | Free space on the drive | User with write access | Always | Virtual honest/counterfeit/nearly-full drives in CI |
 | Battery health | WMI | `/sys/class/power_supply` | ACPI battery | User | Laptops | Fake sysfs tree |
 | Temperatures | WMI, LibreHardwareMonitor | `/sys/class/hwmon` | Kernel sensor driver | User | Varies by board | Fake sysfs tree |
 | USB link speed | Windows USB topology | `/sys/bus/usb/devices` | - | User | Always | Fake sysfs tree |
@@ -72,8 +74,7 @@ and passes its tests. It does not mean it was re-verified on real Windows.
 
 In priority order; details in [REMAINING_WORK](production/REMAINING_WORK.md).
 
-1. Test USB detection, mounting, speed and validation with real drives.
-2. Support bundle export on Linux.
-3. Validation tile map and per-item toolkit selection on Linux.
-4. Port mapping on Linux (udev topology).
-5. Decide whether Ventoy installation belongs in the Linux app at all: it writes partition tables and needs root.
+1. Test USB detection, mounting, speed, validation, and Full Rebuild with real physical drives.
+2. Validation tile map and per-item toolkit selection on Linux.
+3. Port mapping on Linux (udev topology).
+4. Decide whether Ventoy installation belongs in the Linux app at all: it writes partition tables and needs root.

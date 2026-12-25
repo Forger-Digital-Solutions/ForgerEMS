@@ -30,10 +30,12 @@
           <TextBlock Classes="muted" Grid.Row="2" Text="Log file" />
           <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="mono" Text="{Binding LogPath}" TextWrapping="Wrap" />
         </Grid>
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Content="Open data folder" Command="{Binding OpenDataCommand}" />
-          <Button Content="Open log folder" Command="{Binding OpenLogsCommand}" />
-        </StackPanel>
+        <WrapPanel>
+          <Button Margin="0,0,8,8" Content="Open data folder" Command="{Binding OpenDataCommand}" />
+          <Button Margin="0,0,8,8" Content="Open log folder" Command="{Binding OpenLogsCommand}" />
+          <Button Margin="0,0,8,8" Content="Export support bundle" Command="{Binding ExportSupportBundleCommand}" />
+        </WrapPanel>
+        <SelectableTextBlock Classes="secondary" Text="{Binding SupportBundleText}" IsVisible="{Binding HasSupportBundleText}" TextWrapping="Wrap" />
       </StackPanel>
     </Border>
 

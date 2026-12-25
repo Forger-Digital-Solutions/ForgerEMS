@@ -70,6 +70,8 @@ try {
 
     Refused (With 4 'WRONG-IDENTITY') 'not the one that was confirmed' 'another disk identity'
     Refused (With 6 '12345') 'not the one that was confirmed' 'another size'
+    Refused ($good + @('-SerialNumber', 'WRONG-SERIAL')) 'not the one that was confirmed' 'another disk serial number'
+    Refused ($good + @('-ApplicationDrive', $letters[0])) 'running from this disk' 'the drive ForgerEMS runs from'
     Refused (With 8 'ERASE DISK 999') 'phrase does not match' 'the phrase for another disk'
     Refused (With 8 "erase disk $number") 'phrase does not match' 'the phrase in the wrong case'
 

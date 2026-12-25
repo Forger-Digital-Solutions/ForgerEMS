@@ -4,6 +4,8 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ForgerEMS.Core.Toolkit;
+using VentoyToolkitSetup.Wpf.Models;
 
 namespace ForgerEMS.Core.Rebuild;
 
@@ -17,12 +19,16 @@ public sealed class OwnedFileLedger
     public const string RelativePath = "_forgerems/metadata/owned-files.json";
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+    private readonly string _root;
     private readonly string _path;
+    private readonly bool _isSafePath;
     private readonly Dictionary<string, Entry> _files;
 
-    private OwnedFileLedger(string path, Dictionary<string, Entry> files)
+    private OwnedFileLedger(string root, string path, bool isSafePath, Dictionary<string, Entry> files)
     {
+        _root = root;
         _path = path;
+        _isSafePath = isSafePath;
         _files = files;
     }
 
@@ -38,11 +44,15 @@ public sealed class OwnedFileLedger
 
     public static OwnedFileLedger Load(string root)
     {
-        var path = Path.Combine(root, "_forgerems", "metadata", "owned-files.json");
         var files = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+        if (!ToolkitPaths.TryResolve(root, RelativePath, out var path, out _))
+        {
+            return new OwnedFileLedger(root, string.Empty, isSafePath: false, files);
+        }
+
         try
         {
-            if (File.Exists(path))
+            if (File.Exists(path) && !UsbTargetSafety.IsLinkOrReparsePoint(path))
             {
                 foreach (var (key, value) in JsonSerializer.Deserialize<Document>(File.ReadAllText(path))?.Files
                                              ?? new Dictionary<string, Entry>())
@@ -56,13 +66,16 @@ public sealed class OwnedFileLedger
             // An unreadable record means nothing is claimed, so nothing is removed on its say-so.
         }
 
-        return new OwnedFileLedger(path, files);
+        return new OwnedFileLedger(root, path, isSafePath: true, files);
     }
 
     /// <summary>True only when the file is byte for byte what was recorded.</summary>
     public bool Owns(string relative, FileInfo file)
     {
-        if (!_files.TryGetValue(Normalize(relative), out var entry) || !file.Exists || file.Length != entry.Size)
+        if (!_files.TryGetValue(Normalize(relative), out var entry) ||
+            !file.Exists ||
+            UsbTargetSafety.IsLinkOrReparsePoint(file.FullName) ||
+            file.Length != entry.Size)
         {
             return false;
         }
@@ -77,10 +90,19 @@ public sealed class OwnedFileLedger
 
     public void Save()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        var temporary = _path + ".tmp";
+        var error = string.Empty;
+        if (!_isSafePath ||
+            !ToolkitPaths.TryResolve(_root, RelativePath, out var resolved, out error) ||
+            !ToolkitPaths.TryResolve(_root, RelativePath + ".tmp", out var temporary, out error))
+        {
+            throw new IOException(string.IsNullOrWhiteSpace(error)
+                ? "Owned file ledger path is unsafe or contains a symbolic link."
+                : error);
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(resolved)!);
         File.WriteAllText(temporary, JsonSerializer.Serialize(new Document(1, _files), Options));
-        File.Move(temporary, _path, overwrite: true);
+        File.Move(temporary, resolved, overwrite: true);
     }
 
     private static string Normalize(string relative) => relative.Replace('\\', '/').Trim('/');
