@@ -568,6 +568,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CustomizeUsbBuilderCategoryCommand = new RelayCommand<UsbBuilderProfileOption>(OpenCategoryBuilderFor, option => option is not null && !IsBusy);
         RetryFailedManagedDownloadsCommand = new AsyncRelayCommand(RunRetryFailedManagedDownloadsAsync, CanRetryFailedManagedDownloads);
         RenameUsbCommand = new AsyncRelayCommand(RunRenameUsbAsync, CanRunTargetedActions);
+        FullRebuildCommand = new AsyncRelayCommand(OpenFullRebuildAsync, CanOpenFullRebuild);
         InstallOrUpdateVentoyCommand = new AsyncRelayCommand(RunInstallOrUpdateVentoyAsync, CanRunTargetedActions);
         RefreshVentoyStatusCommand = new AsyncRelayCommand(RefreshVentoyStatusAsync, () => !IsBusy);
         RunSystemScanCommand = new AsyncRelayCommand(RunSystemScanAsync, CanRunBackendOnlyActions);
@@ -3639,6 +3640,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        await RunSetupScriptAsync(selectedUsbTarget);
+    }
+
+    private async Task RunSetupScriptAsync(UsbTargetInfo selectedUsbTarget)
+    {
         var arguments = new System.Collections.Generic.List<string>
         {
             "-UsbRoot",
@@ -13641,6 +13647,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CustomizeUsbBuilderCategoryCommand.RaiseCanExecuteChanged();
         RetryFailedManagedDownloadsCommand.RaiseCanExecuteChanged();
         RenameUsbCommand.RaiseCanExecuteChanged();
+        FullRebuildCommand.RaiseCanExecuteChanged();
         InstallOrUpdateVentoyCommand.RaiseCanExecuteChanged();
         RefreshVentoyStatusCommand.RaiseCanExecuteChanged();
         RunSystemScanCommand.RaiseCanExecuteChanged();

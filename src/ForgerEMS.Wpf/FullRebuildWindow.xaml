@@ -1,0 +1,84 @@
+<Window x:Class="VentoyToolkitSetup.Wpf.FullRebuildWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Full Rebuild USB"
+        Width="760"
+        Height="720"
+        MinWidth="620"
+        MinHeight="520"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResizeWithGrip"
+        Background="{DynamicResource AppBackgroundBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="Segoe UI"
+        UseLayoutRounding="True">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- Self-contained so the window can be constructed without the application resources. -->
+                <ResourceDictionary Source="Themes/Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
+        <StackPanel>
+            <TextBlock FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource HeroTextBrush}" Text="Full Rebuild USB" />
+            <TextBlock Margin="0,4,0,14" TextWrapping="Wrap" Foreground="{DynamicResource PanelMutedTextBrush}"
+                       Text="Use this to start a toolkit again. A dedicated USB drive, holding nothing else, is recommended." />
+
+            <RadioButton x:Name="ToolkitModeButton" GroupName="RebuildMode" Margin="0,0,0,6"
+                         IsChecked="{Binding IsToolkitMode}">
+                <TextBlock TextWrapping="Wrap">
+                    <Run FontWeight="SemiBold" Text="Rebuild toolkit only." />
+                    <Run Text="Removes and rewrites what ForgerEMS put on the drive. Your own files stay." />
+                </TextBlock>
+            </RadioButton>
+            <RadioButton x:Name="EraseModeButton" GroupName="RebuildMode" Margin="0,0,0,12" IsChecked="{Binding IsEraseMode}">
+                <TextBlock TextWrapping="Wrap">
+                    <Run FontWeight="SemiBold" Text="Erase and rebuild the entire USB drive." />
+                    <Run Text="Erases EVERY file on the drive you choose, then builds the toolkit." />
+                </TextBlock>
+            </RadioButton>
+
+            <StackPanel Visibility="{Binding IsToolkitMode, Converter={StaticResource BoolToVis}}">
+                <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding TargetName}" />
+                <CheckBox Margin="0,8,0,8" IsChecked="{Binding IncludeDownloads}"
+                          Content="Also delete the tools and ISOs ForgerEMS downloaded, and download them again" />
+                <WrapPanel>
+                    <Button x:Name="PreviewButton" Margin="0,0,8,8" Style="{DynamicResource SecondaryButtonStyle}"
+                            Content="Show what will be removed" Command="{Binding PreviewCommand}" />
+                    <Button x:Name="RebuildButton" Margin="0,0,8,8" Content="Rebuild toolkit" Command="{Binding RebuildCommand}" />
+                </WrapPanel>
+                <ListBox Height="220" ItemsSource="{Binding PlannedFiles}" />
+            </StackPanel>
+
+            <StackPanel Visibility="{Binding IsEraseMode, Converter={StaticResource BoolToVis}}">
+                <Button x:Name="RestartButton" HorizontalAlignment="Left" Margin="0,0,0,8" Content="Restart as administrator"
+                        Command="{Binding RestartCommand}" Visibility="{Binding NeedsAdministrator, Converter={StaticResource BoolToVis}}" />
+                <Button x:Name="FindDrivesButton" HorizontalAlignment="Left" Margin="0,0,0,8" Style="{DynamicResource SecondaryButtonStyle}"
+                        Content="Find USB drives" Command="{Binding RefreshDisksCommand}" />
+                <ListBox x:Name="DiskList" Height="120" ItemsSource="{Binding Disks}" DisplayMemberPath="Title"
+                         SelectedItem="{Binding SelectedDisk, Mode=TwoWay}" />
+                <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding SelectedDetails}" />
+                <TextBlock x:Name="BlockReasonText" Margin="0,8,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                           Foreground="{DynamicResource ProblemBrush}" Text="{Binding BlockReason}" />
+                <CheckBox Margin="0,10,0,0" IsChecked="{Binding InstallVentoy}"
+                          Content="Install Ventoy, so the drive can boot ISO files (Ventoy does the erasing)" />
+                <TextBlock Margin="0,10,0,4" TextWrapping="Wrap" FontWeight="SemiBold"
+                           Foreground="{DynamicResource ProblemBrush}" Text="{Binding ConfirmationPrompt}" />
+                <TextBox x:Name="ConfirmationBox" Width="260" HorizontalAlignment="Left"
+                         Text="{Binding ConfirmationText, UpdateSourceTrigger=PropertyChanged}" />
+                <WrapPanel Margin="0,10,0,0">
+                    <Button x:Name="EraseButton" Margin="0,0,8,8" Content="Erase and rebuild" Command="{Binding EraseCommand}" />
+                    <Button x:Name="ContinueButton" Margin="0,0,8,8" Style="{DynamicResource SecondaryButtonStyle}"
+                            Content="Continue after Ventoy" Command="{Binding ContinueAfterVentoyCommand}"
+                            Visibility="{Binding WaitingForVentoy, Converter={StaticResource BoolToVis}}" />
+                </WrapPanel>
+            </StackPanel>
+
+            <TextBlock x:Name="StatusText" Margin="0,12,0,0" TextWrapping="Wrap" Text="{Binding Status}" />
+        </StackPanel>
+    </ScrollViewer>
+</Window>

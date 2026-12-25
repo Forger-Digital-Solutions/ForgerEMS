@@ -223,6 +223,34 @@ foreach ($page in $pages) {
     }
 }
 
+Step "Full Rebuild window"
+Invoke-Element (Find-Id $window 'NavUsbButton'); Start-Sleep -Seconds 2
+$open = Find-Id $window 'FullRebuildButton'
+Check ($null -ne $open -and $open.Current.IsEnabled) 'Full Rebuild USB can be opened'
+if ($open -and $open.Current.IsEnabled) {
+    Invoke-Element $open
+    $isDialog = New-Object System.Windows.Automation.AndCondition(
+        (Condition $AE::ControlTypeProperty ([System.Windows.Automation.ControlType]::Window)),
+        (Condition $AE::NameProperty 'Full Rebuild USB'))
+    $dialog = Wait-For { $window.FindFirst($Scope::Descendants, $isDialog) } 30
+    Check ($null -ne $dialog) 'the Full Rebuild window opens'
+    if ($dialog) {
+        Save-Shot '07a-full-rebuild'
+        (Find-Id $dialog 'EraseModeButton').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        Start-Sleep -Seconds 1
+        $find = Find-Id $dialog 'FindDrivesButton'
+        Check ($null -ne $find) 'erase mode offers to find drives'
+        # Listing only reads. A CI runner has no USB drive, so nothing can be chosen or erased.
+        Invoke-Element $find
+        $none = Wait-For { Find-Name $dialog 'No USB drive was found.' } 60
+        Check ($null -ne $none) 'the installed disk script lists the drives, and offers none that is not USB'
+        Check (-not (Find-Id $dialog 'EraseButton').Current.IsEnabled) 'nothing can be erased'
+        Save-Shot '07b-full-rebuild-erase'
+        $dialog.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+        Start-Sleep -Seconds 3
+    }
+}
+
 Step "Keyboard order from the Overview button"
 $overview = Find-Id $window 'NavOverviewButton'
 Invoke-Element $overview

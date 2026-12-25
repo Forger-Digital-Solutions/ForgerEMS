@@ -325,6 +325,22 @@ public sealed class MainWindowXamlLoadTests
                 var pageHost = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(pages);
                 Assert.Contains(Descendants(pageHost), peer => peer.GetName() == "Open USB Builder");
 
+                // The Full Rebuild window loads with its own resources, and offers nothing until asked.
+                Assert.NotNull(mainViewModel.FullRebuildCommand);
+                var rebuild = new VentoyToolkitSetup.Wpf.FullRebuildWindow(
+                    new VentoyToolkitSetup.Wpf.ViewModels.FullRebuildViewModel(
+                        new FullRebuildViewModelTests.Fake(), targetRoot: null, targetName: string.Empty));
+                rebuild.Measure(new Size(760, 720));
+                rebuild.Arrange(new Rect(0, 0, 760, 720));
+                rebuild.UpdateLayout();
+                foreach (var name in new[] { "ToolkitModeButton", "EraseModeButton", "DiskList", "ConfirmationBox", "EraseButton" })
+                {
+                    Assert.NotNull(rebuild.FindName(name));
+                }
+
+                Assert.False(((RadioButton)rebuild.FindName("EraseModeButton")).IsChecked);
+                rebuild.Close();
+
                 mainWindow.Close();
                 app.Shutdown();
             }
