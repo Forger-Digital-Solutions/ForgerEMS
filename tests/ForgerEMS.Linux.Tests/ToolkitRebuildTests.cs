@@ -35,6 +35,29 @@ public sealed class ToolkitRebuildTests : IDisposable
         "_downloads/Rescue ISO.download", "_downloads/staging-1/part.bin"
     };
 
+    [Fact]
+    public void ARecordWrittenByTheWindowsUpdater_IsUnderstood()
+    {
+        // Output of Add-ForgerOwnedFile in backend/ForgerEMS.Runtime.ps1 for a file holding "official".
+        Put("_forgerems/metadata/owned-files.json", """
+            {
+              "version": 1,
+              "files": {
+                "ISO/a.iso": {
+                  "sha256": "6896191a14f6c66534bac457f50996b9330cd702cb6dbaae4c08d1d213e93d98",
+                  "size": 8
+                }
+              }
+            }
+            """);
+        Put("ISO/a.iso", "official");
+
+        Assert.True(OwnedFileLedger.Load(_drive).Owns("ISO\\a.iso", new FileInfo(At("ISO/a.iso"))));
+
+        Put("ISO/a.iso", "my own!!");
+        Assert.False(OwnedFileLedger.Load(_drive).Owns("ISO\\a.iso", new FileInfo(At("ISO/a.iso"))));
+    }
+
     private string At(string relative) => Path.Combine(_drive, relative.Replace('/', Path.DirectorySeparatorChar));
 
     private void Put(string relative, string text)
