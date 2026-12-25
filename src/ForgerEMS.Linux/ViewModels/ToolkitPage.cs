@@ -563,6 +563,7 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
         }
         finally
         {
+            ClearOperation(operation);
             IsBusy = false;
         }
 
@@ -743,6 +744,7 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
         }
         finally
         {
+            ClearOperation(operation);
             IsBusy = false;
         }
 
