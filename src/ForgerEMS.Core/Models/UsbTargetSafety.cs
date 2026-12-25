@@ -107,9 +107,11 @@ public static class UsbTargetSafety
     /// <summary>Linux mount points that belong to the running system and must never be written to.</summary>
     private static readonly string[] ProtectedUnixRoots =
     {
-        "/boot", "/efi", "/etc", "/home", "/opt", "/root", "/srv", "/usr", "/var",
+        "/bin", "/boot", "/dev", "/efi", "/etc", "/home", "/lib", "/lib64", "/nix", "/opt",
+        "/ostree", "/proc", "/root", "/sbin", "/snap", "/srv", "/sys", "/sysroot", "/usr", "/var",
         "/cdrom", "/isodevice", "/rofs", "/live/image",
-        "/run/live/medium", "/lib/live/mount/medium", "/run/initramfs/live", "/run/archiso/bootmnt"
+        "/run/live/medium", "/lib/live/mount/medium", "/run/initramfs/live",
+        "/run/initramfs/isoscan", "/run/rootfsbase", "/run/archiso/bootmnt"
     };
 
     /// <summary>
@@ -223,7 +225,12 @@ public static class UsbTargetSafety
     /// <summary>True for "/" and for system directories or anything mounted beneath them.</summary>
     public static bool IsProtectedUnixMountPoint(string mountPoint)
     {
-        var path = mountPoint.TrimEnd('/');
+        if (string.IsNullOrWhiteSpace(mountPoint))
+        {
+            return true;
+        }
+
+        var path = NormalizeUnixPath(mountPoint);
         if (path.Length == 0)
         {
             return true;
@@ -238,5 +245,31 @@ public static class UsbTargetSafety
         }
 
         return false;
+    }
+
+    private static string NormalizeUnixPath(string mountPoint)
+    {
+        var stack = new System.Collections.Generic.List<string>();
+        foreach (var part in mountPoint.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (part == ".")
+            {
+                continue;
+            }
+
+            if (part == "..")
+            {
+                if (stack.Count > 0)
+                {
+                    stack.RemoveAt(stack.Count - 1);
+                }
+
+                continue;
+            }
+
+            stack.Add(part);
+        }
+
+        return stack.Count == 0 ? string.Empty : "/" + string.Join('/', stack);
     }
 }

@@ -140,6 +140,27 @@ try {
         finally {
             [IO.Directory]::Delete($reportsLink)
         }
+
+        # Broken/dangling junctions must also be refused (Test-Path returns $false for dangling links in PowerShell 5.1).
+        $danglingTarget = Join-Path $env:RUNNER_TEMP 'forgerems-gone-target'
+        New-Item -ItemType Directory -Force $danglingTarget | Out-Null
+        $danglingLink = "$($ntfsLetter):\_downloads"
+        New-Item -ItemType Junction -Path $danglingLink -Target $danglingTarget | Out-Null
+        Remove-Item $danglingTarget -Force
+        try {
+            foreach ($script in 'Setup_Toolkit.ps1', 'Update-ForgerEMS.ps1') {
+                $extra = if ($script -eq 'Setup_Toolkit.ps1') { '-NonInteractive -LayoutOnly' } else { '-VerifyOnly' }
+                $run = Invoke-Backend $script "-DriveLetter $ntfsLetter $extra"
+                if ($run.Code -ne 3 -or $run.Output -notmatch 'is a link to another place') {
+                    Write-Host $run.Output
+                    throw "$script did not refuse the dangling junction _downloads (exit $($run.Code))."
+                }
+                Write-Host "PASS  $script refuses dangling junction _downloads"
+            }
+        }
+        finally {
+            [IO.Directory]::Delete($danglingLink)
+        }
     }
     finally {
         Invoke-DiskPart @("select vdisk file=`"$ntfsVhd`"", 'detach vdisk')

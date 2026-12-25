@@ -152,7 +152,10 @@ public static class LsblkParser
             return;
         }
 
-        var mountPoint = MountPoints(node).FirstOrDefault();
+        var mountPoint = MountPoints(node).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m));
+        var isReadOnly = Flag(node, "ro") ||
+                         fileSystem.Equals("iso9660", StringComparison.OrdinalIgnoreCase) ||
+                         fileSystem.Equals("squashfs", StringComparison.OrdinalIgnoreCase);
         volumes.Add(new LinuxVolume(
             Text(node, "path"),
             Text(disk, "name"),
@@ -167,7 +170,7 @@ public static class LsblkParser
             Text(disk, "vendor"),
             Text(disk, "model"),
             removable,
-            Flag(node, "ro"),
+            isReadOnly,
             isEfiPartition,
             hasVentoyEfi,
             diskSerial));
@@ -194,7 +197,11 @@ public static class LsblkParser
             {
                 if (item.ValueKind == JsonValueKind.String)
                 {
-                    yield return item.GetString()!;
+                    var value = item.GetString();
+                    if (!string.IsNullOrWhiteSpace(value))
+                    {
+                        yield return value;
+                    }
                 }
             }
         }

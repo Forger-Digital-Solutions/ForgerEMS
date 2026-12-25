@@ -1639,18 +1639,26 @@ function Assert-NoLinkedToolkitFolders {
     # the PC. Links are never followed: the first one found stops the run.
     $fullRoot = [IO.Path]::GetFullPath($Root).TrimEnd('\')
     $driveRoot = ([IO.Path]::GetPathRoot($fullRoot)).TrimEnd('\')
-    if ($fullRoot -ne $driveRoot -and (Test-Path -LiteralPath $fullRoot)) {
-        $rootItem = Get-Item -LiteralPath $fullRoot -Force
-        if ($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-            throw "'$($rootItem.FullName)' is a link to another place. ForgerEMS does not write through links; select the actual drive and run this again."
+    if ($fullRoot -ne $driveRoot) {
+        $rootAttrs = try { [IO.File]::GetAttributes($fullRoot) } catch { $null }
+        if ($null -ne $rootAttrs -and ($rootAttrs -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "'$fullRoot' is a link to another place. ForgerEMS does not write through links; select the actual drive and run this again."
         }
     }
 
     $pending = New-Object System.Collections.Generic.Stack[System.IO.FileSystemInfo]
     foreach ($name in "ISO", "Tools", "Drivers", "Docs", "_apps", "_docs", "_forgerems", "_logs", "_reports", "_downloads", "_archive", "MediCat.USB", "ForgerTools", "IfScriptFails(ManualSetup)", "README.txt", "README.html", "README.md", "START-HERE.html", "ForgerEMS.updates.json") {
         $path = Join-Path $Root $name
-        if (Test-Path -LiteralPath $path) {
-            $pending.Push((Get-Item -LiteralPath $path -Force))
+        $entryAttrs = try { [IO.File]::GetAttributes($path) } catch { $null }
+        if ($null -ne $entryAttrs) {
+            if ($entryAttrs -band [IO.FileAttributes]::ReparsePoint) {
+                throw "'$path' is a link to another place. ForgerEMS does not write through links; remove or rename it, then run this again."
+            }
+
+            $entryItem = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+            if ($null -ne $entryItem) {
+                $pending.Push($entryItem)
+            }
         }
     }
 

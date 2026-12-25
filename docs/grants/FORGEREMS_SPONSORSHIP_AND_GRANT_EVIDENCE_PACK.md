@@ -40,14 +40,14 @@ Core verified capabilities:
 | Milestone | Branch / PR | Status | Notes |
 | --- | --- | --- | --- |
 | **v1.3.0-preview.1** | `main` (`e401e75`) | **Published (Public Preview)** | First cross-platform release with native Linux app and .NET 10 LTS runtime. Data-loss and drive-validator warnings are published on the website pending v1.3.1. |
-| **v1.3.1 Stable Candidate** | PR #7 (`claude/charming-heisenberg-pvt4dl`) + safety hardening branch | **Release Candidate — Not Yet Published** | Resolves all 20 documented data-safety, fake-capacity validation, symlink traversal, system-drive, volume-serial swap, and cross-platform release-set defects. Awaiting physical USB hardware pass and owner sign-off on unsigned stable release. |
-| **v1.4.0 Full Rebuild USB** | PR #8 (`claude/forgerems-full-rebuild`) + cross-platform parity branch | **Draft / Active Development** | Adds Mode C (Rebuild Toolkit Only with explicit `owned-files.json` hash ledger and preview; Erase & Rebuild Entire USB on Windows with multi-step confirmation and live disk identity revalidation) plus Linux Mode B Update Toolkit and redacted support bundle export. |
+| **v1.3.1 Stable Candidate** | PR #7 (`claude/charming-heisenberg-pvt4dl`) + PR #9 (`antigravity/v1.3.1-safety-hardening`) + continuation | **Release Candidate — Not Yet Published** | Resolves all 20 documented data-safety, fake-capacity validation, symlink/dangling-junction traversal, system-drive/Unix path-traversal, volume-serial swap, read-only ISO9660/SquashFS, and cross-platform release-set defects. Awaiting physical USB hardware pass and owner sign-off on unsigned stable release. |
+| **v1.4.0 Full Rebuild USB** | PR #8 (`claude/forgerems-full-rebuild`) + PR #10 (`antigravity/v1.4.0-full-rebuild-parity`) + continuation | **Draft / Active Development** | Adds Mode C (Rebuild Toolkit Only with explicit `owned-files.json` hash ledger and preview; Erase & Rebuild Entire USB on Windows with multi-step confirmation and live disk identity revalidation), Linux Mode B Update Toolkit with live drive-swap revalidation and rollback safety, and Linux redacted support bundle export. |
 
 ---
 
 ## 4. Public Links & Verification Artifacts
 
-- **Official Website:** https://forger-digital-solutions.github.io/forgerems/ (and `/downloads/`, `/releases/`)
+- **Official Website:** https://forgerdigitalsolutions.com/forgerems/ (also `/downloads/` and `/releases/`; hosted via GitHub Pages)
 - **Primary Source Repository:** https://github.com/Forger-Digital-Solutions/ForgerEMS
 - **Website Repository:** https://github.com/Forger-Digital-Solutions/forger-digital-solutions.github.io
 - **GitHub Releases:** https://github.com/Forger-Digital-Solutions/ForgerEMS/releases
@@ -131,7 +131,7 @@ Forger Digital Solutions operates on a bootstrap budget ($0 spent on ForgerEMS i
 
 | Resource Category | Concrete Technical Need | Direct Product Impact | Estimated Cost / Scope |
 | --- | --- | --- | --- |
-| **Windows Code Signing** | Azure Trusted Signing / Cloud HSM + OV Code Signing Certificate | Eliminates SmartScreen warnings; enables in-app signed installer auto-updates; unblocks enterprise/IT-shop adoption | ~$120–$500/year |
+| **Windows Code Signing** | Cash grant / sponsorship for Azure Artifact Signing (~$10/mo) or OV Code Signing Certificate + HSM | Eliminates SmartScreen warnings; enables in-app signed installer auto-updates; unblocks enterprise/IT-shop adoption | ~$120–$500/year *(note: free/trial/sponsored Azure credits are ineligible for Azure Artifact Signing, and SignPath Foundation requires 100% OSI open source; Microsoft Store MSIX is a $0 secondary channel)* |
 | **Physical Hardware Test Lab** | Consumer x64 Windows 10/11 test laptop + Linux test laptop + disposable USB 2.0/3.0/3.2 flash drive & enclosure matrix (8 GB–256 GB) | Enables genuine physical USB certification, Ventoy real-boot testing, unplug-recovery validation, and repeatable QA matrix | ~$800–$1,500 one-time (or hardware donation) |
 | **CI/CD & Build Infrastructure** | GitHub Actions minutes / self-hosted Windows & Linux ARM64+x64 runners | Faster multi-OS release certification, native Linux arm64 builds, extended virtual-disk & GUI regression coverage | Cloud/CI credits |
 | **Accessibility QA** | Screen-reader & HiDPI (150%/200%) testing pass across Windows and Linux | Full WCAG / AT verification with NVDA, Windows Narrator, and Linux Orca | Community/QA sponsorship |
@@ -141,6 +141,6 @@ Forger Digital Solutions operates on a bootstrap budget ($0 spent on ForgerEMS i
 ## 12. Verification Checklist for Grant Applications
 
 Before attaching this pack to any external application, confirm:
-- [ ] All URLs (`forger-digital-solutions.github.io/forgerems/`, `github.com/Forger-Digital-Solutions/ForgerEMS`) resolve live.
+- [ ] All URLs (`forgerdigitalsolutions.com/forgerems/`, `github.com/Forger-Digital-Solutions/ForgerEMS`) resolve live.
 - [ ] Latest published release tag and CI workflow status match Section 3 and Section 5.
 - [ ] Owner reviews and approves any external submission (this document is prepared for owner reuse; no applications have been submitted automatically).

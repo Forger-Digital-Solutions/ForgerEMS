@@ -179,6 +179,19 @@ public sealed class DriveDetectionTests
     [InlineData("/var/tmp", true)]
     [InlineData("/efi", true)]
     [InlineData("/isodevice", true)]
+    [InlineData("/bin", true)]
+    [InlineData("/sbin", true)]
+    [InlineData("/proc", true)]
+    [InlineData("/sys", true)]
+    [InlineData("/dev", true)]
+    [InlineData("/snap/core", true)]
+    [InlineData("/nix/store", true)]
+    [InlineData("/ostree/deploy", true)]
+    [InlineData("/sysroot", true)]
+    [InlineData("/run/initramfs/isoscan", true)]
+    [InlineData("/media/user/usb/../../../etc", true)]
+    [InlineData("//boot//efi/", true)]
+    [InlineData("/media/..", true)]
     [InlineData("/media/user/Ventoy", false)]
     [InlineData("/run/media/user/Ventoy", false)]
     [InlineData("/mnt/usb", false)]
@@ -186,6 +199,34 @@ public sealed class DriveDetectionTests
     public void UnixSystemMountPoints_AreProtected(string mountPoint, bool expected)
     {
         Assert.Equal(expected, UsbTargetSafety.IsProtectedSystemDrive(new UsbTargetInfo { RootPath = mountPoint }));
+    }
+
+    [Theory]
+    [InlineData("iso9660")]
+    [InlineData("squashfs")]
+    public void InherentlyReadOnlyUsbFilesystems_AreMarkedReadOnlyAndNotSelectable(string fs)
+    {
+        var volumes = Parse(Disk("sde", "usb", true, Part("sde1", "LIVEISO", fs, 4_000_000_000, "/media/u/LIVEISO")));
+        var volume = Assert.Single(volumes);
+
+        Assert.True(volume.IsReadOnly);
+        Assert.False(volume.ToTarget().IsSelectable);
+        Assert.NotNull(UsbTargetSafety.GetExecutionBlockReason(volume.ToTarget()));
+    }
+
+    [Fact]
+    public void BlankMountPointStrings_AreTreatedAsUnmounted()
+    {
+        var volumes = LsblkParser.Parse("""
+            {"blockdevices":[{"name":"sdf","path":"/dev/sdf","type":"disk","size":16000000000,"fstype":null,"mountpoints":[null],
+              "rm":true,"hotplug":true,"tran":"usb","vendor":"Acme","model":"Stick",
+              "children":[{"name":"sdf1","path":"/dev/sdf1","type":"part","size":16000000000,"fstype":"exfat","label":"USB",
+                "mountpoints":["", "   "],"ro":false}]}]}
+            """);
+
+        var volume = Assert.Single(volumes);
+        Assert.False(volume.IsMounted);
+        Assert.Null(volume.MountPoint);
     }
 
     [Fact]
