@@ -3001,6 +3001,16 @@ if (-not $VerifyOnly -and -not $WhatIfPreference) {
     foreach ($leftover in @(Get-ChildItem -LiteralPath $root -Filter ".forgerems-benchmark-*.tmp" -File -Force -ErrorAction SilentlyContinue)) {
         Remove-Item -LiteralPath $leftover.FullName -Force -ErrorAction SilentlyContinue
     }
+
+    # Keep the ten newest of ForgerEMS's own logs. Anything named otherwise is not its log.
+    foreach ($folder in @($logDir, (Join-Path $root "_logs")) | Select-Object -Unique) {
+        $old = @(Get-ChildItem -LiteralPath $folder -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^(setup|update)_\d{8}_\d{6}\.log$' } |
+            Sort-Object { $_.Name -replace '^[a-z]+_', '' } -Descending | Select-Object -Skip 10)
+        foreach ($log in $old) {
+            Remove-Item -LiteralPath $log.FullName -Force -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 $managedItemLoopStopwatch = [System.Diagnostics.Stopwatch]::StartNew()

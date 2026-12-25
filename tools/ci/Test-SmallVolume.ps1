@@ -89,6 +89,10 @@ try {
     New-Item -ItemType Directory -Force (Join-Path $root 'Tools'), (Join-Path $root '_downloads') | Out-Null
     Set-Content (Join-Path $root 'Tools\sample.txt') 'mine'
     Set-Content (Join-Path $root '_downloads\Sample Tool.download') 'half a download'
+    $logs = Join-Path $root '_logs'
+    New-Item -ItemType Directory -Force $logs | Out-Null
+    foreach ($n in 10..24) { Set-Content (Join-Path $logs "setup_20200101_0000$n.log") 'old run' }
+    Set-Content (Join-Path $logs 'my-own.log') 'mine'
     $update = "-DriveLetter $letter -ManifestName '$(Join-Path $root 'sample-manifest.json')'"
     $kept = Join-Path $root '_forgerems\kept-files\Tools\sample.txt'
     foreach ($file in 'LICENSE', 'SECURITY.md') {
@@ -101,7 +105,9 @@ try {
     if (Test-Path (Join-Path $root '_downloads\Sample Tool.download')) { throw 'The unfinished download was left behind.' }
     if (@(Get-ChildItem (Split-Path $kept)).Count -ne 1) { throw 'A file ForgerEMS downloaded itself was set aside as the user''s.' }
     if (@(Get-ChildItem (Join-Path $root '_archive') -Filter 'Sample Tool_*').Count -ne 1) { throw 'The replaced version was not archived.' }
-    Write-Host 'PASS  your file kept, the older download archived, the unfinished one removed'
+    if (Test-Path (Join-Path $logs 'setup_20200101_000010.log')) { throw 'An old ForgerEMS log was not pruned.' }
+    if (-not (Test-Path (Join-Path $logs 'my-own.log'))) { throw "The user's own log was removed." }
+    Write-Host 'PASS  your file kept, the older download archived, the unfinished one and old logs removed'
 
     Write-Host '== The drive Windows runs from is refused, however it is named'
     $system = $env:SystemDrive.TrimEnd(':')

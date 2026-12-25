@@ -9,7 +9,7 @@ A USB drive used only for ForgerEMS is recommended.
 | Action | Removes | Replaces | Your own files |
 | --- | --- | --- | --- |
 | **Setup USB** | Nothing | Pages and notes ForgerEMS generated | Kept |
-| **Update Toolkit** | Its own unfinished downloads and temporary files | Tools and ISOs that have a newer version | Kept. One in the way of a download is moved to `_forgerems\kept-files` |
+| **Update Toolkit** | Its own unfinished downloads, temporary files and all but the ten newest logs | Tools and ISOs that have a newer version | Kept. One in the way of a download is moved to `_forgerems\kept-files` |
 | **Full Rebuild: toolkit only** | What ForgerEMS can show it wrote, then writes it again | The same | Kept |
 | **Full Rebuild: erase the drive** | **Everything on the drive** | The whole toolkit is built again | **Erased** |
 
