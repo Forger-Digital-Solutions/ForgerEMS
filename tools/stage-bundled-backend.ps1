@@ -46,6 +46,7 @@ $rootFilesToCopy = @(
     "Get-ForgerEMSWindowsMaintenance.ps1",
     "Setup_Toolkit.ps1",
     "Setup_USB_Toolkit.ps1",
+    "Invoke-ForgerEMSUsbDisk.ps1",
     "ForgerEMS.updates.json",
     "VERSION.txt",
     "RELEASE-BUNDLE.txt",

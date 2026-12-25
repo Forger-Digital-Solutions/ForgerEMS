@@ -398,6 +398,11 @@ function Write-UrlShortcut {
 URL=$Url
 "@
 
+    if (-not (Test-ForgerMayWriteShortcut -Path $ShortcutPath)) {
+        Write-Log "Kept your shortcut: $ShortcutPath" "INFO"
+        return
+    }
+
     Set-Content -LiteralPath $ShortcutPath -Value $content -Encoding ASCII
 }
 
@@ -2983,6 +2988,31 @@ foreach ($queuedPlaceholder in $enabledPlaceholderItems) {
     Write-Log "Queued placeholder item: $queuedName -> $queuedDest" "INFO"
 }
 
+# Clear what an interrupted run left behind, by the names ForgerEMS gives its own files.
+if (-not $VerifyOnly -and -not $WhatIfPreference) {
+    foreach ($queuedItem in $orderedItems) {
+        $unfinished = Join-Path $dlDir ((Safe-FileName -Text ([string]$queuedItem.name)) + ".download")
+        if (Test-Path -LiteralPath $unfinished -PathType Leaf) {
+            Remove-Item -LiteralPath $unfinished -Force
+            Write-Log "Removed an unfinished download: $unfinished" "INFO"
+        }
+    }
+
+    foreach ($leftover in @(Get-ChildItem -LiteralPath $root -Filter ".forgerems-benchmark-*.tmp" -File -Force -ErrorAction SilentlyContinue)) {
+        Remove-Item -LiteralPath $leftover.FullName -Force -ErrorAction SilentlyContinue
+    }
+
+    # Keep the ten newest of ForgerEMS's own logs. Anything named otherwise is not its log.
+    foreach ($folder in @($logDir, (Join-Path $root "_logs")) | Select-Object -Unique) {
+        $old = @(Get-ChildItem -LiteralPath $folder -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^(setup|update)_\d{8}_\d{6}\.log$' } |
+            Sort-Object { $_.Name -replace '^[a-z]+_', '' } -Descending | Select-Object -Skip 10)
+        foreach ($log in $old) {
+            Remove-Item -LiteralPath $log.FullName -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 $managedItemLoopStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 Write-ProgressLog ("Managed item loop start count={0}" -f @($orderedItems).Count)
 $managedItemLoopIndex = 0
@@ -3358,15 +3388,22 @@ foreach ($item in $orderedItems) {
             Write-Log "Checksum verification skipped: no supported checksum set for '$name' (recommended for important ISOs/tools)." "WARN"
         }
 
-        if (-not $NoArchive -and $archiveItem -and (Test-Path -LiteralPath $dest)) {
-            $didArchive = Archive-OldFile -ItemName $name -FilePath $dest -ArchiveDir $arcDir -MaxKeep $maxKeep
-            if ($didArchive) {
-                Write-Log "Archived old file." "OK"
-                $script:Summary.Archived++
+        if (Test-Path -LiteralPath $dest) {
+            if (-not (Test-ForgerOwnedFile -Root $root -RelativePath $destRel -Path $dest)) {
+                $kept = Move-ForgerFileAside -Root $root -RelativePath $destRel -Path $dest
+                Write-Log "Kept your file: $destRel was not downloaded by ForgerEMS, so it was moved to $kept" "WARN"
+            }
+            elseif (-not $NoArchive -and $archiveItem) {
+                $didArchive = Archive-OldFile -ItemName $name -FilePath $dest -ArchiveDir $arcDir -MaxKeep $maxKeep
+                if ($didArchive) {
+                    Write-Log "Archived old file." "OK"
+                    $script:Summary.Archived++
+                }
             }
         }
 
         Move-Item -LiteralPath $tmpPath -Destination $dest -Force
+        Add-ForgerOwnedFile -Root $root -RelativePath $destRel -Path $dest
 
         Write-Log "Final file written: $dest" "OK"
         Write-Log "Final destination write result: success -> $(Get-FileStateDescription -Path $dest)" "INFO"

@@ -1215,6 +1215,12 @@
                                         <TextBlock Margin="0,5,0,0" FontSize="12" Text="Create toolkit layout" />
                                     </StackPanel>
                                 </Button>
+                                <Button x:Name="FullRebuildButton" AutomationProperties.Name="Full Rebuild USB" Style="{StaticResource DestructiveActionTileButtonStyle}" Command="{Binding FullRebuildCommand}">
+                                    <StackPanel>
+                                        <TextBlock FontSize="13" FontWeight="SemiBold" Text="Full Rebuild USB" />
+                                        <TextBlock Margin="0,5,0,0" FontSize="12" Text="Start a toolkit again" />
+                                    </StackPanel>
+                                </Button>
                                 <Button Style="{StaticResource ActionTileButtonStyle}" Command="{Binding UpdateUsbCommand}">
                                     <StackPanel>
                                         <TextBlock FontSize="13" FontWeight="SemiBold" Text="Update Toolkit" />

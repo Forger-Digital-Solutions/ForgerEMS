@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using ForgerEMS.Core.Rebuild;
 using ForgerEMS.Core.Toolkit;
 using VentoyToolkitSetup.Wpf.Infrastructure;
 using VentoyToolkitSetup.Wpf.Models;
@@ -117,6 +118,7 @@ public sealed class ToolkitPage : PageViewModel
         FullVerifyCommand = new AsyncCommand(() => InspectAsync(fullVerify: true), app.Report, () => CanRun);
         BuildCommand = new AsyncCommand(BuildAsync, app.Report, () => CanRun);
         DownloadCommand = new AsyncCommand(DownloadAsync, app.Report, () => CanRun && app.Services.Downloader is not null);
+        RebuildCommand = new AsyncCommand(RebuildAsync, app.Report, () => CanRun);
         OpenVendorCommand = new AsyncCommand(() => app.OpenAsync(SelectedRow!.Item.Url), app.Report, () => SelectedRow is not null);
         CancelCommand = new Command(() => _operation?.Cancel(), () => IsBusy);
 
@@ -130,6 +132,7 @@ public sealed class ToolkitPage : PageViewModel
     public AsyncCommand FullVerifyCommand { get; }
     public AsyncCommand BuildCommand { get; }
     public AsyncCommand DownloadCommand { get; }
+    public AsyncCommand RebuildCommand { get; }
     public AsyncCommand OpenVendorCommand { get; }
     public Command CancelCommand { get; }
 
@@ -142,7 +145,7 @@ public sealed class ToolkitPage : PageViewModel
     public string FolderHint =>
         Folder.Length == 0 ? "Choose a mounted USB drive or any folder to stage a toolkit."
         : !Directory.Exists(Folder) ? "This folder is not available. Reconnect the drive or choose another."
-        : "ForgerEMS only adds files here. It does not format or delete.";
+        : "ForgerEMS adds files here. Only a rebuild removes any, and only ones it wrote. It never formats.";
 
     private bool CanRun => !IsBusy && HasFolder && App.Services.Manifest is not null;
 
@@ -304,6 +307,7 @@ public sealed class ToolkitPage : PageViewModel
         FullVerifyCommand.Refresh();
         BuildCommand.Refresh();
         DownloadCommand.Refresh();
+        RebuildCommand.Refresh();
         CancelCommand.Refresh();
     }
 
@@ -380,6 +384,62 @@ public sealed class ToolkitPage : PageViewModel
             }
 
             App.Log.Success($"Added {result.FoldersCreated} folders, {result.ReadmesWritten} notes and {result.ShortcutsWritten} shortcuts.");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        await InspectAsync(fullVerify: false);
+    }
+
+    /// <summary>Removes what ForgerEMS can show it wrote, then adds the layout again.</summary>
+    private async Task RebuildAsync()
+    {
+        var root = Folder;
+        var categories = SelectedCategories;
+        var manifest = App.Services.Manifest!;
+        var plan = await Task.Run(() => ToolkitRebuild.Plan(root, manifest));
+        var listed = string.Join("\n", plan.Items.Take(6).Select(i => i.RelativePath));
+        var more = plan.Items.Count > 6 ? $"\nand {plan.Items.Count - 6} more" : string.Empty;
+        var confirmed = await App.ConfirmAsync(
+            "Rebuild the toolkit?",
+            (plan.Items.Count == 0
+                ? $"Nothing ForgerEMS wrote was found to remove in:\n{root}\n\nThe layout will be added again."
+                : $"{plan.Items.Count} files that ForgerEMS wrote will be removed and written again in:\n{root}\n\n{listed}{more}") +
+            "\n\nYour own files, and the tools and ISOs already downloaded, stay.",
+            "Rebuild");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        using var operation = Begin("Rebuilding the toolkit");
+        try
+        {
+            var removal = await Task.Run(() => ToolkitRebuild.Apply(root, plan, operation.Token));
+            foreach (var problem in plan.Problems.Concat(removal.Failed))
+            {
+                App.Log.Warning(problem);
+            }
+
+            if (removal.DriveLost)
+            {
+                App.Log.Error("The drive was disconnected. Reconnect it and run the rebuild again.");
+                return;
+            }
+
+            var result = await Task.Run(() => ToolkitBuilder.BuildLayout(manifest, root, categories, operation.Token));
+            foreach (var error in result.Errors)
+            {
+                App.Log.Warning(error);
+            }
+
+            App.Log.Success($"Rebuilt: removed {removal.Removed} files, added {result.ReadmesWritten} notes and {result.ShortcutsWritten} shortcuts.");
+        }
+        catch (OperationCanceledException)
+        {
+            App.Log.Info("Rebuild cancelled. Run it again to finish.");
         }
         finally
         {

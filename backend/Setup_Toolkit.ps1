@@ -1818,7 +1818,10 @@ function Write-UrlShortcut {
 URL=$Url
 "@
 
-    if ($PSCmdlet.ShouldProcess($ShortcutPath, "Write URL shortcut")) {
+    if (-not (Test-ForgerMayWriteShortcut -Path $ShortcutPath)) {
+        Write-Log "Kept your shortcut: $ShortcutPath" "INFO"
+    }
+    elseif ($PSCmdlet.ShouldProcess($ShortcutPath, "Write URL shortcut")) {
         Set-Content -LiteralPath $ShortcutPath -Value $content -Encoding ASCII
         Write-Log "Shortcut written: $ShortcutPath" "OK"
     }
