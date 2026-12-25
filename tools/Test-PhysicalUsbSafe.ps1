@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Non-destructive Windows physical USB certification runner for ForgerEMS (default target: J:).
 
@@ -19,11 +19,11 @@
     Single drive letter to inspect/certify (default: 'J').
 
 .PARAMETER OutputDir
-    Directory where Markdown and JSON certification reports are written (default: docs/reports).
+    Directory where Markdown and JSON certification reports are written (default: LocalAppData/ForgerEMS/PrivateUsbReports).
 
 .PARAMETER RunWriteTests
     Opt-in switch to run non-destructive disposable-folder preservation, small read/write speed
-    sanity check, and read-only toolkit health inspection after re-verifying disk identity.
+    sanity check, and read-only toolkit marker inspection after re-verifying disk identity.
     Existing files outside the disposable folder are never touched.
 
 .PARAMETER ForgerEmsInstallDir
@@ -54,9 +54,8 @@ $ErrorActionPreference = 'Stop'
 
 $letter = $DriveLetter.ToUpperInvariant()
 $rootPath = "${letter}:\"
-$repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..')
 if ([string]::IsNullOrWhiteSpace($OutputDir)) {
-    $OutputDir = Join-Path $repoRoot 'docs\reports'
+    $OutputDir = Join-Path $env:LOCALAPPDATA 'ForgerEMS\PrivateUsbReports'
 }
 $timestampUtc = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
 $fileStamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd_HHmmssZ')
@@ -103,7 +102,7 @@ function Get-UsbIdentitySnapshot {
 
     $partition = $partitions[0]
     $disk = Get-Disk -Number $partition.DiskNumber -ErrorAction Stop
-    $allPartitionsOnDisk = @(Get-Partition -DiskNumber $disk.Number -ErrorAction SilentlyContinue | Sort-Object PartitionNumber)
+    $allPartitionsOnDisk = @(Get-Partition -DiskNumber $disk.Number -ErrorAction Stop | Sort-Object PartitionNumber)
 
     $hasSystemOrBootPartition = $false
     $partitionSummary = @()
@@ -175,7 +174,7 @@ function Get-UsbIdentitySnapshot {
         accessPaths        = @($partition.AccessPaths)
         partitions         = $partitionSummary
         isSafeUsbTarget    = ($blockReasons.Count -eq 0)
-        blockReasons       = @($blockReasons)
+        blockReasons       = $blockReasons.ToArray()
     }
 }
 
@@ -187,7 +186,14 @@ function Assert-SamePhysicalUsb {
     if (-not $Current.isSafeUsbTarget) {
         throw "SAFETY BLOCK on revalidation: $($Current.blockReasons -join '; ')"
     }
-    if ($Baseline.diskNumber -ne $Current.diskNumber -or
+    if ([string]::IsNullOrWhiteSpace($Baseline.serialNumber) -and [string]::IsNullOrWhiteSpace($Baseline.diskUniqueId)) {
+        throw 'No stable physical identifier. Refusing writes.'
+    }
+    if ($Baseline.volumeUniqueId -ne $Current.volumeUniqueId -or
+        $Baseline.volumeSerial -ne $Current.volumeSerial -or
+        $Baseline.fileSystem -ne $Current.fileSystem -or
+        $Baseline.sizeBytes -ne $Current.sizeBytes -or
+        $Baseline.diskNumber -ne $Current.diskNumber -or
         $Baseline.diskUniqueId -ne $Current.diskUniqueId -or
         $Baseline.serialNumber -ne $Current.serialNumber -or
         $Baseline.diskSizeBytes -ne $Current.diskSizeBytes -or
@@ -265,7 +271,7 @@ Add-Check -Id 'USB-ID' -Name "Physical USB Identity (${letter}:)" -Status 'PASS'
 Add-Check -Id 'USB-SAFE' -Name "Hardware Protection Gate (${letter}:)" -Status 'PASS' -Detail "Verified removable USB disk; IsSystem=False, IsBoot=False, IsReadOnly=False, not SystemDrive, not VTOYEFI."
 
 # 3. Read-only Inventory of Existing Content on J:
-$topEntries = @(Get-ChildItem -LiteralPath $rootPath -Force -ErrorAction SilentlyContinue)
+$topEntries = @(Get-ChildItem -LiteralPath $rootPath -Force -ErrorAction Stop)
 $existingInventory = @($topEntries | ForEach-Object {
     [PSCustomObject]@{
         name        = $_.Name
@@ -280,17 +286,27 @@ if ($existingInventory.Count -gt 15) { $existingNames += " (+$($existingInventor
 Add-Check -Id 'USB-INV' -Name "Read-Only Content Inventory (${letter}:)" -Status 'PASS' -Detail $(if ($hasExistingData) { "Found $($existingInventory.Count) top-level item(s): $existingNames. Existing data MUST be preserved." } else { "Volume is currently empty (0 top-level items)." })
 
 # Verify ForgerEMS toolkit markers if already present (read-only)
-$toolkitHealthScript = Join-Path $repoRoot 'backend\ToolkitManager\Get-ForgerEMSToolkitHealth.ps1'
-if (Test-Path -LiteralPath $toolkitHealthScript) {
-    try {
-        $healthOut = & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $toolkitHealthScript -DriveRoot $rootPath -Json 2>&1
-        $healthExit = $LASTEXITCODE
-        Add-Check -Id 'TEST-C-RO' -Name 'Read-Only Toolkit Health Inspection' -Status $(if ($healthExit -eq 0) { 'PASS' } else { 'WARN' }) -Detail "Get-ForgerEMSToolkitHealth.ps1 exited $healthExit."
-    } catch {
-        Add-Check -Id 'TEST-C-RO' -Name 'Read-Only Toolkit Health Inspection' -Status 'WARN' -Detail "Could not run read-only health script: $($_.Exception.Message)"
+# The full health tool creates reports on the target. Reuse the inventory instead.
+$marker = @($topEntries | Where-Object {
+    $_.Name -eq '_forgerems' -and $_.PSIsContainer -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint)
+})
+Add-Check -Id 'TEST-C-RO' -Name 'Toolkit directory marker only' -Status $(if ($marker.Count) { 'PASS' } else { 'SKIP' }) -Detail "Ordinary _forgerems directories found: $($marker.Count). Toolkit health was not tested."
+
+function Assert-ProbeDirectory([string]$Path) {
+    $parent = [IO.Path]::GetDirectoryName($Path)
+    if ($Path -ne $disposableDir -and $parent -ne $disposableDir) { throw "Unexpected probe directory: $Path" }
+    foreach ($candidate in @($disposableDir, $Path)) {
+        $attr = [IO.File]::GetAttributes($candidate)
+        if (($attr -band [IO.FileAttributes]::ReparsePoint) -or -not ($attr -band [IO.FileAttributes]::Directory)) {
+            throw "Unsafe probe directory: $candidate"
+        }
     }
-} else {
-    Add-Check -Id 'TEST-C-RO' -Name 'Read-Only Toolkit Health Inspection' -Status 'SKIP' -Detail 'backend\ToolkitManager\Get-ForgerEMSToolkitHealth.ps1 not found relative to script.'
+}
+
+function Write-NewProbe([string]$Path, [byte[]]$Bytes) {
+    Assert-ProbeDirectory ([IO.Path]::GetDirectoryName($Path))
+    $stream = [IO.File]::Open($Path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    try { $stream.Write($Bytes, 0, $Bytes.Length) } finally { $stream.Dispose() }
 }
 
 # 4. Optional Safe Non-Destructive Write & File Preservation Tests (Disposable Subfolder ONLY)
@@ -305,9 +321,11 @@ if (-not $RunWriteTests) {
     if ($recheck.freeBytes -lt (64MB)) {
         Add-Check -Id 'TEST-D' -Name 'Disposable-Folder File Preservation & Write Check' -Status 'FAIL' -Detail "Insufficient free space ($([math]::Round($recheck.freeBytes / 1MB, 1)) MB < 64 MB minimum)."
     } else {
-        $disposableDir = Join-Path $rootPath ("_forgerems_qa_disposable_" + ([guid]::NewGuid().ToString('N').Substring(0, 8)))
+        $disposableDir = Join-Path $rootPath ("_forgerems_qa_disposable_" + ([guid]::NewGuid().ToString('N')))
+        New-Item -ItemType Directory -Path $disposableDir -ErrorAction Stop | Out-Null
+        $createdDirs = @()
+        $beforeHashes = @{}
         try {
-            New-Item -ItemType Directory -Path $disposableDir -Force | Out-Null
 
             # Create sentinel files inside the disposable directory only (never touching root user files)
             $sentinelRelPaths = @(
@@ -316,11 +334,15 @@ if (-not $RunWriteTests) {
                 '_logs\mine.txt',
                 '_reports\mine.txt'
             )
-            $beforeHashes = @{}
             foreach ($rel in $sentinelRelPaths) {
                 $full = Join-Path $disposableDir $rel
-                New-Item -ItemType Directory -Path (Split-Path -Parent $full) -Force | Out-Null
-                Set-Content -LiteralPath $full -Value "ForgerEMS QA Sentinel [$timestampUtc] :: $rel" -Encoding UTF8
+                $parent = [IO.Path]::GetDirectoryName($full)
+                Assert-ProbeDirectory $disposableDir
+                if ($parent -ne $disposableDir) {
+                    New-Item -ItemType Directory -Path $parent -ErrorAction Stop | Out-Null
+                    $createdDirs += $parent
+                }
+                Write-NewProbe $full ([Text.Encoding]::UTF8.GetBytes("ForgerEMS QA Sentinel [$timestampUtc] :: $rel"))
                 $beforeHashes[$rel] = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash
             }
 
@@ -337,7 +359,8 @@ if (-not $RunWriteTests) {
                 $expectedProbeHash = ([BitConverter]::ToString($sha.ComputeHash($probeBytes))) -replace '-', ''
 
                 $swWrite = [System.Diagnostics.Stopwatch]::StartNew()
-                [System.IO.File]::WriteAllBytes($benchFile, $probeBytes)
+                Write-NewProbe $benchFile $probeBytes
+                $beforeHashes['forgerems-safe-io-probe.bin'] = $expectedProbeHash
                 $swWrite.Stop()
 
                 $swRead = [System.Diagnostics.Stopwatch]::StartNew()
@@ -347,14 +370,14 @@ if (-not $RunWriteTests) {
             } finally {
                 $sha.Dispose()
             }
-            Remove-Item -LiteralPath $benchFile -Force
+
 
             if ($actualProbeHash -ne $expectedProbeHash) {
                 Add-Check -Id 'TEST-E' -Name 'Non-Destructive 16 MiB I/O Integrity Probe' -Status 'FAIL' -Detail "SHA-256 mismatch on 16 MiB write/read probe! Expected $expectedProbeHash, got $actualProbeHash."
             } else {
                 $writeMBs = [math]::Round(16.0 / [math]::Max(0.001, $swWrite.Elapsed.TotalSeconds), 1)
                 $readMBs = [math]::Round(16.0 / [math]::Max(0.001, $swRead.Elapsed.TotalSeconds), 1)
-                Add-Check -Id 'TEST-E' -Name 'Non-Destructive 16 MiB I/O Integrity Probe' -Status 'PASS' -Detail "16 MiB write/read SHA-256 verified clean (write ${writeMBs} MB/s, read ${readMBs} MB/s, temp file removed). Note: does NOT replace Full Free-Space Validation for counterfeit detection."
+                Add-Check -Id 'TEST-E' -Name 'Non-Destructive 16 MiB I/O Integrity Probe' -Status 'PASS' -Detail "16 MiB write/read SHA-256 verified clean (write ${writeMBs} MB/s, read ${readMBs} MB/s). Note: does NOT replace Full Free-Space Validation for counterfeit detection."
             }
 
             # Verify sentinel files untouched bit-for-bit
@@ -371,8 +394,20 @@ if (-not $RunWriteTests) {
                 Add-Check -Id 'TEST-D' -Name 'Disposable-Folder File Preservation Check' -Status 'FAIL' -Detail "Modified/missing sentinel files: $($mismatches -join ', ')"
             }
         } finally {
-            if (Test-Path -LiteralPath $disposableDir) {
-                Remove-Item -LiteralPath $disposableDir -Recurse -Force -ErrorAction SilentlyContinue
+            # Never recurse into unknown content or delete changed files, even on failure.
+            Assert-SamePhysicalUsb $baseline (Get-UsbIdentitySnapshot -TargetLetter $letter)
+            foreach ($rel in $beforeHashes.Keys) {
+                $full = Join-Path $disposableDir $rel
+                Assert-ProbeDirectory ([IO.Path]::GetDirectoryName($full))
+                if (([IO.File]::GetAttributes($full) -band [IO.FileAttributes]::ReparsePoint) -or
+                    (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash -ne $beforeHashes[$rel]) {
+                    throw "Preserving changed probe file: $full"
+                }
+                [IO.File]::Delete($full)
+            }
+            foreach ($dir in ($createdDirs + @($disposableDir))) {
+                Assert-ProbeDirectory $dir
+                [IO.Directory]::Delete($dir, $false)
             }
         }
     }
@@ -382,7 +417,14 @@ if (-not $RunWriteTests) {
 Add-Check -Id 'TEST-G-GATE' -Name 'Destructive Operations Gate (Mode C2 / Format / Ventoy / Full Fake-Capacity Wipe)' -Status 'SKIP' -Detail 'Not executed by design. Requires explicit owner confirmation after backing up any needed data on target USB.'
 
 # 6. Write Markdown + JSON certification evidence reports
-New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
+$OutputDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDir)
+if ([IO.Path]::GetPathRoot($OutputDir) -ne ($env:SystemDrive + '\')) {
+    throw 'Save private reports on the Windows system drive, outside the USB.'
+}
+for ($dir = [IO.DirectoryInfo]$OutputDir; $null -ne $dir; $dir = $dir.Parent) {
+    if ($dir.Exists -and ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Refusing linked report path.' }
+}
+[IO.Directory]::CreateDirectory($OutputDir) | Out-Null
 $jsonPath = Join-Path $OutputDir "physical-usb-${letter}-${fileStamp}.json"
 $mdPath = Join-Path $OutputDir "physical-usb-${letter}-${fileStamp}.md"
 
@@ -393,7 +435,7 @@ $reportObj = [PSCustomObject]@{
     forgerEmsInstall  = $foundInstall
     usbTarget         = $baseline
     existingInventory = $existingInventory
-    checks            = @($results)
+    checks            = $results.ToArray()
 }
 $reportObj | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $jsonPath -Encoding UTF8
 

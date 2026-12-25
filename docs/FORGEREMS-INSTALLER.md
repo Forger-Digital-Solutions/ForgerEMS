@@ -5,11 +5,18 @@ This document covers the lightweight Windows installer strategy for the native
 
 ## Current Release Status
 
-Current release:
+The public Windows release is [v1.3.0-preview.1](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.0-preview.1).
+It is unsigned. Earlier previews including this one can overwrite USB files during Setup or Update.
+Use only disposable media with backups. See [data safety](DATA_SAFETY.md).
 
-- App version: `1.2.4`
-- Installer artifact: `ForgerEMS-Setup-v1.2.4.exe`
-- Portable artifact: `ForgerEMS-v1.2.4.zip`
+For **1.3.1 candidate testing**, retrieve both the package and CHECKSUMS.sha256
+from the same verified CI run. Compare the full SHA-256 value from
+`Get-FileHash -Algorithm SHA256 .\ForgerEMS-Setup-v1.3.1.exe` or the corresponding
+`ForgerEMS-v1.3.1.zip` against that file before opening it. On a mismatch, stop.
+For installed mode run the installer on a test system. For portable mode extract
+the entire ZIP to a new directory and launch ForgerEMS.exe there. Confirm the
+version and review the USB selection before any write. See the [test matrix](production/PHYSICAL_USB_TEST.md).
+The candidate is still unsigned and has no stable release approval.
 
 ForgerEMS now ships both a direct installer and a true portable app ZIP. The
 portable ZIP contains `ForgerEMS.exe`, bundled backend/runtime content, docs,

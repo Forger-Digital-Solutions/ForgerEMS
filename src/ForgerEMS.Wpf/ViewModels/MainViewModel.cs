@@ -3535,7 +3535,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         _refreshingUsbTargets = true;
-        var previousSelection = SelectedUsbTarget?.RootPath;
+        var previousTarget = SelectedUsbTarget;
+        var previousSelection = previousTarget?.RootPath;
         var phaseTimer = Stopwatch.StartNew();
         long enumerateMs = 0;
         long uiApplyMs = 0;
@@ -3558,14 +3559,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _suppressSelectionRefresh = true;
             try
             {
-                SelectedUsbTarget = UsbTargets.FirstOrDefault(item =>
-                    item.IsSelectable &&
-                    string.Equals(item.RootPath, previousSelection, StringComparison.OrdinalIgnoreCase));
-
-                if (SelectedUsbTarget is null)
-                {
-                    SelectedUsbTarget = UsbTargets.FirstOrDefault(item => item.IsSelectable);
-                }
+                SelectedUsbTarget = UsbSelection.Resolve(UsbTargets.Where(item => item.IsSelectable), previousTarget);
             }
             finally
             {
@@ -10366,7 +10360,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             : target;
     }
 
-    private static UsbTargetInfo WithBenchmarkResult(UsbTargetInfo target, UsbBenchmarkResult result)
+    internal static UsbTargetInfo WithBenchmarkResult(UsbTargetInfo target, UsbBenchmarkResult result)
     {
         return new UsbTargetInfo
         {
@@ -10381,6 +10375,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             IsLikelyUsb = target.IsLikelyUsb,
             DeviceBrand = target.DeviceBrand,
             DeviceModel = target.DeviceModel,
+            DeviceSerialNumber = target.DeviceSerialNumber,
+            VolumeSerialNumber = target.VolumeSerialNumber,
             ReadSpeedDisplay = result.ReadSpeedDisplay,
             WriteSpeedDisplay = result.WriteSpeedDisplay,
             BenchmarkStatus = string.IsNullOrWhiteSpace(result.Status) ? (result.Succeeded ? "Complete" : "Failed") : result.Status,
@@ -10614,7 +10610,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             "|",
             targets
                 .Where(target => target.IsSelectable)
-                .Select(target => $"ROOT={GetBenchmarkCacheKey(target.RootPath)},SIZE={target.TotalBytes},LABEL={target.Label}")
+                .Select(target => $"ROOT={GetBenchmarkCacheKey(target.RootPath)},SIZE={target.TotalBytes},LABEL={target.Label},DEVICE={Uri.EscapeDataString(target.DeviceSerialNumber)},VOLUME={Uri.EscapeDataString(target.VolumeSerialNumber)}")
                 .OrderBy(item => item, StringComparer.OrdinalIgnoreCase));
     }
 

@@ -1,5 +1,31 @@
 # ForgerEMS — Current Engineering & Launch Handoff
 
+## Windows validation update, 2026-12-25 UTC
+
+Branch `codex/ems-release-validation-1225` builds on #11 (`6a5872d`).
+Keep #11 → #9 → #7 → main separate from #12 (`77d3669`) → #10 → #8.
+All six PRs were drafts at inspection. Main remains `e401e75`. All nine public
+v1.3.0-preview.1 downloads matched GitHub digests, including both checksum files.
+
+- [Windows packages and installer tests](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51860467077)
+  and [Linux packages and tests](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51860467052)
+  produced the **previous** validation set, based on PR #11 test merge `74b2648`.
+  Both artifact archives matched GitHub SHA-256. The assembled five packages,
+  metadata, notes file and checksums passed release_set.py verification for
+  v1.3.1-preview.0. ZIP attestation lookup returned HTTP 404. Do not publish this set.
+- Windows 1,801 tests passed and two skipped before these changes. Linux CI passed
+  164 and skipped five. Ubuntu WSL portable install, self-test and uninstall
+  passed, as did the AppImage self-test in extraction mode. No physical USB in WSL.
+- [Partial hardware results](../production/PHYSICAL_USB_TEST.md) cover an isolated
+  folder only. Startup and six WPF navigation buttons were checked at 125% scaling.
+  Automatic selection of an unrelated drive during QA prompted the selection fix.
+- Rebuild from this branch and rerun checks on each integrated head. Verify the
+  remaining physical rows, assisted navigation, additional DPI settings, Linux
+  desktop and live download recovery. Obtain explicit approval before destructive
+  testing or stable unsigned publication. No publication or owner agreements executed.
+
+## Previous engineering record
+
 **Updated (UTC):** 2026-12-25T22:55:00Z  
 **Agent / Model:** Antigravity + Neon  
 **Organization:** Forger Digital Solutions (FDS)  
