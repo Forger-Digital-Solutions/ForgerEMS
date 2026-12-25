@@ -106,7 +106,7 @@ public sealed partial class MainViewModel
 
         public Task<RebuildPlan> PlanRebuildAsync(string root, bool includeDownloads)
         {
-            var manifest = ToolkitManifest.Load(BackendFile("ForgerEMS.updates.json"));
+            var manifest = ToolkitManifest.Load(app.ResolveManifestPath());
             return Task.Run(() => ToolkitRebuild.Plan(root, manifest, includeDownloads));
         }
 
