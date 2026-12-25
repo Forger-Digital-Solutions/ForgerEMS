@@ -113,14 +113,16 @@ public sealed class ToolkitManagerLayoutTests
     }
 
     [Fact]
-    public void SetupUsb_IsTheOnlyDestructiveActionTile()
+    public void OnlySetupUsbAndFullRebuild_AreDestructiveActionTiles()
     {
         var xaml = File.ReadAllText(FindRepoFile("src", "ForgerEMS.Wpf", "MainWindow.xaml"));
 
         Assert.Contains("x:Key=\"DestructiveActionTileButtonStyle\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Command=\"{Binding SetupUsbCommand}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Style=\"{StaticResource DestructiveActionTileButtonStyle}\" Command=\"{Binding SetupUsbCommand}\"", xaml, StringComparison.Ordinal);
-        Assert.Equal(1, CountOccurrences(xaml, "DestructiveActionTileButtonStyle}\" Command"));
+        // Full Rebuild can erase the whole drive. No other tile may look destructive.
+        Assert.Contains("Style=\"{StaticResource DestructiveActionTileButtonStyle}\" Command=\"{Binding FullRebuildCommand}\"", xaml, StringComparison.Ordinal);
+        Assert.Equal(2, CountOccurrences(xaml, "DestructiveActionTileButtonStyle}\" Command"));
         Assert.Contains("IsMouseOver", xaml, StringComparison.Ordinal);
         Assert.Contains("IsPressed", xaml, StringComparison.Ordinal);
         Assert.Contains("IsKeyboardFocused", xaml, StringComparison.Ordinal);
