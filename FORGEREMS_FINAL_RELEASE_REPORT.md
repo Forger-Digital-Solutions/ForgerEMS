@@ -326,6 +326,14 @@ Built directly on top of commit `828dd2d` without discarding prior work:
   expanded Windows/Linux symlink and drive-swap regression tests.
 - Produced the reusable Sponsorship & Grant Evidence Pack at
   [docs/grants/FORGEREMS_SPONSORSHIP_AND_GRANT_EVIDENCE_PACK.md](docs/grants/FORGEREMS_SPONSORSHIP_AND_GRANT_EVIDENCE_PACK.md).
+- Continuation hardening pass (`antigravity/v1.3.1-safety-continuation`, recorded in
+  [docs/reports/CONTINUATION_REPORT_2026-12-25.md](docs/reports/CONTINUATION_REPORT_2026-12-25.md)):
+  closed the Windows PowerShell 5.1 `Test-Path` bypass for dangling symlinks / broken NTFS junctions
+  across `Setup_Toolkit.ps1`, `Update-ForgerEMS.ps1`, and `Get-ForgerEMSToolkitHealth.ps1` (with
+  real NTFS VHD regression coverage in `tools/ci/Test-SmallVolume.ps1`), normalized POSIX `..` path
+  traversal and added missing Unix system/live-boot roots in `UsbTargetSafety.IsProtectedUnixMountPoint`,
+  and hardened Linux `LsblkParser` to mark `iso9660`/`squashfs` volumes read-only and filter blank
+  `lsblk` mountpoint strings.
 
 ### Recommendation
 
