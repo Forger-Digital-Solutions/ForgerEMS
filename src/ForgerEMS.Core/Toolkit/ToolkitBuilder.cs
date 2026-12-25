@@ -7,6 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using ForgerEMS.Wpf.Services.Resources;
 
+using ForgerEMS.Core.Rebuild;
+
 namespace ForgerEMS.Core.Toolkit;
 
 public sealed record ToolkitBuildResult(
@@ -207,6 +209,10 @@ public sealed class ManagedToolkitDownloader
             File.Move(result.FinalPath!, destination, overwrite: false);
             _records.Save(root, item.Destination,
                 VerificationRecord.For(new FileInfo(destination), result.ActualSha256!.ToLowerInvariant()));
+            // Recorded on the drive too, so Windows and Linux both know ForgerEMS put it there.
+            var ledger = OwnedFileLedger.Load(root);
+            ledger.Record(item.Destination, destination, result.ActualSha256!);
+            ledger.Save();
 
             return new ManagedDownloadReport(item, ManagedDownloadOutcome.Downloaded,
                 $"Version {resolution.Version ?? "current"}, SHA-256 verified");
