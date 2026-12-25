@@ -1,5 +1,8 @@
+using ForgerEMS.Core.Toolkit;
 using VentoyToolkitSetup.Wpf.Models;
+using VentoyToolkitSetup.Wpf.Services;
 using VentoyToolkitSetup.Wpf.Services.DriveValidation;
+using VentoyToolkitSetup.Wpf.Services.Intelligence;
 
 namespace ForgerEMS.Linux.Tests;
 
@@ -34,6 +37,60 @@ public sealed class LinkedFolderTests : IDisposable
         Assert.Equal(DriveValidationStatus.UnsafeTargetBlocked, result.Status);
         Assert.Equal("not ForgerEMS's", File.ReadAllText(theirs));
         Assert.Single(Directory.GetFileSystemEntries(elsewhere));
+    }
+
+    [Fact]
+    public async Task SymlinkedDriveRoot_IsRefusedByValidatorBenchmarkAndToolkitPaths()
+    {
+        var realDir = Directory.CreateDirectory(Path.Combine(_work, "real")).FullName;
+        var linkedRoot = Path.Combine(_work, "linked-root");
+        Directory.CreateSymbolicLink(linkedRoot, realDir);
+
+        Assert.False(ToolkitPaths.TryResolve(linkedRoot, "Drivers/README.txt", out _, out var pathError));
+        Assert.Contains("symbolic link", pathError, StringComparison.OrdinalIgnoreCase);
+
+        var target = new UsbTargetInfo
+        {
+            RootPath = linkedRoot,
+            FileSystem = "ext4",
+            TotalBytes = 32_000_000_000,
+            FreeBytes = 8_000_000_000,
+            IsLikelyUsb = true,
+            IsRemovableMedia = true
+        };
+
+        var validation = await new DriveValidationService().RunAsync(
+            target, new DriveValidationOptions { Mode = DriveValidationMode.QuickSafeCheck });
+        Assert.Equal(DriveValidationStatus.UnsafeTargetBlocked, validation.Status);
+
+        var benchmark = await UsbFileBenchmarkEngine.RunAsync(target, null);
+        Assert.False(benchmark.Succeeded);
+        Assert.Equal(UsbNativeBenchmarkEndKind.ValidationBlocked, benchmark.EndKind);
+        Assert.Empty(Directory.GetFileSystemEntries(realDir));
+    }
+
+    [Fact]
+    public void DriverHubShortcut_NeverWritesThroughDanglingFallbackSymlink()
+    {
+        var drive = Directory.CreateDirectory(Path.Combine(_work, "usb")).FullName;
+        var outsideFile = Path.Combine(_work, "outside-secret.url");
+        var driversDir = Directory.CreateDirectory(Path.Combine(drive, "Drivers", "Network")).FullName;
+        File.WriteAllText(Path.Combine(driversDir, "Vendor.url"), "User custom shortcut");
+        File.CreateSymbolicLink(Path.Combine(driversDir, "Vendor (2).url"), outsideFile);
+
+        var entry = new DriverHubEntry
+        {
+            Id = "vendor-net",
+            Name = "Vendor Network",
+            OfficialPageUrl = "https://example.org/drivers",
+            UsbShortcutRelativePath = @"Drivers\Network\Vendor.url"
+        };
+
+        var result = DriverHubUsbShortcutService.CreateShortcut(drive, entry);
+
+        Assert.True(result.Succeeded);
+        Assert.EndsWith("Vendor (3).url", result.FullPath, StringComparison.Ordinal);
+        Assert.False(File.Exists(outsideFile));
     }
 }
 

@@ -107,25 +107,97 @@ public static class UsbTargetSafety
     /// <summary>Linux mount points that belong to the running system and must never be written to.</summary>
     private static readonly string[] ProtectedUnixRoots =
     {
-        "/boot", "/etc", "/home", "/opt", "/root", "/srv", "/usr", "/var",
-        "/cdrom", "/run/live/medium", "/lib/live/mount/medium", "/run/initramfs/live", "/run/archiso/bootmnt"
+        "/boot", "/efi", "/etc", "/home", "/opt", "/root", "/srv", "/usr", "/var",
+        "/cdrom", "/isodevice", "/rofs", "/live/image",
+        "/run/live/medium", "/lib/live/mount/medium", "/run/initramfs/live", "/run/archiso/bootmnt"
     };
 
     /// <summary>
     /// Drive letters are reused. Says why the volume now at the target's path is not the one that
     /// was listed, or null when it still is. A null label means nothing is there.
     /// </summary>
-    public static string? GetChangedDriveReason(UsbTargetInfo target, string? currentLabel, long currentTotalBytes)
+    public static string? GetChangedDriveReason(UsbTargetInfo target, string? currentLabel, long currentTotalBytes) =>
+        GetChangedDriveReason(target, currentLabel, currentTotalBytes, currentVolumeSerial: null);
+
+    /// <summary>
+    /// Verifies that the volume currently at the target's path still matches what was listed,
+    /// comparing volume serial/UUID when known so identical-looking drives cannot be confused.
+    /// </summary>
+    public static string? GetChangedDriveReason(
+        UsbTargetInfo target,
+        string? currentLabel,
+        long currentTotalBytes,
+        string? currentVolumeSerial)
     {
         // A file system is a little smaller than its partition, hence the five percent.
-        var same = currentLabel is not null &&
-                   string.Equals(currentLabel, target.Label, StringComparison.OrdinalIgnoreCase) &&
-                   (target.TotalBytes <= 0 || Math.Abs(currentTotalBytes - target.TotalBytes) <= target.TotalBytes / 20);
+        var sameLabelAndSize = currentLabel is not null &&
+                               string.Equals(currentLabel, target.Label, StringComparison.OrdinalIgnoreCase) &&
+                               (target.TotalBytes <= 0 || Math.Abs(currentTotalBytes - target.TotalBytes) <= target.TotalBytes / 20);
 
-        return same
+        var expectedSerial = NormalizeSerial(target.VolumeSerialNumber);
+        var actualSerial = NormalizeSerial(currentVolumeSerial);
+        var serialMatches = expectedSerial.Length == 0 ||
+                            actualSerial.Length == 0 ||
+                            string.Equals(expectedSerial, actualSerial, StringComparison.OrdinalIgnoreCase);
+
+        return sameLabelAndSize && serialMatches
             ? null
             : $"The drive at {target.RootPath} is not the one that was listed, or it has been removed. " +
               "Refresh the USB targets and select the drive again.";
+    }
+
+    private static string NormalizeSerial(string? serial) =>
+        string.IsNullOrWhiteSpace(serial)
+            ? string.Empty
+            : serial.Trim().Replace("-", string.Empty, StringComparison.Ordinal).Replace(" ", string.Empty, StringComparison.Ordinal);
+
+    /// <summary>
+    /// True when <paramref name="path"/> is a symbolic link, directory junction, or other reparse point
+    /// (including dangling links). Bare volume roots such as "/" or "E:\" return false.
+    /// </summary>
+    public static bool IsLinkOrReparsePoint(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            var full = System.IO.Path.GetFullPath(path);
+            var root = System.IO.Path.GetPathRoot(full);
+            if (!string.IsNullOrEmpty(root) &&
+                string.Equals(
+                    System.IO.Path.TrimEndingDirectorySeparator(full),
+                    System.IO.Path.TrimEndingDirectorySeparator(root),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            var fileInfo = new System.IO.FileInfo(full);
+            if (fileInfo.LinkTarget is not null)
+            {
+                return true;
+            }
+
+            var dirInfo = new System.IO.DirectoryInfo(full);
+            if (dirInfo.LinkTarget is not null)
+            {
+                return true;
+            }
+
+            if (fileInfo.Exists || dirInfo.Exists)
+            {
+                return (System.IO.File.GetAttributes(full) & System.IO.FileAttributes.ReparsePoint) != 0;
+            }
+
+            return false;
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
     }
 
     public static bool IsProtectedSystemDrive(UsbTargetInfo target) =>

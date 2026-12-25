@@ -150,9 +150,16 @@ public sealed class ManagedToolkitDownloader
         _records = records;
     }
 
+    public Task<ManagedDownloadReport> DownloadAsync(
+        ToolkitItem item,
+        string root,
+        CancellationToken cancellationToken = default) =>
+        DownloadAsync(item, root, updateExisting: false, cancellationToken);
+
     public async Task<ManagedDownloadReport> DownloadAsync(
         ToolkitItem item,
         string root,
+        bool updateExisting,
         CancellationToken cancellationToken = default)
     {
         if (!ToolkitPaths.TryResolve(root, item.Destination, out var destination, out var error))
@@ -160,7 +167,8 @@ public sealed class ManagedToolkitDownloader
             return new ManagedDownloadReport(item, ManagedDownloadOutcome.Failed, error);
         }
 
-        if (File.Exists(destination))
+        var existsBefore = File.Exists(destination);
+        if (existsBefore && !updateExisting)
         {
             return new ManagedDownloadReport(item, ManagedDownloadOutcome.AlreadyPresent,
                 "Already on the drive. Use Full verify to check it.");
@@ -173,16 +181,39 @@ public sealed class ManagedToolkitDownloader
 
         if (resolution is null || resolution.State == ResourceResolutionState.RequiresUserAction)
         {
-            return ManualStep(item, root, resolution?.Reason ?? "No verified download source is listed for this item.");
+            return existsBefore
+                ? new ManagedDownloadReport(item, ManagedDownloadOutcome.AlreadyPresent,
+                    "Already on the drive (no automated update source listed; kept as is).")
+                : ManualStep(item, root, resolution?.Reason ?? "No verified download source is listed for this item.");
         }
 
         if (!resolution.IsDownloadEligible)
         {
-            return new ManagedDownloadReport(item, ManagedDownloadOutcome.Failed,
-                resolution.Reason ?? "The download could not be verified, so nothing was downloaded.");
+            return existsBefore
+                ? new ManagedDownloadReport(item, ManagedDownloadOutcome.AlreadyPresent,
+                    resolution.Reason ?? "Update metadata unavailable; kept existing file.")
+                : new ManagedDownloadReport(item, ManagedDownloadOutcome.Failed,
+                    resolution.Reason ?? "The download could not be verified, so nothing was downloaded.");
         }
 
-        var staging = Path.Combine(root, "_downloads", "staging-" + Guid.NewGuid().ToString("N"));
+        if (existsBefore)
+        {
+            var existingHash = ComputeSha256(destination);
+            if (string.Equals(existingHash, resolution.ExpectedSha256, StringComparison.OrdinalIgnoreCase))
+            {
+                _records.Save(root, item.Destination,
+                    VerificationRecord.For(new FileInfo(destination), existingHash));
+                return new ManagedDownloadReport(item, ManagedDownloadOutcome.AlreadyPresent,
+                    $"Already up to date (version {resolution.Version ?? "current"}, SHA-256 verified).");
+            }
+        }
+
+        var stagingRelative = "_downloads/staging-" + Guid.NewGuid().ToString("N");
+        if (!ToolkitPaths.TryResolve(root, stagingRelative, out var staging, out var stagingError))
+        {
+            return new ManagedDownloadReport(item, ManagedDownloadOutcome.Failed, stagingError);
+        }
+
         try
         {
             var result = await _downloads.DownloadAsync(
@@ -206,16 +237,35 @@ public sealed class ManagedToolkitDownloader
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.Move(result.FinalPath!, destination, overwrite: false);
+            var ledger = OwnedFileLedger.Load(root);
+            string? keptRelative = null;
+
+            if (File.Exists(destination))
+            {
+                var existingInfo = new FileInfo(destination);
+                if (!ledger.Owns(item.Destination, existingInfo))
+                {
+                    if (!TryMoveFileAside(root, item.Destination, destination, out keptRelative, out var keepError))
+                    {
+                        return new ManagedDownloadReport(item, ManagedDownloadOutcome.Failed, keepError);
+                    }
+                }
+            }
+
+            File.Move(result.FinalPath!, destination, overwrite: true);
             _records.Save(root, item.Destination,
                 VerificationRecord.For(new FileInfo(destination), result.ActualSha256!.ToLowerInvariant()));
             // Recorded on the drive too, so Windows and Linux both know ForgerEMS put it there.
-            var ledger = OwnedFileLedger.Load(root);
             ledger.Record(item.Destination, destination, result.ActualSha256!);
             ledger.Save();
 
-            return new ManagedDownloadReport(item, ManagedDownloadOutcome.Downloaded,
-                $"Version {resolution.Version ?? "current"}, SHA-256 verified");
+            var detail = keptRelative is not null
+                ? $"Updated to version {resolution.Version ?? "current"}, SHA-256 verified (previous file kept at {keptRelative})"
+                : existsBefore
+                    ? $"Updated to version {resolution.Version ?? "current"}, SHA-256 verified"
+                    : $"Version {resolution.Version ?? "current"}, SHA-256 verified";
+
+            return new ManagedDownloadReport(item, ManagedDownloadOutcome.Downloaded, detail);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UriFormatException)
         {
@@ -225,6 +275,48 @@ public sealed class ManagedToolkitDownloader
         {
             TryDelete(staging);
         }
+    }
+
+    private static bool TryMoveFileAside(string root, string relativeDestination, string sourcePath, out string keptRelative, out string error)
+    {
+        keptRelative = string.Empty;
+        var normalized = relativeDestination.Replace('\\', '/').Trim('/');
+        var folder = normalized.Contains('/') ? normalized[..normalized.LastIndexOf('/')] : string.Empty;
+        var fileName = Path.GetFileNameWithoutExtension(normalized);
+        var ext = Path.GetExtension(normalized);
+
+        for (var attempt = 0; attempt < 1000; attempt++)
+        {
+            var candidateName = attempt == 0 ? Path.GetFileName(normalized) : $"{fileName} ({attempt}){ext}";
+            var candidateRelative = string.IsNullOrEmpty(folder)
+                ? $"_forgerems/kept-files/{candidateName}"
+                : $"_forgerems/kept-files/{folder}/{candidateName}";
+
+            if (!ToolkitPaths.TryResolve(root, candidateRelative, out var candidatePath, out error))
+            {
+                return false;
+            }
+
+            if (File.Exists(candidatePath) || Directory.Exists(candidatePath))
+            {
+                continue;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(candidatePath)!);
+            File.Move(sourcePath, candidatePath, overwrite: false);
+            keptRelative = candidateRelative;
+            error = string.Empty;
+            return true;
+        }
+
+        error = "Could not find a free filename inside _forgerems/kept-files to preserve your existing file.";
+        return false;
+    }
+
+    private static string ComputeSha256(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).ToLowerInvariant();
     }
 
     private static ManagedDownloadReport ManualStep(ToolkitItem item, string root, string reason)
@@ -264,7 +356,7 @@ public sealed class ManagedToolkitDownloader
     {
         try
         {
-            if (Directory.Exists(directory))
+            if (Directory.Exists(directory) && !VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(directory))
             {
                 Directory.Delete(directory, recursive: true);
             }
@@ -273,5 +365,134 @@ public sealed class ManagedToolkitDownloader
         {
             // Leftover staging folders are harmless and removed on the next build.
         }
+    }
+}
+
+public sealed record ToolkitMaintenanceResult(int TempItemsRemoved, int OldLogsRemoved, IReadOnlyList<string> Warnings);
+
+/// <summary>
+/// Cleans ForgerEMS-owned temporary files and rotates ForgerEMS-owned logs during toolkit updates,
+/// leaving user files, user reports, and symbolic links untouched.
+/// </summary>
+public static partial class ToolkitMaintenance
+{
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(setup|update)_\d{8}_\d{6}\.log$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex OwnLogName();
+
+    public static ToolkitMaintenanceResult CleanTemporaryFilesAndRotateLogs(string root, int keepLogs = 10)
+    {
+        var tempRemoved = 0;
+        var logsRemoved = 0;
+        var warnings = new List<string>();
+
+        if (!Directory.Exists(root) ||
+            VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(root) ||
+            VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsProtectedSystemDrive(
+                new VentoyToolkitSetup.Wpf.Models.UsbTargetInfo { RootPath = root }))
+        {
+            return new ToolkitMaintenanceResult(0, 0, warnings);
+        }
+
+        // Remove leftover benchmark temporary files at drive root.
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(root, ".forgerems-benchmark-*.tmp"))
+            {
+                if (!VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(file))
+                {
+                    File.Delete(file);
+                    tempRemoved++;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            warnings.Add($"Could not clear leftover benchmark temp files: {ex.Message}");
+        }
+
+        // Remove leftover unfinished downloads and staging directories under _downloads.
+        if (ToolkitPaths.TryResolve(root, "_downloads", out var downloadsDir, out var downloadsError))
+        {
+            if (Directory.Exists(downloadsDir))
+            {
+                try
+                {
+                    foreach (var partial in Directory.EnumerateFiles(downloadsDir, "*.download"))
+                    {
+                        if (!VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(partial))
+                        {
+                            File.Delete(partial);
+                            tempRemoved++;
+                        }
+                    }
+
+                    foreach (var staging in Directory.EnumerateDirectories(downloadsDir, "staging-*"))
+                    {
+                        if (!VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(staging))
+                        {
+                            Directory.Delete(staging, recursive: true);
+                            tempRemoved++;
+                        }
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    warnings.Add($"Could not clear unfinished downloads: {ex.Message}");
+                }
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(downloadsError))
+        {
+            warnings.Add(downloadsError);
+        }
+
+        // Rotate ForgerEMS's own setup/update logs only; unrelated logs and reports are preserved.
+        if (keepLogs > 0)
+        {
+            foreach (var relative in new[] { "_forgerems/logs", "_logs" })
+            {
+                if (!ToolkitPaths.TryResolve(root, relative, out var logDir, out var logError))
+                {
+                    if (!string.IsNullOrWhiteSpace(logError))
+                    {
+                        warnings.Add(logError);
+                    }
+
+                    continue;
+                }
+
+                if (!Directory.Exists(logDir))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    var stale = Directory.EnumerateFiles(logDir, "*.log")
+                        .Where(path => OwnLogName().IsMatch(Path.GetFileName(path)) &&
+                                       !VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(path))
+                        .OrderByDescending(path =>
+                        {
+                            var name = Path.GetFileName(path);
+                            var idx = name.IndexOf('_');
+                            return idx >= 0 ? name[(idx + 1)..] : name;
+                        }, StringComparer.OrdinalIgnoreCase)
+                        .Skip(keepLogs)
+                        .ToList();
+
+                    foreach (var oldLog in stale)
+                    {
+                        File.Delete(oldLog);
+                        logsRemoved++;
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    warnings.Add($"Could not rotate logs in {relative}: {ex.Message}");
+                }
+            }
+        }
+
+        return new ToolkitMaintenanceResult(tempRemoved, logsRemoved, warnings);
     }
 }

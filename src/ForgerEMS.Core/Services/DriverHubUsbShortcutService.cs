@@ -111,15 +111,18 @@ public static class DriverHubUsbShortcutService
 
     private static string ResolveNonOverwritingPath(string candidate, string content)
     {
-        if (!File.Exists(candidate))
+        if (!File.Exists(candidate) && !UsbTargetSafety.IsLinkOrReparsePoint(candidate))
         {
             return candidate;
         }
 
-        var existing = File.ReadAllText(candidate);
-        if (string.Equals(existing, content, StringComparison.Ordinal))
+        if (!UsbTargetSafety.IsLinkOrReparsePoint(candidate) && File.Exists(candidate))
         {
-            return candidate;
+            var existing = File.ReadAllText(candidate);
+            if (string.Equals(existing, content, StringComparison.Ordinal))
+            {
+                return candidate;
+            }
         }
 
         var directory = Path.GetDirectoryName(candidate)!;
@@ -128,7 +131,7 @@ public static class DriverHubUsbShortcutService
         for (var index = 2; index < 1000; index++)
         {
             var next = Path.Combine(directory, $"{fileName} ({index}){extension}");
-            if (!File.Exists(next))
+            if (!File.Exists(next) && !Directory.Exists(next) && !UsbTargetSafety.IsLinkOrReparsePoint(next))
             {
                 return next;
             }

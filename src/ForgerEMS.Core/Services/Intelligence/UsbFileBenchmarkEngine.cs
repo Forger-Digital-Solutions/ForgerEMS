@@ -31,6 +31,13 @@ public static class UsbFileBenchmarkEngine
         }
 
         var root = target.RootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (UsbTargetSafety.IsLinkOrReparsePoint(target.RootPath))
+        {
+            return UsbIntelligenceBenchmarkResult.Failed(
+                $"The target folder {target.RootPath} is a link to another place. Select the actual drive and try again.",
+                UsbNativeBenchmarkEndKind.ValidationBlocked);
+        }
+
         var fileName = ".forgerems-benchmark-" + Guid.NewGuid().ToString("N") + ".tmp";
         var path = Path.Combine(root, fileName);
         var targetBytes = (long)testSizeMb * 1024L * 1024L;

@@ -82,13 +82,28 @@ public sealed partial class MainViewModel
 
         public async Task<EraseOutcome> EraseAsync(UsbDisk disk, string confirmation)
         {
-            var json = await RunDiskScriptAsync(
-                "Erase USB drive",
+            var args = new System.Collections.Generic.List<string>
+            {
                 "-Erase",
                 "-DiskNumber", disk.Number.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 "-UniqueId", disk.UniqueId,
                 "-SizeBytes", disk.SizeBytes.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                "-Confirmation", confirmation.Trim());
+                "-Confirmation", confirmation.Trim()
+            };
+
+            if (!string.IsNullOrWhiteSpace(disk.SerialNumber))
+            {
+                args.Add("-SerialNumber");
+                args.Add(disk.SerialNumber);
+            }
+
+            if (ApplicationPath is { Length: >= 2 } && ApplicationPath[1] == ':')
+            {
+                args.Add("-ApplicationDrive");
+                args.Add(ApplicationPath[..1]);
+            }
+
+            var json = await RunDiskScriptAsync("Erase USB drive", args.ToArray());
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
             return new EraseOutcome(

@@ -53,6 +53,21 @@ public static partial class ToolkitRebuild
             throw new DirectoryNotFoundException($"The drive folder does not exist: {root}");
         }
 
+        if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(root))
+        {
+            return new RebuildPlan(
+                Array.Empty<RebuildItem>(),
+                new[] { $"'{root}' is a symbolic link. ForgerEMS does not rebuild through links." });
+        }
+
+        if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsProtectedSystemDrive(
+                new VentoyToolkitSetup.Wpf.Models.UsbTargetInfo { RootPath = root }))
+        {
+            return new RebuildPlan(
+                Array.Empty<RebuildItem>(),
+                new[] { $"'{root}' is a protected system location and cannot be rebuilt." });
+        }
+
         var items = new Dictionary<string, RebuildItem>(StringComparer.OrdinalIgnoreCase);
         var problems = new List<string>();
         var ledger = OwnedFileLedger.Load(root);
@@ -74,7 +89,7 @@ public static partial class ToolkitRebuild
             try
             {
                 var file = new FileInfo(path);
-                if (file.Exists && file.LinkTarget is null && why(file) is { } reason)
+                if (file.Exists && !VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(path) && why(file) is { } reason)
                 {
                     items[relative] = new RebuildItem(relative, reason, file.Length, isDownload)
                     {
@@ -99,6 +114,17 @@ public static partial class ToolkitRebuild
     /// </summary>
     public static RebuildResult Apply(string root, RebuildPlan plan, CancellationToken cancellationToken = default)
     {
+        if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(root))
+        {
+            return new RebuildResult(0, new[] { $"'{root}' is a symbolic link. ForgerEMS does not rebuild through links." }, DriveLost: false);
+        }
+
+        if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsProtectedSystemDrive(
+                new VentoyToolkitSetup.Wpf.Models.UsbTargetInfo { RootPath = root }))
+        {
+            return new RebuildResult(0, new[] { $"'{root}' is a protected system location and cannot be rebuilt." }, DriveLost: false);
+        }
+
         var ledger = OwnedFileLedger.Load(root);
         var removed = 0;
         var forgotten = false;

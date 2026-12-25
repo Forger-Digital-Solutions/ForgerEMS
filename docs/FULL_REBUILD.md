@@ -60,8 +60,11 @@ window, unplug any other drive of the same model and size.
 
 ## Linux
 
-The Linux app has **Add layout**, **Download missing** and **Rebuild toolkit**. It cannot erase or
-format drives, and it does not replace outdated downloads.
+The Linux app has **Add layout** (Mode A), **Download missing**, **Update toolkit** (Mode B:
+replaces outdated ForgerEMS-owned downloads after SHA-256 verification, moves user-owned conflicts
+to `_forgerems/kept-files`, clears unfinished downloads/temporary files, and rotates old ForgerEMS
+logs), and **Rebuild toolkit** (Mode C1, with an optional toggle to also remove ledger-verified
+downloads). It cannot erase or format physical drives (Mode C2 is Windows-only).
 
 ## What has and has not been tested
 

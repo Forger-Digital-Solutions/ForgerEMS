@@ -95,6 +95,7 @@ public sealed class ToolkitPage : PageViewModel
     private string _operationText = string.Empty;
     private string _filter = string.Empty;
     private bool _onlyMissing;
+    private bool _includeDownloadsInRebuild;
     private ToolkitRow? _selectedRow;
 
     public ToolkitPage(AppContextViewModel app)
@@ -118,6 +119,7 @@ public sealed class ToolkitPage : PageViewModel
         FullVerifyCommand = new AsyncCommand(() => InspectAsync(fullVerify: true), app.Report, () => CanRun);
         BuildCommand = new AsyncCommand(BuildAsync, app.Report, () => CanRun);
         DownloadCommand = new AsyncCommand(DownloadAsync, app.Report, () => CanRun && app.Services.Downloader is not null);
+        UpdateCommand = new AsyncCommand(UpdateToolkitAsync, app.Report, () => CanRun && app.Services.Downloader is not null);
         RebuildCommand = new AsyncCommand(RebuildAsync, app.Report, () => CanRun);
         OpenVendorCommand = new AsyncCommand(() => app.OpenAsync(SelectedRow!.Item.Url), app.Report, () => SelectedRow is not null);
         CancelCommand = new Command(() => _operation?.Cancel(), () => IsBusy);
@@ -132,9 +134,16 @@ public sealed class ToolkitPage : PageViewModel
     public AsyncCommand FullVerifyCommand { get; }
     public AsyncCommand BuildCommand { get; }
     public AsyncCommand DownloadCommand { get; }
+    public AsyncCommand UpdateCommand { get; }
     public AsyncCommand RebuildCommand { get; }
     public AsyncCommand OpenVendorCommand { get; }
     public Command CancelCommand { get; }
+
+    public bool IncludeDownloadsInRebuild
+    {
+        get => _includeDownloadsInRebuild;
+        set => SetProperty(ref _includeDownloadsInRebuild, value);
+    }
 
     public ObservableCollection<CategoryOption> Categories { get; } = new();
     public ObservableCollection<ToolkitRow> Rows { get; } = new();
@@ -145,7 +154,7 @@ public sealed class ToolkitPage : PageViewModel
     public string FolderHint =>
         Folder.Length == 0 ? "Choose a mounted USB drive or any folder to stage a toolkit."
         : !Directory.Exists(Folder) ? "This folder is not available. Reconnect the drive or choose another."
-        : "ForgerEMS adds files here. Only a rebuild removes any, and only ones it wrote. It never formats.";
+        : "Your own files are kept. Updates replace only outdated ForgerEMS downloads (moving conflicts to _forgerems/kept-files), rebuilds remove only files ForgerEMS wrote, and Linux never formats drives.";
 
     private bool CanRun => !IsBusy && HasFolder && App.Services.Manifest is not null;
 
@@ -307,8 +316,32 @@ public sealed class ToolkitPage : PageViewModel
         FullVerifyCommand.Refresh();
         BuildCommand.Refresh();
         DownloadCommand.Refresh();
+        UpdateCommand.Refresh();
         RebuildCommand.Refresh();
         CancelCommand.Refresh();
+    }
+
+    private bool ValidateSafeTargetRoot(string root)
+    {
+        if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+        {
+            App.Log.Error("The toolkit folder is not available. Reconnect the drive or choose another folder.");
+            return false;
+        }
+
+        if (UsbTargetSafety.IsProtectedUnixMountPoint(root))
+        {
+            App.Log.Error($"{root} is part of the running system and cannot be a toolkit folder.");
+            return false;
+        }
+
+        if (UsbTargetSafety.IsLinkOrReparsePoint(root))
+        {
+            App.Log.Error($"{root} is a symbolic link. Select the actual mounted drive folder instead.");
+            return false;
+        }
+
+        return true;
     }
 
     private async Task ChooseFolderAsync()
@@ -327,6 +360,12 @@ public sealed class ToolkitPage : PageViewModel
         if (UsbTargetSafety.IsProtectedUnixMountPoint(chosen))
         {
             App.Log.Error($"{chosen} is part of the running system and cannot be a toolkit folder.");
+            return;
+        }
+
+        if (UsbTargetSafety.IsLinkOrReparsePoint(chosen))
+        {
+            App.Log.Error($"{chosen} is a symbolic link. Select the actual mounted drive folder instead.");
             return;
         }
 
@@ -364,6 +403,11 @@ public sealed class ToolkitPage : PageViewModel
     private async Task BuildAsync()
     {
         var root = Folder;
+        if (!ValidateSafeTargetRoot(root))
+        {
+            return;
+        }
+
         var categories = SelectedCategories;
         var confirmed = await App.ConfirmAsync(
             "Add the toolkit layout?",
@@ -397,17 +441,26 @@ public sealed class ToolkitPage : PageViewModel
     private async Task RebuildAsync()
     {
         var root = Folder;
+        if (!ValidateSafeTargetRoot(root))
+        {
+            return;
+        }
+
         var categories = SelectedCategories;
+        var includeDownloads = IncludeDownloadsInRebuild;
         var manifest = App.Services.Manifest!;
-        var plan = await Task.Run(() => ToolkitRebuild.Plan(root, manifest));
+        var plan = await Task.Run(() => ToolkitRebuild.Plan(root, manifest, includeDownloads));
         var listed = string.Join("\n", plan.Items.Take(6).Select(i => i.RelativePath));
         var more = plan.Items.Count > 6 ? $"\nand {plan.Items.Count - 6} more" : string.Empty;
+        var downloadsNote = includeDownloads
+            ? "\n\nLedger-verified downloads written by ForgerEMS are included in this removal. Your own files and modified files stay."
+            : "\n\nYour own files, and the tools and ISOs already downloaded, stay.";
         var confirmed = await App.ConfirmAsync(
             "Rebuild the toolkit?",
             (plan.Items.Count == 0
                 ? $"Nothing ForgerEMS wrote was found to remove in:\n{root}\n\nThe layout will be added again."
                 : $"{plan.Items.Count} files that ForgerEMS wrote will be removed and written again in:\n{root}\n\n{listed}{more}") +
-            "\n\nYour own files, and the tools and ISOs already downloaded, stay.",
+            downloadsNote,
             "Rebuild");
         if (!confirmed)
         {
@@ -452,6 +505,11 @@ public sealed class ToolkitPage : PageViewModel
     private async Task DownloadAsync()
     {
         var root = Folder;
+        if (!ValidateSafeTargetRoot(root))
+        {
+            return;
+        }
+
         var categories = SelectedCategories;
         var missing = App.Services.Manifest!.Items
             .Where(i => i.Kind == ToolkitItemKind.ManagedFile && categories.Contains(i.CategoryId))
@@ -505,6 +563,95 @@ public sealed class ToolkitPage : PageViewModel
         catch (OperationCanceledException)
         {
             App.Log.Info($"Downloads cancelled after {done} of {missing.Count}.");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        await InspectAsync(fullVerify: false);
+    }
+
+    /// <summary>Mode B — Updates outdated ForgerEMS-owned downloads, preserves user files, cleans temp files and rotates ForgerEMS logs.</summary>
+    private async Task UpdateToolkitAsync()
+    {
+        var root = Folder;
+        if (!ValidateSafeTargetRoot(root))
+        {
+            return;
+        }
+
+        var categories = SelectedCategories;
+        var managedItems = App.Services.Manifest!.Items
+            .Where(i => i.Kind == ToolkitItemKind.ManagedFile && categories.Contains(i.CategoryId))
+            .ToList();
+        if (managedItems.Count == 0)
+        {
+            App.Log.Info("No managed downloads are included in the selected categories.");
+            return;
+        }
+
+        var confirmed = await App.ConfirmAsync(
+            $"Update toolkit ({managedItems.Count} managed {(managedItems.Count == 1 ? "item" : "items")})?",
+            $"ForgerEMS will check official sources for updates, verify SHA-256 checksums before replacing ForgerEMS-owned files, " +
+            $"clear unfinished downloads and rotate old ForgerEMS logs in:\n{root}\n\n" +
+            "Your own files are preserved. If a non-ForgerEMS file sits at a download path, it is moved aside to _forgerems/kept-files instead of overwritten.",
+            "Update toolkit");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        using var operation = Begin("Updating toolkit");
+        var done = 0;
+        var updated = 0;
+        var failed = 0;
+        try
+        {
+            var maintenance = await Task.Run(() => ToolkitMaintenance.CleanTemporaryFilesAndRotateLogs(root), operation.Token);
+            foreach (var warning in maintenance.Warnings)
+            {
+                App.Log.Warning(warning);
+            }
+
+            if (maintenance.TempItemsRemoved > 0 || maintenance.OldLogsRemoved > 0)
+            {
+                App.Log.Info($"Cleaned {maintenance.TempItemsRemoved} temporary file(s) and rotated {maintenance.OldLogsRemoved} old log(s).");
+            }
+
+            foreach (var item in managedItems)
+            {
+                operation.Token.ThrowIfCancellationRequested();
+                Progress = 100.0 * done / managedItems.Count;
+                OperationText = $"Checking {item.Name} ({done + 1} of {managedItems.Count})";
+                var report = await Task.Run(() =>
+                    App.Services.Downloader!.DownloadAsync(item, root, updateExisting: true, operation.Token));
+                done++;
+                switch (report.Outcome)
+                {
+                    case ManagedDownloadOutcome.Downloaded:
+                        updated++;
+                        App.Log.Success($"{item.Name}: {report.Detail}");
+                        break;
+                    case ManagedDownloadOutcome.AlreadyPresent:
+                        App.Log.Info($"{item.Name}: {report.Detail}");
+                        break;
+                    case ManagedDownloadOutcome.Failed:
+                        failed++;
+                        App.Log.Error($"{item.Name}: {report.Detail}");
+                        break;
+                    default:
+                        App.Log.Warning($"{item.Name}: {report.Detail}");
+                        break;
+                }
+            }
+
+            App.Log.Add($"Toolkit update finished. {updated} updated, {failed} failed.",
+                failed == 0 ? LogSeverity.Success : LogSeverity.Warning);
+        }
+        catch (OperationCanceledException)
+        {
+            App.Log.Info($"Toolkit update cancelled after {done} of {managedItems.Count}.");
         }
         finally
         {

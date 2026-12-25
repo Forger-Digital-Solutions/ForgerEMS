@@ -16,8 +16,10 @@ param(
     [switch]$Erase,
     [int]$DiskNumber = -1,
     [string]$UniqueId = "",
+    [string]$SerialNumber = "",
     [long]$SizeBytes = 0,
     [string]$Confirmation = "",
+    [string]$ApplicationDrive = "",
     [ValidatePattern('^[A-Za-z0-9_\-]{1,11}$')]
     [string]$Label = "FORGEREMS",
     [string]$ResultPath = ""
@@ -79,6 +81,11 @@ function Get-EraseBlockReason {
         return "ForgerEMS is running from this disk. Start it from the computer to erase this drive."
     }
 
+    $appLetter = ([string]$ApplicationDrive).Trim().TrimEnd('\', ':')
+    if ($appLetter.Length -eq 1 -and $letters -contains $appLetter) {
+        return "ForgerEMS is running from this disk. Start it from the computer to erase this drive."
+    }
+
     if ($Disk.isReadOnly) { return "This disk is write-protected." }
     if ($Disk.sizeBytes -lt 1GB) { return "This disk is smaller than 1 GB." }
 
@@ -128,7 +135,9 @@ try {
         throw "There is no disk $DiskNumber now. Nothing was erased."
     }
 
-    if ($disk.uniqueId -ne $UniqueId -or $disk.sizeBytes -ne $SizeBytes) {
+    $serialMismatch = (-not [string]::IsNullOrWhiteSpace($SerialNumber)) -and
+                      (-not [string]::Equals($disk.serialNumber, $SerialNumber.Trim(), [System.StringComparison]::OrdinalIgnoreCase))
+    if ($disk.uniqueId -ne $UniqueId -or $disk.sizeBytes -ne $SizeBytes -or $serialMismatch) {
         throw "Disk $DiskNumber is not the one that was confirmed. Nothing was erased."
     }
 
@@ -157,7 +166,21 @@ try {
     $partition = New-Partition -DiskNumber $DiskNumber -UseMaximumSize
     $null = Format-Volume -Partition $partition -FileSystem exFAT -NewFileSystemLabel $Label -Confirm:$false -Force
     $partition | Add-PartitionAccessPath -AssignDriveLetter
-    $letter = [string](Get-Partition -DiskNumber $DiskNumber -PartitionNumber $partition.PartitionNumber).DriveLetter
+
+    $letter = ""
+    for ($attempt = 0; $attempt -lt 10; $attempt++) {
+        $refreshed = Get-Partition -DiskNumber $DiskNumber -PartitionNumber $partition.PartitionNumber -ErrorAction SilentlyContinue
+        if ($refreshed -and [int][char]$refreshed.DriveLetter -ne 0) {
+            $letter = [string]$refreshed.DriveLetter
+            break
+        }
+
+        Start-Sleep -Milliseconds 500
+    }
+
+    if ([string]::IsNullOrWhiteSpace($letter)) {
+        throw "The drive was formatted, but Windows did not assign a drive letter. Reconnect the drive or assign a letter in Disk Management, then run Setup USB."
+    }
 
     Write-DiskResult -Value ([pscustomobject]@{ ok = $true; driveLetter = $letter; message = "" })
 }
