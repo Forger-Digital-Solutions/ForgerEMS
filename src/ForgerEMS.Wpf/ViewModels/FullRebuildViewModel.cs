@@ -32,6 +32,9 @@ public interface IFullRebuildOperations
     Task SetupToolkitAsync(string root);
     bool Confirm(string title, string message);
 
+    /// <summary>Verifies that the Mode C1 target volume has not been swapped since it was selected.</summary>
+    bool VerifyTargetUnchanged(string root) => true;
+
     /// <summary>Starts ForgerEMS again as administrator and closes this one.</summary>
     void RestartAsAdministrator();
 }
@@ -146,10 +149,16 @@ public sealed class FullRebuildViewModel : ObservableObject
         get => _busy;
         private set
         {
-            SetProperty(ref _busy, value);
+            if (SetProperty(ref _busy, value))
+            {
+                OnPropertyChanged(nameof(IsNotBusy));
+            }
+
             Refresh();
         }
     }
+
+    public bool IsNotBusy => !IsBusy;
 
     public bool WaitingForVentoy
     {
@@ -253,6 +262,12 @@ public sealed class FullRebuildViewModel : ObservableObject
 
         await RunAsync(async () =>
         {
+            if (!_operations.VerifyTargetUnchanged(TargetRoot!))
+            {
+                Status = "The drive has changed or been removed. Nothing was changed. Refresh USB targets and try again.";
+                return;
+            }
+
             Status = "Removing ForgerEMS files…";
             var result = await _operations.ApplyRebuildAsync(TargetRoot!, plan);
             ClearPlan();
@@ -346,12 +361,20 @@ public sealed class FullRebuildViewModel : ObservableObject
         var confirmed = _selectedDisk!;
         await RunAsync(async () =>
         {
-            var matches = (await _operations.ListDisksAsync()).Where(d => IsUsb(d) && d.SizeBytes == confirmed.SizeBytes &&
-                d.UniqueId.Equals(confirmed.UniqueId, StringComparison.OrdinalIgnoreCase)).ToList();
-            var data = matches.Count == 1
-                ? matches[0].Volumes.FirstOrDefault(v =>
-                    v.Label.Equals("Ventoy", StringComparison.OrdinalIgnoreCase) && v.Letter.Length == 1)
-                : null;
+            var allDisks = await _operations.ListDisksAsync();
+            var matches = allDisks.Where(d => IsUsb(d) && d.SizeBytes == confirmed.SizeBytes &&
+                d.UniqueId.Equals(confirmed.UniqueId, StringComparison.OrdinalIgnoreCase) &&
+                d.SerialNumber.Equals(confirmed.SerialNumber, StringComparison.OrdinalIgnoreCase)).ToList();
+            var matched = matches.Count == 1 ? matches[0] : null;
+            if (matched is not null &&
+                DiskErase.GetBlockReason(matched, allDisks, _operations.SystemDrive, _operations.ApplicationPath, _operations.RequiredToolkitBytes) is { } blockReason)
+            {
+                Status = $"{blockReason} Nothing else was done.";
+                return;
+            }
+
+            var data = matched?.Volumes.FirstOrDefault(v =>
+                v.Label.Equals("Ventoy", StringComparison.OrdinalIgnoreCase) && v.Letter.Length == 1);
             if (data is null)
             {
                 Status = "Ventoy has not been installed on the drive you confirmed, so nothing else was done. " +

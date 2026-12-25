@@ -141,12 +141,13 @@ public sealed class UpdateToolkitAndSupportBundleTests
     }
 
     [Fact]
-    public void ToolkitMaintenance_CleansTempFilesAndRotatesOwnLogsOnly()
+    public void ToolkitMaintenance_CleansTempFilesValidatorSamplesAndRotatesOwnLogsOnly()
     {
         using var drive = new TempFolder();
         drive.Write(".forgerems-benchmark-123.tmp", "tmp");
         drive.Write("_downloads/partial.download", "half");
         drive.Write("_downloads/staging-abc/part.bin", "half");
+        drive.Write(".forgerems-drive-validator/sample-0001.bin", "sample");
         drive.Write("_logs/user-notes.log", "keep me");
         drive.Write("_reports/customer-report.pdf", "keep report");
 
@@ -157,8 +158,9 @@ public sealed class UpdateToolkitAndSupportBundleTests
 
         var result = ToolkitMaintenance.CleanTemporaryFilesAndRotateLogs(drive.Path, keepLogs: 10);
 
-        Assert.Equal(3, result.TempItemsRemoved);
+        Assert.Equal(4, result.TempItemsRemoved);
         Assert.Equal(5, result.OldLogsRemoved);
+        Assert.False(File.Exists(Path.Combine(drive.Path, ".forgerems-drive-validator", "sample-0001.bin")));
         Assert.Equal(10, Directory.GetFiles(Path.Combine(drive.Path, "_forgerems", "logs"), "update_*.log").Length);
         Assert.True(File.Exists(Path.Combine(drive.Path, "_forgerems", "logs", "update_20260124_120000.log")));
         Assert.False(File.Exists(Path.Combine(drive.Path, "_forgerems", "logs", "update_20260110_120000.log")));
@@ -166,8 +168,22 @@ public sealed class UpdateToolkitAndSupportBundleTests
         Assert.Equal("keep report", File.ReadAllText(Path.Combine(drive.Path, "_reports", "customer-report.pdf")));
     }
 
+    [LinuxFact]
+    public void OwnedFileLedger_RefusesRecordingSymlinkTarget()
+    {
+        using var drive = new TempFolder();
+        using var outside = new TempFolder();
+        var realFile = outside.Write("secret.iso", "abc");
+        var linkedFile = Path.Combine(drive.Path, "ISO", "Tools", "tool.iso");
+        Directory.CreateDirectory(Path.GetDirectoryName(linkedFile)!);
+        File.CreateSymbolicLink(linkedFile, realFile);
+
+        var ledger = OwnedFileLedger.Load(drive.Path);
+        Assert.Throws<IOException>(() => ledger.Record("ISO/Tools/tool.iso", linkedFile, Sha256Hex(Encoding.UTF8.GetBytes("abc"))));
+    }
+
     [Fact]
-    public void SupportBundleExporter_CreatesRedactedZip()
+    public void SupportBundleExporter_CreatesRedactedZip_HandlesRapidCalls_AndRedactsExpandedSecrets()
     {
         using var home = new TempFolder();
         var paths = new LinuxPaths(environment: _ => null, home: home.Path);
@@ -178,15 +194,28 @@ public sealed class UpdateToolkitAndSupportBundleTests
         var fakeHost = Environment.MachineName;
         var userHome = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         File.WriteAllText(paths.LogFile,
-            $"User {fakeUser} on {fakeHost} at {userHome}/secret-project\nAuthorization: Bearer supersecretvalue123456\napi_key=mysecretkey987654\nsk-1234567890abcdef");
+            $"User {fakeUser} on {fakeHost} at {userHome}/secret-project\n" +
+            "Contact: tech@example.org\n" +
+            "Serial: SN-99887766\n" +
+            "Authorization: Bearer supersecretvalue123456\n" +
+            "Authorization: Basic dXNlcjpwYXNzMTIzNDU=\n" +
+            "https://example.org/dl?token=querysecret123&ok=1\n" +
+            "api_key=mysecretkey987654\n" +
+            "sk-ant-1234567890abcdef\n" +
+            "AIzaSyD123456789012345678901234567\n" +
+            "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEF\n-----END PRIVATE KEY-----");
         File.WriteAllText(paths.PreferencesFile, $"{{\"ToolkitFolder\":\"{userHome}/usb\"}}");
 
-        var result = SupportBundleExporter.Export(paths, new SystemInfoReader());
+        var first = SupportBundleExporter.Export(paths, new SystemInfoReader());
+        var second = SupportBundleExporter.Export(paths, new SystemInfoReader());
 
-        Assert.True(result.Succeeded, result.Message);
-        Assert.True(File.Exists(result.BundlePath));
+        Assert.True(first.Succeeded, first.Message);
+        Assert.True(second.Succeeded, second.Message);
+        Assert.NotEqual(first.BundlePath, second.BundlePath);
+        Assert.True(File.Exists(first.BundlePath));
+        Assert.True(File.Exists(second.BundlePath));
 
-        using var zip = ZipFile.OpenRead(result.BundlePath);
+        using var zip = ZipFile.OpenRead(first.BundlePath);
         Assert.NotNull(zip.GetEntry("README.txt"));
         Assert.NotNull(zip.GetEntry("version.txt"));
         Assert.NotNull(zip.GetEntry("system-summary.txt"));
@@ -195,9 +224,34 @@ public sealed class UpdateToolkitAndSupportBundleTests
         using var reader = new StreamReader(logEntry!.Open());
         var redactedLog = reader.ReadToEnd();
         Assert.DoesNotContain("supersecretvalue123456", redactedLog, StringComparison.Ordinal);
+        Assert.DoesNotContain("dXNlcjpwYXNzMTIzNDU=", redactedLog, StringComparison.Ordinal);
+        Assert.DoesNotContain("querysecret123", redactedLog, StringComparison.Ordinal);
         Assert.DoesNotContain("mysecretkey987654", redactedLog, StringComparison.Ordinal);
-        Assert.DoesNotContain("sk-1234567890abcdef", redactedLog, StringComparison.Ordinal);
+        Assert.DoesNotContain("sk-ant-1234567890abcdef", redactedLog, StringComparison.Ordinal);
+        Assert.DoesNotContain("AIzaSyD123456789012345678901234567", redactedLog, StringComparison.Ordinal);
+        Assert.DoesNotContain("tech@example.org", redactedLog, StringComparison.Ordinal);
+        Assert.DoesNotContain("SN-99887766", redactedLog, StringComparison.Ordinal);
+        Assert.DoesNotContain("MIIEvQIBADANBgkqhkiG9w0BAQEF", redactedLog, StringComparison.Ordinal);
         Assert.Contains("<redacted>", redactedLog, StringComparison.Ordinal);
+        Assert.Contains("<email-redacted>", redactedLog, StringComparison.Ordinal);
+        Assert.Contains("<id-redacted>", redactedLog, StringComparison.Ordinal);
+        Assert.Contains("<private-key-redacted>", redactedLog, StringComparison.Ordinal);
+    }
+
+    [LinuxFact]
+    public void SupportBundleExporter_RefusesSymlinkedOutputDirectory()
+    {
+        using var home = new TempFolder();
+        using var outside = new TempFolder();
+        var paths = new LinuxPaths(environment: _ => null, home: home.Path);
+        var linkedOut = Path.Combine(home.Path, "linked-bundles");
+        Directory.CreateSymbolicLink(linkedOut, outside.Path);
+
+        var result = SupportBundleExporter.Export(paths, new SystemInfoReader(), linkedOut);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("symbolic link", result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(Directory.GetFileSystemEntries(outside.Path));
     }
 
     private sealed class StubServer(string releaseJson, byte[] artifact) : HttpMessageHandler

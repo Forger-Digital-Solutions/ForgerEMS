@@ -9,7 +9,7 @@ using VentoyToolkitSetup.Wpf.Services;
 
 namespace ForgerEMS.Linux.ViewModels;
 
-public sealed class MainViewModel : ObservableObject
+public sealed class MainViewModel : ObservableObject, IDisposable
 {
     private readonly TermsConsentStore _consent;
     private PageViewModel _currentPage;
@@ -163,6 +163,17 @@ public sealed class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             App.Report(ex);
+        }
+    }
+
+    public void Dispose()
+    {
+        foreach (var page in Pages)
+        {
+            if (page is IDisposable disposable)
+            {
+                disposable.Dispose();
+            }
         }
     }
 }

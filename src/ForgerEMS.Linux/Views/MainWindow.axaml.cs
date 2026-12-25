@@ -1,11 +1,13 @@
 using System;
 using System.ComponentModel;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using ForgerEMS.Linux.Platform;
 using ForgerEMS.Linux.ViewModels;
 
 namespace ForgerEMS.Linux.Views;
@@ -48,6 +50,9 @@ public partial class MainWindow : Window, IDialogs
 
         Opened += async (_, _) =>
         {
+            FitToWorkingArea();
+            Dispatcher.UIThread.Post(FitToWorkingArea, DispatcherPriority.Loaded);
+
             try
             {
                 await model.StartAsync();
@@ -59,7 +64,61 @@ public partial class MainWindow : Window, IDialogs
 
             _driveWatch.Start();
         };
-        Closed += (_, _) => _driveWatch.Stop();
+        Closed += (_, _) =>
+        {
+            _driveWatch.Stop();
+            model.Dispose();
+        };
+    }
+
+    private void FitToWorkingArea()
+    {
+        var screens = Screens;
+        var screen = screens?.ScreenFromWindow(this) ?? screens?.Primary;
+        if (screen is null && screens is { All.Count: > 0 })
+        {
+            screen = screens.All[0];
+        }
+
+        if (screen is null)
+        {
+            return;
+        }
+
+        var area = screen.WorkingArea is { Width: > 0, Height: > 0 }
+            ? screen.WorkingArea
+            : screen.Bounds;
+        if (area.Width <= 0 || area.Height <= 0)
+        {
+            return;
+        }
+
+        var scaling = Math.Max(DesktopScaling, Math.Max(RenderScaling, screen.Scaling));
+        var fit = WindowBoundsCalculator.FitToWorkingArea(
+            Width,
+            Height,
+            MinWidth,
+            MinHeight,
+            area.X,
+            area.Y,
+            area.Width,
+            area.Height,
+            scaling,
+            Position.X,
+            Position.Y);
+
+        MinWidth = fit.MinWidth;
+        MinHeight = fit.MinHeight;
+        if (fit.Resized)
+        {
+            Width = fit.Width;
+            Height = fit.Height;
+        }
+
+        if (fit.Repositioned)
+        {
+            Position = new PixelPoint(fit.X, fit.Y);
+        }
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

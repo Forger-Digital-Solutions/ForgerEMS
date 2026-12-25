@@ -17,35 +17,60 @@ public sealed record SupportBundleExportResult(bool Succeeded, string BundlePath
 /// </summary>
 public static partial class SupportBundleExporter
 {
-    [GeneratedRegex(@"(?i)(Bearer\s+)[A-Za-z0-9._\-]{12,}", RegexOptions.CultureInvariant)]
-    private static partial Regex BearerTokenPattern();
+    [GeneratedRegex(@"(?i)((?:Bearer|Basic)\s+)[A-Za-z0-9._\-+/=]{8,}", RegexOptions.CultureInvariant)]
+    private static partial Regex AuthHeaderTokenPattern();
 
-    [GeneratedRegex(@"(?i)\b(sk-[A-Za-z0-9]{10,}|gh[pousr]_[A-Za-z0-9]{12,})\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?i)\b(sk-(?:ant-)?[A-Za-z0-9\-_]{10,}|gh[pousr]_[A-Za-z0-9]{12,}|AIza[0-9A-Za-z\-_]{20,}|AKIA[0-9A-Z]{16})\b", RegexOptions.CultureInvariant)]
     private static partial Regex ApiKeyPattern();
 
     [GeneratedRegex(@"(?i)((?:api[_-]?key|token|secret|password)\s*[:=]\s*[""']?)([^""'\s,;]{6,})", RegexOptions.CultureInvariant)]
     private static partial Regex GenericSecretPattern();
+
+    [GeneratedRegex(@"(?i)([?&](?:token|key|api_key|apikey|sig|signature|secret|auth|access_token)=)([^&\s""'<>]+)", RegexOptions.CultureInvariant)]
+    private static partial Regex QuerySecretPattern();
+
+    [GeneratedRegex(@"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b", RegexOptions.CultureInvariant)]
+    private static partial Regex EmailPattern();
+
+    [GeneratedRegex(@"(?i)\b(SERIAL|SERVICE\s*TAG|S/N)([:\s]+)([A-Z0-9][A-Z0-9\-_.]{4,})\b", RegexOptions.CultureInvariant)]
+    private static partial Regex SerialPattern();
+
+    [GeneratedRegex(@"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----", RegexOptions.CultureInvariant)]
+    private static partial Regex PrivateKeyBlockPattern();
 
     public static SupportBundleExportResult Export(
         LinuxPaths paths,
         SystemInfoReader systemInfo,
         string? outputDirectory = null)
     {
+        string? tempPath = null;
         try
         {
             var destinationDir = string.IsNullOrWhiteSpace(outputDirectory)
                 ? Path.Combine(paths.StateDirectory, "support-bundles")
                 : outputDirectory;
+            if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(destinationDir))
+            {
+                return new SupportBundleExportResult(false, string.Empty,
+                    "Could not export support bundle: output folder is a symbolic link.");
+            }
+
             Directory.CreateDirectory(destinationDir);
 
-            var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-            var bundlePath = Path.Combine(destinationDir, $"forgerems-support-linux-{stamp}.zip");
+            var bundlePath = ResolveUniqueBundlePath(destinationDir);
+            tempPath = bundlePath + ".tmp";
+            if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(bundlePath) ||
+                VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(tempPath))
+            {
+                return new SupportBundleExportResult(false, string.Empty,
+                    "Could not export support bundle: target file path is a symbolic link.");
+            }
 
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             var user = Environment.UserName;
             var host = Environment.MachineName;
 
-            using (var archive = ZipFile.Open(bundlePath, ZipArchiveMode.Create))
+            using (var archive = ZipFile.Open(tempPath, ZipArchiveMode.Create))
             {
                 WriteEntry(archive, "README.txt",
                     $"""
@@ -56,7 +81,7 @@ public static partial class SupportBundleExporter
                     Contents:
                     - version.txt: Application version, runtime, and OS summary.
                     - system-summary.txt: Local hardware summary (serial numbers omitted).
-                    - forgerems.log: Application log with home paths, username, hostname, and token patterns redacted.
+                    - forgerems.log: Application log with home paths, username, hostname, emails, serials, and token patterns redacted.
                     - preferences.json: Saved preferences with home paths and username redacted.
 
                     Review the contents before emailing or attaching to an issue report.
@@ -88,16 +113,19 @@ public static partial class SupportBundleExporter
 
                 WriteEntry(archive, "system-summary.txt", Redact(systemText.ToString(), home, user, host));
 
-                if (File.Exists(paths.LogFile))
+                if (File.Exists(paths.LogFile) && !VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(paths.LogFile))
                 {
                     WriteEntry(archive, "forgerems.log", Redact(File.ReadAllText(paths.LogFile), home, user, host));
                 }
 
-                if (File.Exists(paths.PreferencesFile))
+                if (File.Exists(paths.PreferencesFile) && !VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(paths.PreferencesFile))
                 {
                     WriteEntry(archive, "preferences.json", Redact(File.ReadAllText(paths.PreferencesFile), home, user, host));
                 }
             }
+
+            File.Move(tempPath, bundlePath, overwrite: false);
+            tempPath = null;
 
             return new SupportBundleExportResult(
                 true,
@@ -106,8 +134,40 @@ public static partial class SupportBundleExporter
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
+            if (!string.IsNullOrEmpty(tempPath))
+            {
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                    }
+                }
+                catch (Exception cleanupEx) when (cleanupEx is IOException or UnauthorizedAccessException)
+                {
+                    // Best-effort cleanup of incomplete temporary archive.
+                }
+            }
+
             return new SupportBundleExportResult(false, string.Empty, "Could not export support bundle: " + ex.Message);
         }
+    }
+
+    private static string ResolveUniqueBundlePath(string destinationDir)
+    {
+        var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+        for (var attempt = 0; attempt < 1000; attempt++)
+        {
+            var suffix = attempt == 0 ? string.Empty : $"-{attempt}";
+            var candidate = Path.Combine(destinationDir, $"forgerems-support-linux-{stamp}{suffix}.zip");
+            if (!File.Exists(candidate) && !Directory.Exists(candidate) &&
+                !VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return Path.Combine(destinationDir, $"forgerems-support-linux-{stamp}-{Guid.NewGuid():N}.zip");
     }
 
     public static string Redact(string text, string? homePath, string? userName, string? hostName)
@@ -117,7 +177,7 @@ public static partial class SupportBundleExporter
             return string.Empty;
         }
 
-        var result = text;
+        var result = PrivateKeyBlockPattern().Replace(text, "<private-key-redacted>");
         if (!string.IsNullOrWhiteSpace(homePath) && homePath.Length > 1)
         {
             result = result.Replace(homePath.TrimEnd('/'), "~", StringComparison.Ordinal);
@@ -133,9 +193,12 @@ public static partial class SupportBundleExporter
             result = Regex.Replace(result, $@"(?<![A-Za-z0-9]){Regex.Escape(hostName)}(?![A-Za-z0-9])", "<host>", RegexOptions.IgnoreCase);
         }
 
-        result = BearerTokenPattern().Replace(result, "$1<redacted>");
+        result = AuthHeaderTokenPattern().Replace(result, "$1<redacted>");
         result = ApiKeyPattern().Replace(result, "<redacted>");
+        result = QuerySecretPattern().Replace(result, "$1<redacted>");
         result = GenericSecretPattern().Replace(result, "$1<redacted>");
+        result = EmailPattern().Replace(result, "<email-redacted>");
+        result = SerialPattern().Replace(result, "$1$2<id-redacted>");
         return result;
     }
 

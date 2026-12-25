@@ -13,9 +13,9 @@ namespace ForgerEMS.Linux.ViewModels;
 
 public sealed record ValidationChoice(DriveValidationMode Mode, string Name, string Detail);
 
-public sealed class DrivesPage : PageViewModel
+public sealed class DrivesPage : PageViewModel, IDisposable
 {
-    private readonly IDriveValidationService _validation = new DriveValidationService();
+    private readonly DriveValidationService _validation = new();
     private CancellationTokenSource? _operation;
     private bool _isBusy;
     private double _progress;
@@ -210,7 +210,7 @@ public sealed class DrivesPage : PageViewModel
     {
         if (Volume?.MountPoint is { } mountPoint)
         {
-            App.ToolkitFolder = mountPoint;
+            App.SetToolkitVolume(Volume);
             App.Log.Info($"Toolkit folder set to {mountPoint}");
             App.Navigate?.Invoke("Toolkit");
         }
@@ -298,6 +298,7 @@ public sealed class DrivesPage : PageViewModel
         }
         finally
         {
+            ClearOperation(operation);
             IsBusy = false;
         }
     }
@@ -361,13 +362,35 @@ public sealed class DrivesPage : PageViewModel
         }
         finally
         {
+            ClearOperation(operation);
             IsBusy = false;
         }
     }
 
+    public void Dispose()
+    {
+        var active = Interlocked.Exchange(ref _operation, null);
+        if (active is null)
+        {
+            return;
+        }
+
+        try
+        {
+            active.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        active.Dispose();
+    }
+
     private CancellationTokenSource Begin(string text, bool unknownProgress)
     {
-        _operation = new CancellationTokenSource();
+        var next = new CancellationTokenSource();
+        var previous = Interlocked.Exchange(ref _operation, next);
+        previous?.Dispose();
         ResultTitle = string.Empty;
         ResultDetail = string.Empty;
         Progress = 0;
@@ -375,12 +398,16 @@ public sealed class DrivesPage : PageViewModel
         OperationText = text;
         IsBusy = true;
         App.Log.Info($"{text}: {Volume?.DisplayName}");
-        return _operation;
+        return next;
+    }
+
+    private void ClearOperation(CancellationTokenSource operation)
+    {
+        Interlocked.CompareExchange(ref _operation, null, operation);
     }
 
     private void Finish(string title, string detail, StatusKind kind)
     {
-        _operation = null;
         ResultTitle = title;
         ResultDetail = detail;
         ResultKind = kind;

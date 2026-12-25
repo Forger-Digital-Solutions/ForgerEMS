@@ -35,11 +35,11 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:CategoryOption">
-              <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanChange}" Margin="0,0,16,0">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Classes="muted" Text="{Binding CountText}" VerticalAlignment="Center" />
-                </StackPanel>
+              <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanChange}" Margin="0,0,16,0" HorizontalAlignment="Stretch">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding CountText}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
               </CheckBox>
             </DataTemplate>
           </ItemsControl.ItemTemplate>

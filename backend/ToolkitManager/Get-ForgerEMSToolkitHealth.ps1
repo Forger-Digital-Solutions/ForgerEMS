@@ -107,12 +107,12 @@ function Test-IsReparsePoint {
     try {
         $full = [IO.Path]::GetFullPath($Path).TrimEnd('\')
         $root = ([IO.Path]::GetPathRoot($full)).TrimEnd('\')
-        if ($full -eq $root -or -not (Test-Path -LiteralPath $full)) {
+        if ($full -eq $root) {
             return $false
         }
 
-        $item = Get-Item -LiteralPath $full -Force -ErrorAction Stop
-        return [bool]($item.Attributes -band [IO.FileAttributes]::ReparsePoint)
+        $attrs = [IO.File]::GetAttributes($full)
+        return [bool]($attrs -band [IO.FileAttributes]::ReparsePoint)
     }
     catch {
         return $false

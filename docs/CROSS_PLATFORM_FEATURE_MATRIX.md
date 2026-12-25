@@ -1,6 +1,6 @@
 # Cross-platform feature matrix
 
-State of branch `claude/charming-heisenberg-pvt4dl` on 2026-12-24.
+State of v1.4.0 Full Rebuild & Linux Parity stack on 2026-12-25.
 
 ## How to read this
 
@@ -48,7 +48,7 @@ and passes its tests. It does not mean it was re-verified on real Windows.
 | Deep Sensor Mode (LibreHardwareMonitor) | Full, not tested | Unsupported | U | Linux shows only what the kernel exposes. |
 | USB port mapping | Full, not tested | Unsupported | U, S (window) | |
 | Dr. Forge intake | Full (needs the CLI) | Unsupported | U | The CLI is a Windows package. |
-| Support bundle export | Full | Full (redacted ZIP) | U, S | Linux exports a local ZIP under `~/.local/state/forgerems/support-bundles/` redacting home paths, username, hostname, and secret/token patterns. |
+| Support bundle export | Full | Full (redacted ZIP) | U, S | Linux exports a collision-safe, atomically written local ZIP under `~/.local/state/forgerems/support-bundles/` redacting home paths, username, hostname, emails, serials, private keys, and auth/token patterns. |
 | Update check | Full | Differs | U | Linux opens the release page; no in-app download. |
 | Activity log | Full | Full | S | |
 | Settings and legal documents | Full | Differs | U, S | Linux has its own About, FAQ, Privacy and notices. |

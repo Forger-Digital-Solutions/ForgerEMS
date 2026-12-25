@@ -324,6 +324,30 @@ function Resolve-ForgerEMSUsbRawLogDirectory {
 # The drive belongs to its owner. ForgerEMS records what it downloads, and replaces a file without
 # keeping it only when the record shows ForgerEMS put that exact content there.
 
+function Test-ForgerIsReparsePoint {
+    param([Parameter(Mandatory)][string]$Path)
+
+    try {
+        $full = [IO.Path]::GetFullPath($Path).TrimEnd('\')
+        $root = ([IO.Path]::GetPathRoot($full)).TrimEnd('\')
+        if ($full -eq $root) {
+            return $false
+        }
+
+        $attrs = [IO.File]::GetAttributes($full)
+        return [bool]($attrs -band [IO.FileAttributes]::ReparsePoint)
+    }
+    catch {
+        return $false
+    }
+}
+
+function Get-ForgerOwnedFileKey {
+    param([Parameter(Mandatory)][string]$RelativePath)
+
+    return (($RelativePath -replace '\\', '/').Trim('/'))
+}
+
 function Get-ForgerOwnedFileListPath {
     param([Parameter(Mandatory)][string]$Root)
 
@@ -334,12 +358,21 @@ function Read-ForgerOwnedFiles {
     param([Parameter(Mandatory)][string]$Root)
 
     $files = @{}
+    $forgerDir = Join-Path $Root "_forgerems"
+    $metaDir = Join-Path $forgerDir "metadata"
     $path = Get-ForgerOwnedFileListPath -Root $Root
+    if ((Test-ForgerIsReparsePoint -Path $Root) -or
+        (Test-ForgerIsReparsePoint -Path $forgerDir) -or
+        (Test-ForgerIsReparsePoint -Path $metaDir) -or
+        (Test-ForgerIsReparsePoint -Path $path)) {
+        return $files
+    }
+
     if (Test-Path -LiteralPath $path -PathType Leaf) {
         try {
             $document = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
             foreach ($property in $document.files.PSObject.Properties) {
-                $files[$property.Name] = $property.Value
+                $files[(Get-ForgerOwnedFileKey -RelativePath $property.Name)] = $property.Value
             }
         }
         catch {
@@ -358,7 +391,11 @@ function Test-ForgerOwnedFile {
         [Parameter(Mandatory)][string]$Path
     )
 
-    $entry = (Read-ForgerOwnedFiles -Root $Root)[($RelativePath -replace '\\', '/')]
+    if (Test-ForgerIsReparsePoint -Path $Path) {
+        return $false
+    }
+
+    $entry = (Read-ForgerOwnedFiles -Root $Root)[(Get-ForgerOwnedFileKey -RelativePath $RelativePath)]
     if (-not $entry -or (Get-Item -LiteralPath $Path -Force).Length -ne [long]$entry.size) {
         return $false
     }
@@ -373,15 +410,23 @@ function Add-ForgerOwnedFile {
         [Parameter(Mandatory)][string]$Path
     )
 
+    $forgerDir = Join-Path $Root "_forgerems"
+    $metaDir = Join-Path $forgerDir "metadata"
+    $list = Get-ForgerOwnedFileListPath -Root $Root
+    $temporary = "$list.tmp"
+    foreach ($candidate in $Root, $forgerDir, $metaDir, $list, $temporary, $Path) {
+        if (Test-ForgerIsReparsePoint -Path $candidate) {
+            throw "'$candidate' is a link to another place. ForgerEMS does not write through links."
+        }
+    }
+
     $files = Read-ForgerOwnedFiles -Root $Root
-    $files[($RelativePath -replace '\\', '/')] = [pscustomobject]@{
+    $files[(Get-ForgerOwnedFileKey -RelativePath $RelativePath)] = [pscustomobject]@{
         sha256 = ([string](Get-ForgerSha256 -LiteralPath $Path)).ToLowerInvariant()
         size   = [long](Get-Item -LiteralPath $Path -Force).Length
     }
 
-    $list = Get-ForgerOwnedFileListPath -Root $Root
-    New-Item -ItemType Directory -Path (Split-Path -Parent $list) -Force | Out-Null
-    $temporary = "$list.tmp"
+    New-Item -ItemType Directory -Path $metaDir -Force | Out-Null
     [IO.File]::WriteAllText($temporary, (ConvertTo-Json -InputObject @{ version = 1; files = $files } -Depth 5))
     Move-Item -LiteralPath $temporary -Destination $list -Force
 }
@@ -394,12 +439,25 @@ function Move-ForgerFileAside {
         [Parameter(Mandatory)][string]$Path
     )
 
-    $kept = Join-Path (Join-Path (Join-Path $Root "_forgerems") "kept-files") $RelativePath
+    $forgerDir = Join-Path $Root "_forgerems"
+    $keptRoot = Join-Path $forgerDir "kept-files"
+    foreach ($candidate in $Root, $forgerDir, $keptRoot, $Path) {
+        if (Test-ForgerIsReparsePoint -Path $candidate) {
+            throw "'$candidate' is a link to another place. ForgerEMS does not move files through links."
+        }
+    }
+
+    $normalizedRel = ($RelativePath -replace '/', '\').TrimStart('\')
+    $kept = Join-Path $keptRoot $normalizedRel
     $folder = Split-Path -Parent $kept
     $number = 1
-    while (Test-Path -LiteralPath $kept) {
-        $kept = Join-Path $folder ("{0} ({1}){2}" -f [IO.Path]::GetFileNameWithoutExtension($RelativePath), $number, [IO.Path]::GetExtension($RelativePath))
+    while ((Test-Path -LiteralPath $kept) -or (Test-ForgerIsReparsePoint -Path $kept)) {
+        $kept = Join-Path $folder ("{0} ({1}){2}" -f [IO.Path]::GetFileNameWithoutExtension($normalizedRel), $number, [IO.Path]::GetExtension($normalizedRel))
         $number++
+    }
+
+    if (Test-ForgerIsReparsePoint -Path $folder) {
+        throw "'$folder' is a link to another place. ForgerEMS does not move files through links."
     }
 
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
@@ -410,6 +468,10 @@ function Move-ForgerFileAside {
 # True when there is nothing there, or only the two-line shortcut ForgerEMS writes.
 function Test-ForgerMayWriteShortcut {
     param([Parameter(Mandatory)][string]$Path)
+
+    if (Test-ForgerIsReparsePoint -Path $Path) {
+        return $false
+    }
 
     if (-not (Test-Path -LiteralPath $Path)) {
         return $true

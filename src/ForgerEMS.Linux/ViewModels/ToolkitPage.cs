@@ -86,7 +86,7 @@ public sealed class ToolkitRow
     };
 }
 
-public sealed class ToolkitPage : PageViewModel
+public sealed class ToolkitPage : PageViewModel, IDisposable
 {
     private CancellationTokenSource? _operation;
     private ToolkitHealthReport? _report;
@@ -396,8 +396,57 @@ public sealed class ToolkitPage : PageViewModel
         }
         finally
         {
+            ClearOperation(operation);
             IsBusy = false;
         }
+    }
+
+    private async Task<bool> VerifyTargetReadyForWriteAsync(string root, CancellationToken cancellationToken)
+    {
+        if (!ValidateSafeTargetRoot(root))
+        {
+            return false;
+        }
+
+        var expected = App.ToolkitVolume;
+        if (expected is null || !string.Equals(expected.MountPoint, root, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var scan = await App.Services.Drives.ScanAsync(cancellationToken);
+        if (scan.Error is not null)
+        {
+            App.Log.Error("Could not re-check connected drives before writing. Refresh the drive list and try again.");
+            return false;
+        }
+
+        var live = scan.Volumes.FirstOrDefault(v =>
+            string.Equals(v.MountPoint, expected.MountPoint, StringComparison.Ordinal));
+        if (live is null)
+        {
+            App.Log.Error($"The USB drive at {root} is no longer mounted. Reconnect it, refresh drives, and select it again.");
+            return false;
+        }
+
+        var reason = UsbTargetSafety.GetChangedDriveReason(expected.ToTarget(), live.Label, live.SizeBytes, live.Uuid);
+        if (reason is not null ||
+            !string.Equals(live.DevicePath, expected.DevicePath, StringComparison.Ordinal) ||
+            (!string.IsNullOrWhiteSpace(expected.Serial) &&
+             !string.IsNullOrWhiteSpace(live.Serial) &&
+             !string.Equals(live.Serial, expected.Serial, StringComparison.OrdinalIgnoreCase)))
+        {
+            App.Log.Error($"The USB drive mounted at {root} is not the one that was selected. Refresh the drive list and select it again.");
+            return false;
+        }
+
+        if (live.IsReadOnly)
+        {
+            App.Log.Error($"The USB drive at {root} is read-only and cannot be modified.");
+            return false;
+        }
+
+        return true;
     }
 
     private async Task BuildAsync()
@@ -419,8 +468,14 @@ public sealed class ToolkitPage : PageViewModel
         }
 
         using var operation = Begin("Adding folders and shortcuts");
+        var completed = false;
         try
         {
+            if (!await VerifyTargetReadyForWriteAsync(root, operation.Token))
+            {
+                return;
+            }
+
             var result = await Task.Run(() => ToolkitBuilder.BuildLayout(App.Services.Manifest!, root, categories, operation.Token));
             foreach (var error in result.Errors)
             {
@@ -428,13 +483,18 @@ public sealed class ToolkitPage : PageViewModel
             }
 
             App.Log.Success($"Added {result.FoldersCreated} folders, {result.ReadmesWritten} notes and {result.ShortcutsWritten} shortcuts.");
+            completed = true;
         }
         finally
         {
+            ClearOperation(operation);
             IsBusy = false;
         }
 
-        await InspectAsync(fullVerify: false);
+        if (completed)
+        {
+            await InspectAsync(fullVerify: false);
+        }
     }
 
     /// <summary>Removes what ForgerEMS can show it wrote, then adds the layout again.</summary>
@@ -468,8 +528,14 @@ public sealed class ToolkitPage : PageViewModel
         }
 
         using var operation = Begin("Rebuilding the toolkit");
+        var completed = false;
         try
         {
+            if (!await VerifyTargetReadyForWriteAsync(root, operation.Token))
+            {
+                return;
+            }
+
             var removal = await Task.Run(() => ToolkitRebuild.Apply(root, plan, operation.Token));
             foreach (var problem in plan.Problems.Concat(removal.Failed))
             {
@@ -489,6 +555,7 @@ public sealed class ToolkitPage : PageViewModel
             }
 
             App.Log.Success($"Rebuilt: removed {removal.Removed} files, added {result.ReadmesWritten} notes and {result.ShortcutsWritten} shortcuts.");
+            completed = true;
         }
         catch (OperationCanceledException)
         {
@@ -496,10 +563,14 @@ public sealed class ToolkitPage : PageViewModel
         }
         finally
         {
+            ClearOperation(operation);
             IsBusy = false;
         }
 
-        await InspectAsync(fullVerify: false);
+        if (completed)
+        {
+            await InspectAsync(fullVerify: false);
+        }
     }
 
     private async Task DownloadAsync()
@@ -534,8 +605,14 @@ public sealed class ToolkitPage : PageViewModel
         using var operation = Begin("Downloading");
         var done = 0;
         var failed = 0;
+        var completed = false;
         try
         {
+            if (!await VerifyTargetReadyForWriteAsync(root, operation.Token))
+            {
+                return;
+            }
+
             foreach (var item in missing)
             {
                 operation.Token.ThrowIfCancellationRequested();
@@ -559,6 +636,7 @@ public sealed class ToolkitPage : PageViewModel
             }
 
             App.Log.Add($"Downloads finished. {failed} failed.", failed == 0 ? LogSeverity.Success : LogSeverity.Warning);
+            completed = true;
         }
         catch (OperationCanceledException)
         {
@@ -566,10 +644,14 @@ public sealed class ToolkitPage : PageViewModel
         }
         finally
         {
+            ClearOperation(operation);
             IsBusy = false;
         }
 
-        await InspectAsync(fullVerify: false);
+        if (completed)
+        {
+            await InspectAsync(fullVerify: false);
+        }
     }
 
     /// <summary>Mode B — Updates outdated ForgerEMS-owned downloads, preserves user files, cleans temp files and rotates ForgerEMS logs.</summary>
@@ -606,8 +688,14 @@ public sealed class ToolkitPage : PageViewModel
         var done = 0;
         var updated = 0;
         var failed = 0;
+        var completed = false;
         try
         {
+            if (!await VerifyTargetReadyForWriteAsync(root, operation.Token))
+            {
+                return;
+            }
+
             var maintenance = await Task.Run(() => ToolkitMaintenance.CleanTemporaryFilesAndRotateLogs(root), operation.Token);
             foreach (var warning in maintenance.Warnings)
             {
@@ -648,6 +736,7 @@ public sealed class ToolkitPage : PageViewModel
 
             App.Log.Add($"Toolkit update finished. {updated} updated, {failed} failed.",
                 failed == 0 ? LogSeverity.Success : LogSeverity.Warning);
+            completed = true;
         }
         catch (OperationCanceledException)
         {
@@ -655,18 +744,48 @@ public sealed class ToolkitPage : PageViewModel
         }
         finally
         {
+            ClearOperation(operation);
             IsBusy = false;
         }
 
-        await InspectAsync(fullVerify: false);
+        if (completed)
+        {
+            await InspectAsync(fullVerify: false);
+        }
+    }
+
+    public void Dispose()
+    {
+        var active = Interlocked.Exchange(ref _operation, null);
+        if (active is null)
+        {
+            return;
+        }
+
+        try
+        {
+            active.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        active.Dispose();
     }
 
     private CancellationTokenSource Begin(string text)
     {
-        _operation = new CancellationTokenSource();
+        var next = new CancellationTokenSource();
+        var previous = Interlocked.Exchange(ref _operation, next);
+        previous?.Dispose();
         Progress = 0;
         OperationText = text;
         IsBusy = true;
-        return _operation;
+        return next;
+    }
+
+    private void ClearOperation(CancellationTokenSource operation)
+    {
+        Interlocked.CompareExchange(ref _operation, null, operation);
     }
 }

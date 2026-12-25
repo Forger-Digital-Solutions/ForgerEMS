@@ -11,9 +11,16 @@ passed until someone has done it.
 - **Unplug every other external drive.**
 - Write down the stick's size and volume name, and check both before each step
   that writes. If they do not match, stop.
-- Get the candidate from the newest successful run of
-  [`stable-release`](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/workflows/stable-release.yml?query=branch%3Aclaude%2Fcharming-heisenberg-pvt4dl)
+- Get the candidate from the newest successful run of the candidate PR checks
+  (PR #11 `antigravity/v1.3.1-safety-continuation` for v1.3.1, or `stable-release`)
   and check each file against its `CHECKSUMS` file.
+- **Automated safe pre-check (Windows, default `J:`):** before running manual GUI rows,
+  run the strictly non-destructive hardware identification and safety runner:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\tools\Test-PhysicalUsbSafe.ps1 -DriveLetter J
+  ```
+  Pass `-RunWriteTests` only after confirming the read-only inventory to run disposable-folder
+  SHA-256 preservation and 16 MiB I/O checks (it never formats, erases, or modifies existing user files).
 
 On the stick, create these files with any text of your own: `README.txt`,
 `README.html`, `Docs\notes.txt`, `Drivers\Audio\README.txt`, `_logs\mine.txt`

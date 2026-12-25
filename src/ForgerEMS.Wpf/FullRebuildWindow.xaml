@@ -3,9 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Full Rebuild USB"
         Width="760"
-        Height="720"
-        MinWidth="620"
-        MinHeight="520"
+        Height="660"
+        MinWidth="580"
+        MinHeight="440"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResizeWithGrip"
         Background="{DynamicResource AppBackgroundBrush}"
@@ -51,7 +51,8 @@
                             Content="Show what will be removed" Command="{Binding PreviewCommand}" />
                     <Button x:Name="RebuildButton" Margin="0,0,8,8" Content="Rebuild toolkit" Command="{Binding RebuildCommand}" />
                 </WrapPanel>
-                <ListBox Height="220" ItemsSource="{Binding PlannedFiles}" />
+                <ListBox Height="220" ItemsSource="{Binding PlannedFiles}"
+                         AutomationProperties.Name="Files ForgerEMS will remove and rewrite" />
             </StackPanel>
 
             <StackPanel Visibility="{Binding IsEraseMode, Converter={StaticResource BoolToVis}}">
@@ -60,7 +61,8 @@
                 <Button x:Name="FindDrivesButton" HorizontalAlignment="Left" Margin="0,0,0,8" Style="{DynamicResource SecondaryButtonStyle}"
                         Content="Find USB drives" Command="{Binding RefreshDisksCommand}" />
                 <ListBox x:Name="DiskList" Height="120" ItemsSource="{Binding Disks}" DisplayMemberPath="Title"
-                         SelectedItem="{Binding SelectedDisk, Mode=TwoWay}" />
+                         SelectedItem="{Binding SelectedDisk, Mode=TwoWay}"
+                         AutomationProperties.Name="USB drives available to erase" />
                 <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding SelectedDetails}" />
                 <TextBlock x:Name="BlockReasonText" Margin="0,8,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
                            Foreground="{DynamicResource ProblemBrush}" Text="{Binding BlockReason}" />
@@ -69,7 +71,8 @@
                 <TextBlock Margin="0,10,0,4" TextWrapping="Wrap" FontWeight="SemiBold"
                            Foreground="{DynamicResource ProblemBrush}" Text="{Binding ConfirmationPrompt}" />
                 <TextBox x:Name="ConfirmationBox" Width="260" HorizontalAlignment="Left"
-                         Text="{Binding ConfirmationText, UpdateSourceTrigger=PropertyChanged}" />
+                         Text="{Binding ConfirmationText, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="Erase confirmation phrase" />
                 <WrapPanel Margin="0,10,0,0">
                     <Button x:Name="EraseButton" Margin="0,0,8,8" Content="Erase and rebuild" Command="{Binding EraseCommand}" />
                     <Button x:Name="ContinueButton" Margin="0,0,8,8" Style="{DynamicResource SecondaryButtonStyle}"
@@ -79,6 +82,9 @@
             </StackPanel>
 
             <TextBlock x:Name="StatusText" Margin="0,12,0,0" TextWrapping="Wrap" Text="{Binding Status}" />
+            <Button x:Name="CloseButton" HorizontalAlignment="Right" Margin="0,14,0,0"
+                    Style="{DynamicResource SecondaryButtonStyle}" Content="Close" IsCancel="True"
+                    IsEnabled="{Binding IsNotBusy}" Click="CloseButton_Click" />
         </StackPanel>
     </ScrollViewer>
 </Window>

@@ -53,18 +53,20 @@ window, unplug any other drive of the same model and size.
 
 | What happens | Result |
 | --- | --- |
-| Drive unplugged during a rebuild | Stops. Plug it in and run the rebuild again |
+| Drive unplugged or swapped during a rebuild/update | Stops before modifying the swapped drive. Plug the original drive back in, refresh, and run again |
 | Erase fails or is interrupted | The toolkit is not built. Find the drives and start again |
-| A download fails | The existing file is left as it is |
+| A download or replacement move fails | The existing file is left as it is (or restored from `_forgerems/kept-files` if it had just been moved aside) |
 | Not enough room | The drive is refused before erasing |
 
 ## Linux
 
 The Linux app has **Add layout** (Mode A), **Download missing**, **Update toolkit** (Mode B:
 replaces outdated ForgerEMS-owned downloads after SHA-256 verification, moves user-owned conflicts
-to `_forgerems/kept-files`, clears unfinished downloads/temporary files, and rotates old ForgerEMS
+to `_forgerems/kept-files`, clears unfinished downloads/validator temp files, and rotates old ForgerEMS
 logs), and **Rebuild toolkit** (Mode C1, with an optional toggle to also remove ledger-verified
-downloads). It cannot erase or format physical drives (Mode C2 is Windows-only).
+downloads). All four write actions re-verify live USB drive identity (`lsblk` DevicePath, Label, Size,
+UUID, and Serial) after confirmation before touching the drive. Linux cannot erase or format physical
+drives (Mode C2 is Windows-only).
 
 ## What has and has not been tested
 
