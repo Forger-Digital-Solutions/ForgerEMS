@@ -1642,8 +1642,17 @@ function Assert-NoLinkedToolkitFolders {
 
     # A link on the drive could send writes or clean-up somewhere else, such as a folder on
     # the PC. Links are never followed: the first one found stops the run.
+    $fullRoot = [IO.Path]::GetFullPath($Root).TrimEnd('\')
+    $driveRoot = ([IO.Path]::GetPathRoot($fullRoot)).TrimEnd('\')
+    if ($fullRoot -ne $driveRoot -and (Test-Path -LiteralPath $fullRoot)) {
+        $rootItem = Get-Item -LiteralPath $fullRoot -Force
+        if ($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw "'$($rootItem.FullName)' is a link to another place. ForgerEMS does not write through links; select the actual drive and run this again."
+        }
+    }
+
     $pending = New-Object System.Collections.Generic.Stack[System.IO.FileSystemInfo]
-    foreach ($name in "ISO", "Tools", "Drivers", "Docs", "_apps", "_docs", "_forgerems", "_logs", "_reports", "MediCat.USB", "ForgerTools", "IfScriptFails(ManualSetup)") {
+    foreach ($name in "ISO", "Tools", "Drivers", "Docs", "_apps", "_docs", "_forgerems", "_logs", "_reports", "_downloads", "_archive", "MediCat.USB", "ForgerTools", "IfScriptFails(ManualSetup)", "README.txt", "README.html", "README.md", "START-HERE.html", "ForgerEMS.updates.json") {
         $path = Join-Path $Root $name
         if (Test-Path -LiteralPath $path) {
             $pending.Push((Get-Item -LiteralPath $path -Force))

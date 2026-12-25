@@ -9808,10 +9808,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return false;
         }
 
+        var identityLines = string.Empty;
+        if (!string.IsNullOrWhiteSpace(target.DeviceSerialNumber))
+        {
+            identityLines += $"Device serial: {target.DeviceSerialNumber}{Environment.NewLine}";
+        }
+
+        if (!string.IsNullOrWhiteSpace(target.VolumeSerialNumber))
+        {
+            identityLines += $"Volume serial: {target.VolumeSerialNumber}{Environment.NewLine}";
+        }
+
         var message =
             $"{actionName} for {target.RootPath} ({target.LabelDisplay})?{Environment.NewLine}{Environment.NewLine}" +
             $"Drive type: {target.DriveType} / {target.BusTypeDisplay}{Environment.NewLine}" +
             $"Device: {target.DeviceIdentityDisplay}{Environment.NewLine}" +
+            identityLines +
             $"Role: {target.RoleDisplay}{Environment.NewLine}" +
             $"Total size: {target.DisplayTotalBytes}{Environment.NewLine}" +
             $"Free space: {target.DisplayFreeBytes}{Environment.NewLine}{Environment.NewLine}" +
@@ -9825,6 +9837,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         string? label = null;
         long totalBytes = 0;
+        string? volumeSerial = null;
         try
         {
             var drive = new DriveInfo(target.RootPath);
@@ -9832,6 +9845,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             {
                 label = drive.VolumeLabel;
                 totalBytes = drive.TotalSize;
+                volumeSerial = UsbDetectionService.TryGetVolumeSerialNumber(target.RootPath);
             }
         }
         catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
@@ -9839,7 +9853,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             // Unreadable is as good as gone.
         }
 
-        var reason = UsbTargetSafety.GetChangedDriveReason(target, label, totalBytes);
+        var reason = UsbTargetSafety.GetChangedDriveReason(target, label, totalBytes, volumeSerial);
         if (reason is null)
         {
             return true;

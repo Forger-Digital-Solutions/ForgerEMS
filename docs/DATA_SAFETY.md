@@ -33,14 +33,21 @@ copying anything you find off the drive: the next run can delete it.
 ## What 1.3.1 guarantees
 
 - Nothing on the drive is moved or removed unless its name or content shows
-  ForgerEMS wrote it.
+  ForgerEMS wrote it (including duplicate dashboard copies under `_docs`).
 - A file is never deleted to make room for a different one.
 - Pages and guides are replaced only if ForgerEMS generated them.
 - Downloads that replace a file keep the earlier copy in `_archive`.
-- The drive check, Setup USB and Update Toolkit refuse to work through a symbolic
-  link or junction on the drive.
-- The drive Windows runs from, and the stick a Linux live system booted from, are
-  not offered.
+- Drive actions re-check the live volume serial number (Windows) or filesystem
+  UUID and device path (Linux) before running, catching swapped identical-looking
+  drives that share a label and size.
+- The drive check, speed check, Setup USB, Update Toolkit, toolkit health
+  reports, Driver Hub shortcuts, HTML documentation generator, and drive tidy-up
+  all refuse to read, write, move, or delete through symbolic links or junctions
+  (including `_downloads`, `_archive`, `_reports`, and root-level files).
+- The drive Windows runs from (whether `C:` or another `SystemDrive` letter),
+  and the stick a Linux live system booted from (including `/cdrom`, `/isodevice`,
+  `/rofs`, `/live/image`, `/run/live/medium`, and protected system sub-mounts),
+  are not offered.
 
 **Not covered:** Ventoy installation is done by Ventoy's own program and erases
 the drive you choose there. No backup is made for you.

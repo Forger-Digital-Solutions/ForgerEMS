@@ -287,15 +287,45 @@ the release's.
 - Uninstalling a preview without upgrading first still deletes the `docs`,
   `backend`, `manifests` and `providers` folders in its install folder, and
   upgrading to 1.3.1 replaces them. Keep your own files out of the program folder.
-- The same-drive check compares name and size, so two identical sticks look alike.
-- Only the drive check, Setup USB and Update Toolkit refuse links. The toolkit
-  health report and driver shortcuts, which write only files of their own names,
-  do not check.
+- Two identical sticks with the same label and size are now distinguished by
+  filesystem volume serial number (Windows `GetVolumeInformationW` /
+  `Win32_LogicalDisk.VolumeSerialNumber`) and filesystem UUID + device serial
+  (Linux `lsblk`). If a volume reports no serial/UUID at all, verification falls
+  back to label and size.
+- Link/junction refusal now also covers `_downloads`, `_archive`, root-level
+  files, `Get-ForgerEMSToolkitHealth.ps1` (`_reports`), `UsbRootPolisher`,
+  `UsbHtmlDocumentationGenerator`, `UsbFileBenchmarkEngine`, and dangling
+  symlinks in `DriverHubUsbShortcutService`.
+- `Get-ForgerEMSToolkitHealth.ps1` now protects both `C:\` and `$env:SystemDrive`.
 - A download replaces a same-named file at its path, keeping up to five earlier
-  copies in `_archive`.
+  copies in `_archive` (the v1.4.0 Full Rebuild stack adds `_forgerems/kept-files`
+  and `owned-files.json` ledger tracking).
 - Installing Ventoy erases the drive chosen in Ventoy's own window.
 - A USB drive holding another operating system is not recognised as such;
   ForgerEMS only adds files to it.
+
+### Additional hardening pass (Antigravity + Neon, 2026-12-25)
+
+Built directly on top of commit `828dd2d` without discarding prior work:
+
+- Added stable volume serial (Windows) and UUID/serial (Linux) verification to
+  `UsbTargetSafety.GetChangedDriveReason`, `UsbDetectionService`, `MainViewModel`,
+  `LsblkParser`, and Linux `DrivesPage`.
+- Closed remaining symlink/junction traversal gaps across `Setup_Toolkit.ps1`,
+  `Update-ForgerEMS.ps1`, `Get-ForgerEMSToolkitHealth.ps1`, `UsbRootPolisher`,
+  `UsbHtmlDocumentationGenerator`, `ToolkitPaths`, `DriveValidationTargetSafety`,
+  `UsbFileBenchmarkEngine`, and `DriverHubUsbShortcutService`.
+- Required ForgerEMS's generated HTML title marker before removing
+  `_docs/forgerems-usb-dashboard.html`.
+- Expanded Linux live-session/system mount protection (`/efi`, `/isodevice`,
+  `/rofs`, `/live/image`, `/etc`, `/opt`, `/root`, `/srv`, and sub-mounts) and
+  added unlocked LUKS (`crypt`) removable-volume support.
+- Fixed the `"0.0.0"` fallback false-failure in `tools/Validate-ForgerEMSRelease.ps1`
+  and the file encoding warning in `ForgerEmsEnvironmentConfiguration.cs`.
+- Added cross-platform category parity tests, Linux ViewModel unit tests, and
+  expanded Windows/Linux symlink and drive-swap regression tests.
+- Produced the reusable Sponsorship & Grant Evidence Pack at
+  [docs/grants/FORGEREMS_SPONSORSHIP_AND_GRANT_EVIDENCE_PACK.md](docs/grants/FORGEREMS_SPONSORSHIP_AND_GRANT_EVIDENCE_PACK.md).
 
 ### Recommendation
 

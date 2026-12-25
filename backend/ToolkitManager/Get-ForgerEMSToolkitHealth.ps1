@@ -88,8 +88,35 @@ function Get-LocalReportRoot {
 function Test-IsCRoot {
     param([Parameter(Mandatory)][string]$Path)
 
-    $root = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($Path))
-    return [string]::Equals($root, "C:\", [System.StringComparison]::OrdinalIgnoreCase)
+    $root = ([IO.Path]::GetPathRoot([IO.Path]::GetFullPath($Path))).TrimEnd('\')
+    if ([string]::Equals($root, "C:", [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $true
+    }
+
+    if (-not [string]::IsNullOrWhiteSpace($env:SystemDrive) -and
+        [string]::Equals($root, $env:SystemDrive.TrimEnd('\'), [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $true
+    }
+
+    return $false
+}
+
+function Test-IsReparsePoint {
+    param([Parameter(Mandatory)][string]$Path)
+
+    try {
+        $full = [IO.Path]::GetFullPath($Path).TrimEnd('\')
+        $root = ([IO.Path]::GetPathRoot($full)).TrimEnd('\')
+        if ($full -eq $root -or -not (Test-Path -LiteralPath $full)) {
+            return $false
+        }
+
+        $item = Get-Item -LiteralPath $full -Force -ErrorAction Stop
+        return [bool]($item.Attributes -band [IO.FileAttributes]::ReparsePoint)
+    }
+    catch {
+        return $false
+    }
 }
 
 function Get-CatalogMetadataString {
@@ -990,13 +1017,23 @@ $targetJsonPath = ""
 $targetMarkdownPath = ""
 if (-not (Test-IsCRoot -Path $resolvedTargetRoot)) {
     $targetReportRoot = Join-Path $resolvedTargetRoot "_reports"
-    New-Item -ItemType Directory -Path $targetReportRoot -Force | Out-Null
-    $targetJsonPath = Join-Path $targetReportRoot "toolkit-health.json"
-    $targetMarkdownPath = Join-Path $targetReportRoot "toolkit-health.md"
-    $targetReportsWritten = $true
+    $candidateJson = Join-Path $targetReportRoot "toolkit-health.json"
+    $candidateMarkdown = Join-Path $targetReportRoot "toolkit-health.md"
+    if ((Test-IsReparsePoint -Path $resolvedTargetRoot) -or
+        (Test-IsReparsePoint -Path $targetReportRoot) -or
+        (Test-IsReparsePoint -Path $candidateJson) -or
+        (Test-IsReparsePoint -Path $candidateMarkdown)) {
+        Write-ToolkitLog "Target report copy skipped because the target or _reports contains a symbolic link or junction." "WARN"
+    }
+    else {
+        New-Item -ItemType Directory -Path $targetReportRoot -Force | Out-Null
+        $targetJsonPath = $candidateJson
+        $targetMarkdownPath = $candidateMarkdown
+        $targetReportsWritten = $true
+    }
 }
 else {
-    Write-ToolkitLog "Target report copy skipped because ForgerEMS never writes reports to C:\." "WARN"
+    Write-ToolkitLog "Target report copy skipped because ForgerEMS never writes reports to the protected Windows system drive." "WARN"
 }
 
 $report = [ordered]@{
