@@ -86,7 +86,7 @@ public sealed class ToolkitRow
     };
 }
 
-public sealed class ToolkitPage : PageViewModel
+public sealed class ToolkitPage : PageViewModel, IDisposable
 {
     private CancellationTokenSource? _operation;
     private ToolkitHealthReport? _report;
@@ -396,6 +396,7 @@ public sealed class ToolkitPage : PageViewModel
         }
         finally
         {
+            ClearOperation(operation);
             IsBusy = false;
         }
     }
@@ -486,6 +487,7 @@ public sealed class ToolkitPage : PageViewModel
         }
         finally
         {
+            ClearOperation(operation);
             IsBusy = false;
         }
 
@@ -641,6 +643,7 @@ public sealed class ToolkitPage : PageViewModel
         }
         finally
         {
+            ClearOperation(operation);
             IsBusy = false;
         }
 
@@ -749,12 +752,38 @@ public sealed class ToolkitPage : PageViewModel
         }
     }
 
+    public void Dispose()
+    {
+        var active = Interlocked.Exchange(ref _operation, null);
+        if (active is null)
+        {
+            return;
+        }
+
+        try
+        {
+            active.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        active.Dispose();
+    }
+
     private CancellationTokenSource Begin(string text)
     {
-        _operation = new CancellationTokenSource();
+        var next = new CancellationTokenSource();
+        var previous = Interlocked.Exchange(ref _operation, next);
+        previous?.Dispose();
         Progress = 0;
         OperationText = text;
         IsBusy = true;
-        return _operation;
+        return next;
+    }
+
+    private void ClearOperation(CancellationTokenSource operation)
+    {
+        Interlocked.CompareExchange(ref _operation, null, operation);
     }
 }
