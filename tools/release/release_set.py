@@ -120,6 +120,8 @@ def verify(folder, tag, commit=None):
     manifest_path = folder / MANIFEST
     if manifest_path.is_file():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if commit and manifest.get("commit") != commit:
+            problems.append(f"{MANIFEST} names commit {manifest.get('commit')}, not {commit}")
         if manifest.get("tag") != tag:
             problems.append(f"{MANIFEST} is for {manifest.get('tag')!r}, not {tag!r}")
         described = {asset["name"]: asset for asset in manifest.get("assets", [])}

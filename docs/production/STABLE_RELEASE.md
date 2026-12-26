@@ -66,14 +66,33 @@ exportable certificate file, and requires the certificate name
 | 7 | **An x64 Windows 10 or 11 desktop** | You |
 | 8 | **Unsigned stable accepted** | You |
 
-CI results are recorded on the pull request.
+CI results are recorded on the pull request. The ordinary package and Linux jobs
+upload separate validation archives. To verify an integrated candidate, download
+the forgerems-release-candidate artifact from the stable-release run. Verify the
+individual files, including the manifest, checksums and download notes. Use the
+build checkout commit (the merge commit for a pull request), not the PR head.
+The workflow does this after downloading the artifact and again before drafting
+a release. For a main build, use the following in Bash with the exact checkout SHA.
+
+```bash
+repo=Forger-Digital-Solutions/ForgerEMS
+python3 tools/release/release_set.py verify candidate --tag v1.3.1 --commit "$commit"
+for file in candidate/*; do
+  gh attestation verify "$file" -R "$repo" \
+    --signer-workflow "$repo/.github/workflows/stable-release.yml" \
+    --source-digest "$commit" --source-ref refs/heads/main --deny-self-hosted-runners || exit 1
+done
+```
+
+Checksums detect changed bytes. GitHub provenance binds those bytes to the
+workflow and source. Windows publisher identification requires Authenticode.
 
 ## Your checks
 
 Criteria 6 and 7 need your hands: follow
 [PHYSICAL_USB_TEST.md](PHYSICAL_USB_TEST.md). It needs a spare USB stick, a
 Windows 10 or 11 PC and, for the Linux rows, a Linux machine. Allow about an
-hour, most of it the full test of the stick. **Not run yet.**
+hour, most of it the full test of the stick. Windows testing covered an isolated folder on physical USB. Full physical validation remains open.
 
 ## Publishing, once the criteria are met
 

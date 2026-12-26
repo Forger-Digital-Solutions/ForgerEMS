@@ -123,7 +123,7 @@ jobs:
           version=$(tr -d '[:space:]' < VERSION)
           python3 tools/release/release_set.py assemble out/set --tag "v$version" --windows out/windows --linux out/linux
           python3 tools/release/release_set.py manifest out/set --tag "v$version" --commit "$COMMIT" --notes "docs/RELEASE_NOTES_v$version.md"
-          python3 tools/release/release_set.py verify out/set --tag "v$version"
+          python3 tools/release/release_set.py verify out/set --tag "v$version" --commit "$COMMIT"
           echo "== candidate files"
           (cd out/set && sha256sum -- * && ls -l)
 
@@ -140,6 +140,21 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           path: out/set/*
+
+      - name: Verify the downloaded candidate against the exact build
+        if: ${{ !github.event.pull_request.head.repo.fork }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n forgerems-release-candidate -D out/download
+          version=$(tr -d '[:space:]' < VERSION)
+          python3 tools/release/release_set.py verify out/download --tag "v$version" --commit "$GITHUB_SHA"
+          diff -qr out/set out/download
+          for file in out/download/*; do
+            gh attestation verify "$file" -R "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/stable-release.yml" \
+              --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
+          done
 
   draft:
     name: Create the draft release
@@ -160,6 +175,11 @@ jobs:
           gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n forgerems-release-candidate -D out/set
           version=$(tr -d '[:space:]' < VERSION)
           python3 tools/release/release_set.py verify out/set --tag "v$version" --commit "$GITHUB_SHA"
+          for file in out/set/*; do
+            gh attestation verify "$file" -R "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/stable-release.yml" \
+              --source-digest "$GITHUB_SHA" --source-ref refs/heads/main --deny-self-hosted-runners
+          done
           {
             echo "> **These downloads are not code-signed.** Windows shows an unknown publisher and"
             echo "> SmartScreen may warn. Before running a file, check its SHA-256 against the CHECKSUMS"
