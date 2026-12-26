@@ -121,6 +121,24 @@ public sealed class GitHubReleaseUpdateTrustTests
         Assert.Null(result.RecommendedZipDownloadUrl);
     }
 
+    [Theory]
+    [InlineData("ForgerEMS", "stable", false)]
+    [InlineData("Other", "stable", true)]
+    [InlineData("ForgerEMS", "preview", true)]
+    public async Task ManifestRequiresDigestProductAndChannel(string product, string channel, bool includeDigest)
+    {
+        var body = System.Text.Json.JsonSerializer.Serialize(new { product, channel, version = "1.2.5", runtime = "win-x64" });
+        var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(body)));
+        var json = Release("v1.2.5", "[" + Asset("v1.2.5", "ForgerEMS-v1.2.5.zip", new string('c',64)) + "," +
+            Asset("v1.2.5", "release.json", includeDigest ? digest : null) + "]");
+        using var svc = Service(req => req.RequestUri!.AbsolutePath.EndsWith("/release.json", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8) }
+            : ReleasesOr404(req, json));
+        var result = await svc.CheckForNewerReleaseAsync("1.2.4", null);
+        Assert.Null(result.RecommendedZipDownloadUrl);
+        Assert.False(result.AssetsValidatedViaReleaseManifest);
+    }
+
     [Fact]
     public async Task UnqualifiedName_WithMatchingReleaseJson_KeepsDownload()
     {
@@ -146,6 +164,7 @@ public sealed class GitHubReleaseUpdateTrustTests
         Assert.True(result.UpdateAvailable);
         Assert.Equal(AssetUrl("v1.2.5", "ForgerEMS-v1.2.5.zip"), result.RecommendedZipDownloadUrl);
         Assert.True(result.AssetsValidatedViaReleaseManifest);
+        Assert.True(result.InstallerDeclaredUnsigned);
     }
 
     [Fact]

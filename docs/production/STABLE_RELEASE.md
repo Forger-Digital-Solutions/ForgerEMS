@@ -2,6 +2,23 @@
 
 [v1.3.1-preview.2](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.1-preview.2) is the current unsigned public preview. Stable 1.3.1 requires completion of the remaining hardware and installer checks and the owner's explicit approval.
 
+## Signing and support checks
+
+The [SignPath Foundation conditions](https://signpath.org/terms) require an open-source license.
+The repository uses a proprietary license. Do not assume eligibility or change that license.
+[Microsoft Store signing](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options)
+covers certified Store MSIX packages. It does not sign the existing standalone EXE.
+No signing sponsorship has been approved. Preserve Authenticode verification for in-app installer downloads.
+For manual release verification, run the repository's published-file workflow and verify the GitHub
+attestations against the release workflow, repository and exact source revision.
+
+Run `.\tools\Get-CertificationInventory.ps1 -ObserveSeconds 120` before an owner-assisted idle reconnect.
+Compare session tokens, drive letters and partition blocks. The inventory never authorizes writes.
+A new session has a new key. Do not paste raw disk serials, drive labels or private logs into issues.
+Record a separate result for each row of [the physical checklist](PHYSICAL_USB_TEST.md).
+Use a disposable Windows desktop for interactive UAC and repair checks. Keep Windows security enabled.
+Only test physical Linux USB, boot and full-capacity writes with dedicated authorized media.
+
 ## Can it ship unsigned?
 
 It can be done honestly. It is your decision, because it changes this

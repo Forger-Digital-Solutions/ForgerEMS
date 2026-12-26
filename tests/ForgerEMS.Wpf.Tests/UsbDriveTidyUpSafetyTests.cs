@@ -146,7 +146,7 @@ public sealed class UsbDriveTidyUpSafetyTests : IDisposable
             var result = await new DriveValidationService().RunAsync(
                 new UsbTargetInfo
                 {
-                    DriveLetter = "Z",
+                    DriveLetter = At("drive") + ":",
                     RootPath = At("drive"),
                     FileSystem = "NTFS",
                     TotalBytes = 32_000_000_000,

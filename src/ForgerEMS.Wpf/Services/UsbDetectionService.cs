@@ -179,6 +179,7 @@ public sealed class UsbDetectionService : IUsbDetectionService
                         $partitionType = ''
                         $isSystemDrive = ($driveLetter -ieq $systemDriveLetter)
                         $isBootDrive = $false
+                        $verifiedStorage = $false
                         $isSelectable = $true
                         $warning = ''
                         $isRemovableMedia = ($logicalDisk.DriveType -eq 2)
@@ -196,13 +197,8 @@ public sealed class UsbDetectionService : IUsbDetectionService
                         try {
                             $partitions = @(Get-AssociatedPartitions -LogicalDiskDeviceId $logicalDisk.DeviceID)
                             $diskDrive = $null
-                            $wmiPartitionBoot = $false
 
                             foreach ($partition in $partitions) {
-                                if (-not $wmiPartitionBoot -and ([bool]$partition.BootPartition -or [bool]$partition.Bootable)) {
-                                    $wmiPartitionBoot = $true
-                                }
-
                                 $associatedDiskDrive = @(Get-AssociatedDiskDrives -PartitionDeviceId ([string]$partition.DeviceID) | Select-Object -First 1)
                                 if ($associatedDiskDrive.Count -gt 0 -and $null -eq $diskDrive) {
                                     $diskDrive = $associatedDiskDrive[0]
@@ -230,12 +226,21 @@ public sealed class UsbDetectionService : IUsbDetectionService
                             try {
                                 $partition = Get-Partition -DriveLetter $driveLetter -ErrorAction Stop | Select-Object -First 1
                                 $disk = $partition | Get-Disk -ErrorAction Stop | Select-Object -First 1
+                                # WMI active-partition flags can be misleading on bootable USBs.
+                                # Storage provider boot/system and read-only flags must always win.
+                                $verifiedStorage = $null -ne $disk -and $disk.BusType -eq 'USB' -and
+                                    !$disk.IsSystem -and !$disk.IsBoot -and !$disk.IsOffline -and !$disk.IsReadOnly -and
+                                    !$partition.IsSystem -and !$partition.IsBoot -and !$partition.IsReadOnly -and
+                                    $partition.Type -notin 'Recovery','System','Reserved' -and $partition.MbrType -notin 39,239 -and
+                                    ([string]$partition.GptType).Trim('{}') -notin 'de94bba4-06d1-4d40-a16a-bfd50179d6ac','c12a7328-f81f-11d2-ba4b-00a0c93ec93b' -and
+                                    ![string]::IsNullOrWhiteSpace($volumeSerialNumber) -and
+                                    ![string]::IsNullOrWhiteSpace(([string]$disk.UniqueId).Trim())
                                 if ($partition.Size) {
                                     $partitionSizeBytes = [int64]$partition.Size
                                 }
 
-                                $isSystemDrive = $isSystemDrive -or [bool]$partition.IsSystem
-                                $isBootDrive = $isBootDrive -or [bool]$partition.IsBoot -or $wmiPartitionBoot
+                                $isSystemDrive = $isSystemDrive -or [bool]$partition.IsSystem -or [bool]$disk.IsSystem
+                                $isBootDrive = [bool]$partition.IsBoot -or [bool]$disk.IsBoot
 
                                 $partitionAssessment = Test-UsbPartitionClassification -Partition $partition -VolumeLabel $volumeLabel -FileSystem $fileSystem -SizeBytes $partitionSizeBytes
                                 $partitionType = [string]$partitionAssessment.PartitionType
@@ -274,6 +279,7 @@ public sealed class UsbDetectionService : IUsbDetectionService
                                 }
                             }
                             catch {
+                                $verifiedStorage = $false
                                 $partitionAssessment = Test-UsbPartitionClassification -Partition $null -VolumeLabel $volumeLabel -FileSystem $fileSystem -SizeBytes $partitionSizeBytes
                                 $partitionType = [string]$partitionAssessment.PartitionType
                                 $isUndersizedPartition = [bool]$partitionAssessment.IsUndersized
@@ -315,11 +321,15 @@ public sealed class UsbDetectionService : IUsbDetectionService
                             $isSelectable = $false
                             $warning = 'Blocked EFI/boot partition excluded from targeting.'
                         }
+                        elseif (!$verifiedStorage -or $driveLetter -in 'K','Z') {
+                            $isSelectable = $false
+                            $warning = 'Protected, read-only or unverified USB storage. Reconnect the device and refresh before writing.'
+                        }
                         elseif ($isPreferredUsbTarget) {
-                            $warning = 'Preferred Ventoy data partition detected. Windows boot/system flags do not block this target.'
+                            $warning = 'Preferred Ventoy data partition detected. Storage provider checks passed.'
                         }
                         elseif ($isLargeDataPartition) {
-                            $warning = 'Large non-EFI USB data partition detected. Windows boot/system flags do not block this target.'
+                            $warning = 'Large non-EFI USB data partition detected. Storage provider checks passed.'
                         }
                         elseif ($logicalDisk.DriveType -eq 3) {
                             $warning = 'USB fixed disk detected. Double-check the drive letter before running Setup, Update, or Ventoy install actions.'
@@ -333,7 +343,7 @@ public sealed class UsbDetectionService : IUsbDetectionService
                         $fileSystemDisplay = if ([string]::IsNullOrWhiteSpace($fileSystem)) { 'Unknown' } else { $fileSystem }
                         $classificationReason =
                             if (-not $isSelectable) {
-                                'EFI/system partition'
+                                $warning
                             }
                             elseif ($isPreferredUsbTarget) {
                                 'Ventoy data partition preferred'
@@ -595,7 +605,7 @@ public sealed class UsbDetectionService : IUsbDetectionService
                 $"size={UsbTargetInfo.FormatBytes(drive.TotalSize)}; filesystem={drive.DriveFormat}; IsBoot=False; IsSystem=False; partitionType=Unknown; companionEfi=Unknown";
 
             diagnostics.Add(
-                $"USB target {(isSelectable ? "allowed" : "excluded")}: {drive.Name} ({(string.IsNullOrWhiteSpace(drive.VolumeLabel) ? "(no label)" : drive.VolumeLabel)}) -> " +
+                $"USB target {(isSelectable ? "read-only fallback" : "excluded")}: {drive.Name} ({(string.IsNullOrWhiteSpace(drive.VolumeLabel) ? "(no label)" : drive.VolumeLabel)}) -> " +
                 $"{(isSelectable ? (isLargeDataPartition ? "large non-EFI data partition" : "USB target allowed") : "EFI/system partition")}; {classificationDetails}");
 
             if (!isSelectable)
@@ -632,8 +642,8 @@ public sealed class UsbDetectionService : IUsbDetectionService
                 HasVentoyCompanionEfiPartition = false,
                 IsLargeDataPartition = isLargeDataPartition,
                 IsPreferredUsbTarget = false,
-                IsSelectable = true,
-                SelectionWarning = "Fallback detection is active. Live USB metadata could not be fully resolved, so verify the drive letter before destructive actions.",
+                IsSelectable = false,
+                SelectionWarning = "Read-only fallback. Physical USB identity could not be verified. Reconnect the drive and refresh.",
                 ClassificationDetails = classificationDetails
             });
         }

@@ -20,11 +20,27 @@ public static class UsbTargetSafety
             return WindowsOsDriveBlockedExplanation;
         }
 
+        if (target.BusType.Trim().ToUpperInvariant() is "NVME" or "SATA" or "ATA" or "RAID" or "SAS" or "ISCSI" or "SPACES" or "VIRTUAL" ||
+            target.RootPath.StartsWith(@"\\", StringComparison.Ordinal) ||
+            target.DriveType.Equals("Network", StringComparison.OrdinalIgnoreCase))
+            return "Internal, virtual and network storage cannot be used as a USB target.";
+
+        // Compare Windows volume roots. A directory-backed validator has no drive-letter mapping.
+        if (target.RootPath.Length >= 2 && target.RootPath[1] == ':' &&
+            (target.RootPath.TrimEnd('\\', '/').Length == 2 || target.DriveLetter.TrimEnd(':').Length == 1))
+        {
+            var root = char.ToUpperInvariant(target.RootPath[0]);
+            if (root is 'K' or 'Z' || !char.IsAsciiLetter(root) ||
+                (!string.IsNullOrWhiteSpace(target.DriveLetter) &&
+                 !target.DriveLetter.Trim().TrimEnd(':').Equals(root.ToString(), StringComparison.OrdinalIgnoreCase)))
+                return "Reserved drive or inconsistent USB drive letter. Refresh the device list.";
+        }
+
         var hasVentoyEfiLabel = target.Label.Contains("VTOYEFI", StringComparison.OrdinalIgnoreCase);
         var isTooSmall = target.TotalBytes > 0 && target.TotalBytes < UsbTargetInfo.MinimumTargetBytes;
-        var bootOrSystemFlagBlocks = (target.IsSystemDrive || target.IsBootDrive) &&
-                                     !target.IsLargeDataPartition &&
-                                     !target.IsPreferredUsbTarget;
+        // Storage-provider boot/system flags are authoritative. A bootable USB is not
+        // necessarily the disk currently booting Windows (see UsbDetectionService).
+        var bootOrSystemFlagBlocks = target.IsSystemDrive || target.IsBootDrive;
 
         if (hasVentoyEfiLabel || target.IsEfiSystemPartition || target.IsUndersizedPartition || isTooSmall)
         {
