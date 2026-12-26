@@ -1,6 +1,30 @@
 # ForgerEMS — Current Engineering & Launch Handoff
 
-## Integrated review · 26 December 2026 UTC
+## Public preview · 26 December 2026 UTC
+
+[v1.3.1-preview.2](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.1-preview.2) · source `69647663e26983ee311f661ed362685b75f44f15` · [release workflow](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51969245446).
+PRs 15 and 17 integrated the safety work and installer preservation fixes.
+PR 18 corrected the Windows version labels and the installer test harness.
+Keep the superseded preview.1 draft private.
+PRs 9, 11, 13 and 16 are superseded. PR 14 and its dependencies 8, 10 and 12
+remain the separate 1.4.0 Full Rebuild development track.
+
+Windows and Linux packages are unsigned. All ten files passed SHA-256 and
+GitHub provenance checks for the main-branch preview workflow. Hosted Windows
+installer tests covered upgrades from two previews, shortcuts, first launch,
+keyboard traversal, uninstall, rollback and reinstall. Linux tests included
+virtual USB drives, native packages, upgrade and rollback. WSL self-tests
+covered all three formats. The isolated Windows portable self-test passed.
+
+On the physical Windows USB, idle removal cleared selection and reconnection
+restored the drive with automatic writes disabled. The previous development
+tests covered isolated toolkit maintenance and real downloads. The
+[physical checklist](../production/PHYSICAL_USB_TEST.md) records scope.
+Additional scaling, screen-reader speech, physical Linux hardware, and a
+complete Windows desktop installer lifecycle remain open. Full-device testing
+requires separate authorization. Stable distribution needs owner approval.
+
+## Historical integrated review · 26 December 2026 UTC
 
 This section supersedes the earlier branch, version and artifact references below.
 The previous review covered two development drafts. At that review the public download was

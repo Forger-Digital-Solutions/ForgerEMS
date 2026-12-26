@@ -1,8 +1,6 @@
 # Stable release 1.3.1
 
-Written 2026-12-24. `v1.3.0-preview.1` is published and labelled a preview.
-**ForgerEMS has never had a stable release.** 1.3.1 is prepared as the first and
-is not published.
+[v1.3.1-preview.2](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.1-preview.2) is the current unsigned public preview. Stable 1.3.1 requires completion of the remaining hardware and installer checks and the owner's explicit approval.
 
 ## Can it ship unsigned?
 
