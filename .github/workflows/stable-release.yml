@@ -5,6 +5,9 @@ name: stable-release
 # main with both boxes ticked. See docs/production/STABLE_RELEASE.md.
 on:
   pull_request:
+    # Stacked development PRs already run package and Linux. Reserve the combined
+    # candidate build for integration into main or an explicit dispatch.
+    branches: [main]
     paths:
       - VERSION
       - "docs/RELEASE_NOTES_v*"

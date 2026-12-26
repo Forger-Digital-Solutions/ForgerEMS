@@ -44,12 +44,13 @@ public static partial class SupportBundleExporter
         string? outputDirectory = null)
     {
         string? tempPath = null;
+        var ownsTemp = false;
         try
         {
             var destinationDir = string.IsNullOrWhiteSpace(outputDirectory)
                 ? Path.Combine(paths.StateDirectory, "support-bundles")
                 : outputDirectory;
-            if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(destinationDir))
+            if (HasLink(destinationDir))
             {
                 return new SupportBundleExportResult(false, string.Empty,
                     "Could not export support bundle: output folder is a symbolic link.");
@@ -58,7 +59,7 @@ public static partial class SupportBundleExporter
             Directory.CreateDirectory(destinationDir);
 
             var bundlePath = ResolveUniqueBundlePath(destinationDir);
-            tempPath = bundlePath + ".tmp";
+            tempPath = bundlePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
             if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(bundlePath) ||
                 VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(tempPath))
             {
@@ -70,8 +71,13 @@ public static partial class SupportBundleExporter
             var user = Environment.UserName;
             var host = Environment.MachineName;
 
-            using (var archive = ZipFile.Open(tempPath, ZipArchiveMode.Create))
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+            if (!OperatingSystem.IsWindows())
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            using (var output = new FileStream(tempPath, options))
             {
+                ownsTemp = true;
+                using var archive = new ZipArchive(output, ZipArchiveMode.Create);
                 WriteEntry(archive, "README.txt",
                     $"""
                     ForgerEMS Linux Support Bundle
@@ -80,9 +86,9 @@ public static partial class SupportBundleExporter
 
                     Contents:
                     - version.txt: Application version, runtime, and OS summary.
-                    - system-summary.txt: Local hardware summary (serial numbers omitted).
+                    - system-summary.txt: Process architecture and available processor count.
                     - forgerems.log: Application log with home paths, username, hostname, emails, serials, and token patterns redacted.
-                    - preferences.json: Saved preferences with home paths and username redacted.
+                    - Preferences and device inventories are excluded. Logs over 2 MiB are omitted.
 
                     Review the contents before emailing or attaching to an issue report.
                     """);
@@ -96,31 +102,18 @@ public static partial class SupportBundleExporter
                     Runtime: {RuntimeInformation.FrameworkDescription}
                     """);
 
-                var systemText = new StringBuilder();
-                foreach (var section in systemInfo.Read())
+                WriteEntry(archive, "system-summary.txt",
+                    $"Process: {RuntimeInformation.ProcessArchitecture}, processors: {Environment.ProcessorCount}");
+
+                if (File.Exists(paths.LogFile) && !HasLink(paths.LogFile))
                 {
-                    systemText.AppendLine(section.Title);
-                    if (section.Rows.Count == 0)
+                    using var input = File.Open(paths.LogFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    if (input.Length <= 2 * 1024 * 1024)
                     {
-                        systemText.Append("  ").AppendLine(section.EmptyText);
+                        var bytes = new byte[(int)input.Length];
+                        input.ReadExactly(bytes);
+                        WriteEntry(archive, "forgerems.log", Redact(Encoding.UTF8.GetString(bytes), home, user, host));
                     }
-
-                    foreach (var row in section.Rows)
-                    {
-                        systemText.Append("  ").Append(row.Label).Append(": ").AppendLine(row.Value);
-                    }
-                }
-
-                WriteEntry(archive, "system-summary.txt", Redact(systemText.ToString(), home, user, host));
-
-                if (File.Exists(paths.LogFile) && !VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(paths.LogFile))
-                {
-                    WriteEntry(archive, "forgerems.log", Redact(File.ReadAllText(paths.LogFile), home, user, host));
-                }
-
-                if (File.Exists(paths.PreferencesFile) && !VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(paths.PreferencesFile))
-                {
-                    WriteEntry(archive, "preferences.json", Redact(File.ReadAllText(paths.PreferencesFile), home, user, host));
                 }
             }
 
@@ -132,9 +125,9 @@ public static partial class SupportBundleExporter
                 bundlePath,
                 $"Support bundle exported (redacted): {bundlePath}");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or RegexMatchTimeoutException)
         {
-            if (!string.IsNullOrEmpty(tempPath))
+            if (ownsTemp && !string.IsNullOrEmpty(tempPath))
             {
                 try
                 {
@@ -151,6 +144,13 @@ public static partial class SupportBundleExporter
 
             return new SupportBundleExportResult(false, string.Empty, "Could not export support bundle: " + ex.Message);
         }
+    }
+
+    private static bool HasLink(string path)
+    {
+        for (string? current = Path.GetFullPath(path); current != null; current = Path.GetDirectoryName(current))
+            if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(current)) return true;
+        return false;
     }
 
     private static string ResolveUniqueBundlePath(string destinationDir)
@@ -193,6 +193,9 @@ public static partial class SupportBundleExporter
             result = Regex.Replace(result, $@"(?<![A-Za-z0-9]){Regex.Escape(hostName)}(?![A-Za-z0-9])", "<host>", RegexOptions.IgnoreCase);
         }
 
+        // Quoted JSON values may contain spaces, escaped quotes and short secrets.
+        result = Regex.Replace(result, @"(?i)""(?:password|api[_-]?key|access_token|token|secret|authorization)""\s*:\s*""(?:\\.|[^""\\])*""",
+            "<redacted>", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
         result = AuthHeaderTokenPattern().Replace(result, "$1<redacted>");
         result = ApiKeyPattern().Replace(result, "<redacted>");
         result = QuerySecretPattern().Replace(result, "$1<redacted>");

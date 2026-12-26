@@ -1,6 +1,20 @@
 # Cross-platform feature matrix
 
-State of v1.4.0 Full Rebuild & Linux Parity stack on 2026-12-25.
+Internal 1.4.0 integration, 2026-12-26. The public release is 1.3.1-preview.2.
+The historical evidence codes below describe the original parity review.
+
+| Current certification scope | Windows | Linux |
+| --- | --- | --- |
+| Install and desktop integration | Hosted lifecycle tests, interactive UAC blocked | Native distro CI, physical desktop pending |
+| USB discovery | Three physical disks enumerated without writes | Virtual disks only |
+| Toolkit ownership, replacement and cancellation | Automated coverage, no physical interruption test | Automated coverage, no physical interruption test |
+| Erase and boot | Virtual only. Physical erase, Ventoy and boot blocked | Platform-specific exclusion. No whole-device erase |
+| Accessibility | Keyboard and UI Automation. Screen-reader speech not tested | First-run visual checks. Orca speech not tested |
+| Diagnostics | Local export excludes device caches and raw USB inputs | Local owner-only archive, excludes preferences and raw inventory |
+| Signing and distribution | Unsigned internal candidate only | Unsigned internal candidate only |
+
+A failed erase cannot be undone. Do not resume on a guessed drive letter.
+Re-enumerate, inspect the layout and require fresh consent. No physical media is approved here.
 
 ## How to read this
 
@@ -38,7 +52,7 @@ and passes its tests. It does not mean it was re-verified on real Windows.
 | Toolkit health check and full verify | Full | Differs | U, S | Linux: fewer states than the Windows health report; no readiness score. |
 | Managed downloads & Update Toolkit (Mode B) | Full | Full (verified sources) | U (local fake server) | Both platforms verify SHA-256, replace outdated ForgerEMS-owned files, move user-owned conflicts to `_forgerems/kept-files`, clean unfinished downloads, and rotate old logs. |
 | Full Rebuild: Toolkit Only (Mode C1) | Full | Full | U, S | Both platforms preview ForgerEMS-owned files and optionally remove ledger-verified downloads while keeping user files. |
-| Full Rebuild: Erase & Rebuild Entire USB (Mode C2) | Full (virtual-disk tested) | Unsupported | U | Windows-only elevated disk erase with live identity revalidation; Linux intentionally remains non-destructive. |
+| Full Rebuild: Erase & Rebuild Entire USB (Mode C2) | Partial (virtual-disk tested) | Platform-specific exclusion | U | Windows-only elevated disk erase with live identity revalidation; Linux intentionally remains non-destructive. |
 | Pack and category selection | Full (profiles, items) | Partial | U, S | Linux: categories only; no per-item profile or capacity planner. |
 | Ventoy install or update | Full (assisted), not tested | Unsupported | U | Linux users run Ventoy's own installer. |
 | Rename a USB volume | Full | Unsupported | U | |

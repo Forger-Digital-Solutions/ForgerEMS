@@ -33,7 +33,7 @@
         <WrapPanel>
           <Button Margin="0,0,8,8" Content="Open data folder" Command="{Binding OpenDataCommand}" />
           <Button Margin="0,0,8,8" Content="Open log folder" Command="{Binding OpenLogsCommand}" />
-          <Button Margin="0,0,8,8" Content="Export support bundle" Command="{Binding ExportSupportBundleCommand}" />
+          <Button Margin="0,0,8,8" ToolTip.Tip="Create a local ZIP with runtime details and redacted logs. Review it before sharing." Content="Export support bundle" Command="{Binding ExportSupportBundleCommand}" />
         </WrapPanel>
         <SelectableTextBlock Classes="secondary" Text="{Binding SupportBundleText}" IsVisible="{Binding HasSupportBundleText}" TextWrapping="Wrap" />
       </StackPanel>

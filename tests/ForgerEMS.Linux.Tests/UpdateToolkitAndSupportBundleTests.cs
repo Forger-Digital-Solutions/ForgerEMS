@@ -219,6 +219,9 @@ public sealed class UpdateToolkitAndSupportBundleTests
         Assert.NotNull(zip.GetEntry("README.txt"));
         Assert.NotNull(zip.GetEntry("version.txt"));
         Assert.NotNull(zip.GetEntry("system-summary.txt"));
+        Assert.Null(zip.GetEntry("preferences.json"));
+        if (!OperatingSystem.IsWindows())
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(first.BundlePath));
         var logEntry = zip.GetEntry("forgerems.log");
         Assert.NotNull(logEntry);
         using var reader = new StreamReader(logEntry!.Open());
@@ -236,6 +239,14 @@ public sealed class UpdateToolkitAndSupportBundleTests
         Assert.Contains("<email-redacted>", redactedLog, StringComparison.Ordinal);
         Assert.Contains("<id-redacted>", redactedLog, StringComparison.Ordinal);
         Assert.Contains("<private-key-redacted>", redactedLog, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void QuotedCredentialsAreRemovedEvenWithSpacesAndEscapedQuotes()
+    {
+        var output = SupportBundleExporter.Redact("""{"password":"two \"words\" here","token":"abc"}""", null, null, null);
+        Assert.DoesNotContain("words", output);
+        Assert.DoesNotContain("abc", output);
     }
 
     [LinuxFact]
