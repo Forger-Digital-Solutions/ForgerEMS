@@ -1,8 +1,12 @@
 # Physical USB test for 1.3.1
 
-**Status: not run.** No computer with a USB port was available to the build
-session. Everything below is tested only on virtual drives in CI. Do not mark it
-passed until someone has done it.
+**Status: partial, 2026-12-25.** Windows 11 x64, NTFS USB. The safe runner
+verified four sentinels, SHA-256 of a 16 MiB probe and cleanup. Separate isolated
+backend checks exercised layout-only Setup, a page-only Update, Verify and health
+report generation. Six preservation checks passed. No live downloads, full media
+test, erase, Ventoy install or Linux physical test was performed. Keep private
+reports outside the repository. They include serials, device paths and filenames.
+By default they are written under %LOCALAPPDATA%\ForgerEMS\PrivateUsbReports.
 
 ## Before you start
 

@@ -1211,6 +1211,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return;
             }
 
+            // A new selection never inherits permission to write a benchmark probe.
+            AutomaticUsbBenchmarkEnabled = false;
             var newRoot = value?.RootPath;
             if (!UsbRootPathsEqual(priorRoot, newRoot))
             {
@@ -3333,10 +3335,39 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _autoUsbBenchmarkDebounceCts = null;
     }
 
+    private bool _automaticUsbBenchmarkEnabled;
+
+    public bool AutomaticUsbBenchmarkEnabled
+    {
+        get => _automaticUsbBenchmarkEnabled;
+        set
+        {
+            if (!SetProperty(ref _automaticUsbBenchmarkEnabled, value && SelectedUsbTarget is not null))
+            {
+                return;
+            }
+
+            if (_automaticUsbBenchmarkEnabled)
+            {
+                ScheduleAutomaticUsbBenchmark();
+            }
+            else
+            {
+                CancelScheduledAutomaticUsbBenchmark();
+                CancelAutoUsbBenchmarkCtsOnly();
+            }
+        }
+    }
+
     private void ScheduleAutomaticUsbBenchmark()
     {
         var scheduledPath = SelectedUsbTarget?.RootPath;
         CancelScheduledAutomaticUsbBenchmark();
+        if (!AutomaticUsbBenchmarkEnabled || string.IsNullOrWhiteSpace(scheduledPath))
+        {
+            return;
+        }
+
         _autoUsbBenchmarkDebounceCts = new CancellationTokenSource();
         var token = _autoUsbBenchmarkDebounceCts.Token;
         _ = Task.Run(
@@ -3536,7 +3567,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         _refreshingUsbTargets = true;
-        var previousSelection = SelectedUsbTarget?.RootPath;
+        var previousTarget = SelectedUsbTarget;
+        var previousSelection = previousTarget?.RootPath;
         var phaseTimer = Stopwatch.StartNew();
         long enumerateMs = 0;
         long uiApplyMs = 0;
@@ -3559,14 +3591,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _suppressSelectionRefresh = true;
             try
             {
-                SelectedUsbTarget = UsbTargets.FirstOrDefault(item =>
-                    item.IsSelectable &&
-                    string.Equals(item.RootPath, previousSelection, StringComparison.OrdinalIgnoreCase));
-
-                if (SelectedUsbTarget is null)
-                {
-                    SelectedUsbTarget = UsbTargets.FirstOrDefault(item => item.IsSelectable);
-                }
+                SelectedUsbTarget = UsbSelection.Resolve(UsbTargets.Where(item => item.IsSelectable), previousTarget);
             }
             finally
             {
@@ -5844,6 +5869,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     private async Task<UsbBenchmarkResult?> AutoBenchmarkSelectedUsbSafeAsync(bool isAutomatic = true)
     {
+        if (isAutomatic && !AutomaticUsbBenchmarkEnabled)
+        {
+            return null;
+        }
+
         if (!isAutomatic)
         {
             CancelScheduledAutomaticUsbBenchmark();
@@ -6591,6 +6621,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    internal static bool HealthReportMatches(string? selection, string? report) =>
+        !string.IsNullOrWhiteSpace(selection) && !string.IsNullOrWhiteSpace(report) &&
+        UsbRootPathsEqual(selection, report);
+
     private void LoadToolkitHealthReport()
     {
         var reportPath = Path.Combine(GetRuntimeReportsDirectory(), "toolkit-health-latest.json");
@@ -6598,6 +6632,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             _toolkitHealthAlignedWithSelection = false;
             ResetToolkitLinkVerificationUi();
+            ToolkitHealthVerdictText = "Health Verdict: not scanned";
             ToolkitReportPathText = @"Report: not found at Runtime\reports\toolkit-health-latest.json";
             ToolkitReadinessScoreText = "Toolkit readiness: Unknown / Limited Data (0/100)";
             ToolkitReadinessStrengthsText = "Top strengths: unavailable until toolkit report is generated.";
@@ -6615,18 +6650,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var root = document.RootElement;
             var reportTargetRoot = GetJsonString(root, "targetRoot", string.Empty);
             var selectedRoot = SelectedUsbTarget?.RootPath ?? string.Empty;
-            _toolkitHealthAlignedWithSelection =
-                string.IsNullOrWhiteSpace(selectedRoot) ||
-                string.IsNullOrWhiteSpace(reportTargetRoot) ||
-                UsbRootPathsEqual(selectedRoot, reportTargetRoot);
-            if (!string.IsNullOrWhiteSpace(selectedRoot) &&
-                !string.IsNullOrWhiteSpace(reportTargetRoot) &&
-                !UsbRootPathsEqual(selectedRoot, reportTargetRoot))
+            _toolkitHealthAlignedWithSelection = HealthReportMatches(selectedRoot, reportTargetRoot);
+            if (!_toolkitHealthAlignedWithSelection)
             {
-                _toolkitHealthAlignedWithSelection = false;
                 ResetToolkitLinkVerificationUi();
                 ToolkitStatusText = "Needs refresh";
-                ToolkitHealthVerdictText = $"Toolkit report was cached for {reportTargetRoot}. Click Refresh Health for {selectedRoot}.";
+                ToolkitHealthVerdictText = string.IsNullOrWhiteSpace(selectedRoot)
+                    ? "Select a USB drive to check toolkit health."
+                    : "No matching scan. Click Refresh Health for the selected drive.";
                 ToolkitReportPathText = $"Report: stale for selected target ({reportPath})";
                 ToolkitReadinessScoreText = "Toolkit readiness: Unknown / Limited Data (0/100)";
                 ToolkitReadinessStrengthsText = "Top strengths: stale report for selected target.";
@@ -6837,6 +6868,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _toolkitHealthAlignedWithSelection = false;
             ResetToolkitLinkVerificationUi();
             ToolkitStatusText = "Needs attention";
+            ToolkitHealthVerdictText = "Health Verdict: report unreadable";
             ToolkitReportPathText = $"Report needs attention (parse error): {message}";
             ToolkitReadinessScoreText = "Toolkit readiness: Unknown / Limited Data (0/100)";
             ToolkitReadinessStrengthsText = "Top strengths: unavailable (parse error).";
@@ -10372,7 +10404,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             : target;
     }
 
-    private static UsbTargetInfo WithBenchmarkResult(UsbTargetInfo target, UsbBenchmarkResult result)
+    internal static UsbTargetInfo WithBenchmarkResult(UsbTargetInfo target, UsbBenchmarkResult result)
     {
         return new UsbTargetInfo
         {
@@ -10387,6 +10419,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             IsLikelyUsb = target.IsLikelyUsb,
             DeviceBrand = target.DeviceBrand,
             DeviceModel = target.DeviceModel,
+            DeviceSerialNumber = target.DeviceSerialNumber,
+            VolumeSerialNumber = target.VolumeSerialNumber,
             ReadSpeedDisplay = result.ReadSpeedDisplay,
             WriteSpeedDisplay = result.WriteSpeedDisplay,
             BenchmarkStatus = string.IsNullOrWhiteSpace(result.Status) ? (result.Succeeded ? "Complete" : "Failed") : result.Status,
@@ -10620,7 +10654,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             "|",
             targets
                 .Where(target => target.IsSelectable)
-                .Select(target => $"ROOT={GetBenchmarkCacheKey(target.RootPath)},SIZE={target.TotalBytes},LABEL={target.Label}")
+                .Select(target => $"ROOT={GetBenchmarkCacheKey(target.RootPath)},SIZE={target.TotalBytes},LABEL={target.Label},DEVICE={Uri.EscapeDataString(target.DeviceSerialNumber)},VOLUME={Uri.EscapeDataString(target.VolumeSerialNumber)}")
                 .OrderBy(item => item, StringComparer.OrdinalIgnoreCase));
     }
 

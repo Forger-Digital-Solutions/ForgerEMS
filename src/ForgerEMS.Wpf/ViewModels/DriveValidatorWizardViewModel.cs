@@ -38,7 +38,7 @@ public sealed class DriveValidatorWizardViewModel : ObservableObject, IDisposabl
     private readonly Func<string, string, bool>? _confirmHeavyMode;
     private readonly Action<string, LogSeverity>? _appendLog;
     private readonly RunValidationCallback _runValidationAsync;
-    private readonly UsbTargetInfo? _preferredTarget;
+    private UsbTargetInfo? _preferredTarget;
 
     private DriveValidatorWizardStep _step = DriveValidatorWizardStep.SelectTarget;
     private DriveValidatorWizardTargetOption? _selectedTarget;
@@ -327,6 +327,8 @@ public sealed class DriveValidatorWizardViewModel : ObservableObject, IDisposabl
 
     public void RefreshTargets()
     {
+        var previous = SelectedTarget?.Target ?? _preferredTarget;
+        _preferredTarget = null;
         Targets.Clear();
         var live = _getTargets();
         foreach (var t in live)
@@ -346,12 +348,8 @@ public sealed class DriveValidatorWizardViewModel : ObservableObject, IDisposabl
             Targets.Add(option);
         }
 
-        if (_preferredTarget is not null && SelectedTarget is null)
-        {
-            SelectedTarget = Targets.FirstOrDefault(o =>
-                string.Equals(o.RootPath, _preferredTarget.RootPath, StringComparison.OrdinalIgnoreCase));
-        }
-        SelectedTarget ??= Targets.FirstOrDefault(o => o.IsSafe) ?? Targets.FirstOrDefault();
+        var match = UsbSelection.Resolve(Targets.Select(option => option.Target), previous);
+        SelectedTarget = Targets.FirstOrDefault(option => ReferenceEquals(option.Target, match));
     }
 
     private bool CanStartValidation()
