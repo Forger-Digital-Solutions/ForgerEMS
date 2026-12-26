@@ -18,7 +18,7 @@ By default they are written under %LOCALAPPDATA%\ForgerEMS\PrivateUsbReports.
 - **Unplug every other external drive.**
 - Write down the stick's size and volume name, and check both before each step
   that writes. If they do not match, stop.
-- Get the [published preview](https://github.com/Forger-Digital-Solutions/Forger.playwright-mcp/fds-release/releases/tag/v1.3.1-preview.2)
+- Get the [published preview](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.1-preview.2)
   and check each file against its `CHECKSUMS` file.
 - **Automated safe pre-check (Windows, default `J:`):** before running manual GUI rows,
   run the strictly non-destructive hardware identification and safety runner:
