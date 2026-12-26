@@ -1,6 +1,16 @@
 # Changelog
 
-## v1.3.0 (not yet published)
+## v1.3.1 (not yet published)
+
+- **Fixed:** the drive validator could not detect a fake-capacity drive in any mode. All samples are now written before any is read back, and the full test fills the free space.
+- **Fixed:** preview builds identify themselves as previews, so they are offered the stable release of the same number.
+- **Changed:** quick and sampled checks say they cannot reveal fake capacity; the full test warns that a fake drive can damage existing files.
+- **Release:** every publishing path checks that all Windows and Linux files are present, unchanged and correctly labelled; a release manifest records them.
+- **CI:** the Windows package is installed and upgraded on Windows Server 2022, 2025 and Windows 11 on Arm; Linux drive features run on virtual removable disks, including a fake-capacity one.
+
+## v1.3.0 — Public Preview v1.3.0-preview.1 (2026-12-24)
+
+Known issues in this preview, fixed in 1.3.1: the drive validator cannot detect a fake-capacity drive, and users of 1.2.4 who allow previews are told about it but offered no files in the app.
 
 - **Fixed:** drive validation and benchmark read speeds could be served from the operating system's file cache instead of the drive.
 - **Added:** a native Linux app (Avalonia) with `.deb`, AppImage and `.tar.gz` packaging.

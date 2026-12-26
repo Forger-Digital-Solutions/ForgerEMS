@@ -22,6 +22,11 @@ permissions:
   contents: write
 
 jobs:
+  # Linux packages, built from the same tag so promotion can attach them. They
+  # carry checksums only; Authenticode signing applies to the Windows files.
+  linux:
+    uses: ./.github/workflows/linux.yml
+
   publish:
     name: Publish GitHub Release
     runs-on: windows-latest

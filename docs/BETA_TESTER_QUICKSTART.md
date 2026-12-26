@@ -68,4 +68,4 @@ Use **Run USB Benchmark**. Confirm speeds update or show a clear “not measured
 
 Use [BETA_ISSUE_REPORT_TEMPLATE.md](BETA_ISSUE_REPORT_TEMPLATE.md). Attach screenshots and **redacted** log excerpts. **Do not** include passwords, API keys, product keys, serial numbers, or private documents.
 
-Current documentation: [FAQ.md](FAQ.md) and [RELEASE_NOTES_v1.3.0.md](RELEASE_NOTES_v1.3.0.md).
+Current documentation: [FAQ.md](FAQ.md) and [RELEASE_NOTES_v1.3.1.md](RELEASE_NOTES_v1.3.1.md).

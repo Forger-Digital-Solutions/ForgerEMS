@@ -1,12 +1,24 @@
 using System.IO;
+using System.Text.RegularExpressions;
+using VentoyToolkitSetup.Wpf.Models;
 
 namespace VentoyToolkitSetup.Wpf.Services;
 
-public sealed class UsbRootPolisher
+/// <summary>
+/// Tidies files ForgerEMS itself left on a toolkit drive. The drive belongs to the user: nothing
+/// is moved or removed unless its name or content shows ForgerEMS wrote it, and a file is never
+/// deleted to make room for a different one. Symbolic links and junctions are never followed.
+/// </summary>
+public sealed partial class UsbRootPolisher
 {
+    [GeneratedRegex(@"^(setup|update)_\d{8}_\d{6}\.log$", RegexOptions.IgnoreCase)]
+    private static partial Regex OwnLogName();
+
+    private static readonly string[] OwnReportNames = { "toolkit-health.json", "toolkit-health.md" };
+
     public static void Polish(string usbRoot)
     {
-        if (string.IsNullOrWhiteSpace(usbRoot) || !Directory.Exists(usbRoot))
+        if (string.IsNullOrWhiteSpace(usbRoot) || !Directory.Exists(usbRoot) || UsbTargetSafety.IsLinkOrReparsePoint(usbRoot))
         {
             return;
         }
@@ -20,6 +32,48 @@ public sealed class UsbRootPolisher
         RemoveEmptyForgerEmsWorkflowFolders(usbRoot);
     }
 
+    private static bool PathContainsLink(string usbRoot, string targetPath)
+    {
+        try
+        {
+            var rootFull = Path.TrimEndingDirectorySeparator(Path.GetFullPath(usbRoot));
+            var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(targetPath));
+            var prefix = rootFull.EndsWith(Path.DirectorySeparatorChar) ? rootFull : rootFull + Path.DirectorySeparatorChar;
+            if (!full.Equals(rootFull, StringComparison.OrdinalIgnoreCase) &&
+                !full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (UsbTargetSafety.IsLinkOrReparsePoint(rootFull))
+            {
+                return true;
+            }
+
+            var relative = Path.GetRelativePath(rootFull, full);
+            if (relative == ".")
+            {
+                return false;
+            }
+
+            var current = rootFull;
+            foreach (var segment in relative.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                current = Path.Combine(current, segment);
+                if (UsbTargetSafety.IsLinkOrReparsePoint(current))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return true;
+        }
+    }
+
     private static void EnsureInternalDirectories(string usbRoot)
     {
         foreach (var relative in new[]
@@ -31,7 +85,11 @@ public sealed class UsbRootPolisher
                      UsbInternalLayout.CacheFolder
                  })
         {
-            Directory.CreateDirectory(UsbInternalLayout.Combine(usbRoot, relative));
+            var path = UsbInternalLayout.Combine(usbRoot, relative);
+            if (!PathContainsLink(usbRoot, path))
+            {
+                Directory.CreateDirectory(path);
+            }
         }
     }
 
@@ -41,7 +99,7 @@ public sealed class UsbRootPolisher
         {
             var fileName = Path.GetFileName(legacyPath);
             var destination = UsbInternalLayout.MetadataPath(usbRoot, fileName);
-            MoveForgerEmsOwnedFile(legacyPath, destination);
+            MoveForgerEmsOwnedFile(usbRoot, legacyPath, destination);
         }
     }
 
@@ -49,9 +107,14 @@ public sealed class UsbRootPolisher
     {
         var visibleLogs = UsbInternalLayout.Combine(usbRoot, "_logs");
         var internalLogs = UsbInternalLayout.RawLogsDirectory(usbRoot);
+        if (PathContainsLink(usbRoot, internalLogs))
+        {
+            return;
+        }
+
         Directory.CreateDirectory(internalLogs);
 
-        if (!Directory.Exists(visibleLogs))
+        if (!Directory.Exists(visibleLogs) || PathContainsLink(usbRoot, visibleLogs))
         {
             return;
         }
@@ -59,46 +122,42 @@ public sealed class UsbRootPolisher
         foreach (var file in Directory.EnumerateFiles(visibleLogs))
         {
             var name = Path.GetFileName(file);
-            if (string.Equals(name, "index.html", StringComparison.OrdinalIgnoreCase))
+            if (OwnLogName().IsMatch(name))
             {
-                continue;
+                MoveForgerEmsOwnedFile(usbRoot, file, Path.Combine(internalLogs, name));
             }
-
-            MoveForgerEmsOwnedFile(file, Path.Combine(internalLogs, name));
         }
 
-        ApplyRetention(internalLogs, UsbInternalLayout.RawLogRetentionCount);
+        ApplyLogRetention(usbRoot, internalLogs, UsbInternalLayout.RawLogRetentionCount);
     }
 
     private static void ConsolidateVisibleReports(string usbRoot)
     {
         var visibleReports = UsbInternalLayout.Combine(usbRoot, "_reports");
         var internalReports = UsbInternalLayout.RawReportsDirectory(usbRoot);
-        Directory.CreateDirectory(internalReports);
-
-        if (!Directory.Exists(visibleReports))
+        if (PathContainsLink(usbRoot, internalReports) || PathContainsLink(usbRoot, visibleReports))
         {
             return;
         }
 
-        foreach (var file in Directory.EnumerateFiles(visibleReports))
+        Directory.CreateDirectory(internalReports);
+
+        foreach (var name in OwnReportNames)
         {
-            var name = Path.GetFileName(file);
-            if (string.Equals(name, "index.html", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            MoveForgerEmsOwnedFile(file, Path.Combine(internalReports, name));
+            // The toolkit check rewrites these, so the newer one wins.
+            MoveForgerEmsOwnedFile(usbRoot, Path.Combine(visibleReports, name), Path.Combine(internalReports, name), replace: true);
         }
-
-        ApplyRetention(internalReports, UsbInternalLayout.RawReportRetentionCount);
     }
 
     private static void ConsolidateSupportDocs(string usbRoot)
     {
         var docs = UsbInternalLayout.Combine(usbRoot, "_docs");
         var support = UsbInternalLayout.SupportDirectory(usbRoot);
+        if (PathContainsLink(usbRoot, support) || PathContainsLink(usbRoot, docs))
+        {
+            return;
+        }
+
         Directory.CreateDirectory(support);
 
         if (!Directory.Exists(docs))
@@ -114,15 +173,15 @@ public sealed class UsbRootPolisher
                 continue;
             }
 
-            MoveForgerEmsOwnedFile(file, Path.Combine(support, name));
+            MoveForgerEmsOwnedFile(usbRoot, file, Path.Combine(support, name));
         }
     }
 
     private static void RemoveGeneratedRootClutter(string usbRoot)
     {
-        RemoveIfGeneratedReadme(UsbInternalLayout.Combine(usbRoot, "README.md"));
-        RemoveIfRedirectOnlyStartHere(UsbInternalLayout.Combine(usbRoot, "START-HERE.html"));
-        RemoveDuplicateDashboardCopy(Path.Combine(UsbInternalLayout.Combine(usbRoot, "_docs"), "forgerems-usb-dashboard.html"));
+        RemoveIfGeneratedReadme(usbRoot, UsbInternalLayout.Combine(usbRoot, "README.md"));
+        RemoveIfRedirectOnlyStartHere(usbRoot, UsbInternalLayout.Combine(usbRoot, "START-HERE.html"));
+        RemoveDuplicateDashboardCopy(usbRoot, Path.Combine(UsbInternalLayout.Combine(usbRoot, "_docs"), "forgerems-usb-dashboard.html"));
     }
 
     private static void RemoveEmptyForgerEmsWorkflowFolders(string usbRoot)
@@ -130,7 +189,7 @@ public sealed class UsbRootPolisher
         foreach (var relative in new[] { "_downloads", "_archive" })
         {
             var path = UsbInternalLayout.Combine(usbRoot, relative);
-            if (!Directory.Exists(path))
+            if (!Directory.Exists(path) || PathContainsLink(usbRoot, path))
             {
                 continue;
             }
@@ -149,9 +208,9 @@ public sealed class UsbRootPolisher
         }
     }
 
-    private static void RemoveIfGeneratedReadme(string path)
+    private static void RemoveIfGeneratedReadme(string usbRoot, string path)
     {
-        if (!File.Exists(path))
+        if (!File.Exists(path) || PathContainsLink(usbRoot, path))
         {
             return;
         }
@@ -159,7 +218,7 @@ public sealed class UsbRootPolisher
         try
         {
             var text = File.ReadAllText(path);
-            if (text.Contains(UsbInternalLayout.ForgerEmsGeneratedReadmeMarker, StringComparison.Ordinal))
+            if (text.TrimStart().StartsWith(UsbInternalLayout.ForgerEmsGeneratedReadmeMarker, StringComparison.Ordinal))
             {
                 File.Delete(path);
             }
@@ -170,9 +229,9 @@ public sealed class UsbRootPolisher
         }
     }
 
-    private static void RemoveIfRedirectOnlyStartHere(string path)
+    private static void RemoveIfRedirectOnlyStartHere(string usbRoot, string path)
     {
-        if (!File.Exists(path))
+        if (!File.Exists(path) || PathContainsLink(usbRoot, path))
         {
             return;
         }
@@ -180,8 +239,8 @@ public sealed class UsbRootPolisher
         try
         {
             var text = File.ReadAllText(path);
-            if (text.Contains("url=README.html", StringComparison.OrdinalIgnoreCase) ||
-                text.Contains("href=\"README.html\"", StringComparison.OrdinalIgnoreCase))
+            if (text.Contains("<title>ForgerEMS USB</title>", StringComparison.Ordinal) &&
+                text.Contains("url=README.html", StringComparison.OrdinalIgnoreCase))
             {
                 File.Delete(path);
             }
@@ -192,87 +251,79 @@ public sealed class UsbRootPolisher
         }
     }
 
-    private static void RemoveDuplicateDashboardCopy(string path)
+    private static void RemoveDuplicateDashboardCopy(string usbRoot, string path)
     {
-        if (!File.Exists(path))
+        if (!File.Exists(path) || PathContainsLink(usbRoot, path))
         {
             return;
         }
 
         try
         {
-            File.Delete(path);
+            // Only remove a copy whose HTML proves ForgerEMS generated it.
+            var text = File.ReadAllText(path);
+            if (text.Contains("<title>ForgerEMS USB", StringComparison.Ordinal))
+            {
+                File.Delete(path);
+            }
         }
         catch
         {
-            // best effort
+            // never delete user files on read failure
         }
     }
 
-    private static void MoveForgerEmsOwnedFile(string sourcePath, string destinationPath)
+    private static void MoveForgerEmsOwnedFile(string usbRoot, string sourcePath, string destinationPath, bool replace = false)
     {
-        if (!File.Exists(sourcePath))
+        if (!File.Exists(sourcePath) || PathContainsLink(usbRoot, sourcePath) || PathContainsLink(usbRoot, destinationPath))
         {
-            return;
-        }
-
-        var destinationDirectory = Path.GetDirectoryName(destinationPath);
-        if (!string.IsNullOrWhiteSpace(destinationDirectory))
-        {
-            Directory.CreateDirectory(destinationDirectory);
-        }
-
-        if (File.Exists(destinationPath))
-        {
-            try
-            {
-                File.Delete(sourcePath);
-            }
-            catch
-            {
-                // keep legacy duplicate if destination already holds the canonical copy
-            }
-
             return;
         }
 
         try
         {
-            File.Move(sourcePath, destinationPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
+            if (!replace && File.Exists(destinationPath))
+            {
+                // Only an identical copy is redundant; anything else stays where it is.
+                if (File.ReadAllBytes(sourcePath).AsSpan().SequenceEqual(File.ReadAllBytes(destinationPath)))
+                {
+                    File.Delete(sourcePath);
+                }
+
+                return;
+            }
+
+            File.Move(sourcePath, destinationPath, overwrite: replace);
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            try
-            {
-                File.Copy(sourcePath, destinationPath, overwrite: false);
-                File.Delete(sourcePath);
-            }
-            catch
-            {
-                // best effort migration
-            }
+            // Tidying is optional; the file stays where it was.
         }
     }
 
-    private static void ApplyRetention(string directory, int keepCount)
+    private static void ApplyLogRetention(string usbRoot, string directory, int keepCount)
     {
-        if (!Directory.Exists(directory) || keepCount <= 0)
+        if (!Directory.Exists(directory) || keepCount <= 0 || PathContainsLink(usbRoot, directory))
         {
             return;
         }
 
-        var files = Directory.EnumerateFiles(directory)
+        // Only ForgerEMS's own logs: earlier releases moved other people's files in here.
+        var stale = Directory.EnumerateFiles(directory)
+            .Where(path => OwnLogName().IsMatch(Path.GetFileName(path)) && !UsbTargetSafety.IsLinkOrReparsePoint(path))
             .Select(path => new FileInfo(path))
             .OrderByDescending(info => info.LastWriteTimeUtc)
+            .Skip(keepCount)
             .ToList();
 
-        foreach (var stale in files.Skip(keepCount))
+        foreach (var file in stale)
         {
             try
             {
-                stale.Delete();
+                file.Delete();
             }
-            catch
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // best effort retention
             }

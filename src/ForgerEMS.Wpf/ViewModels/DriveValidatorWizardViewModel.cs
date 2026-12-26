@@ -38,7 +38,7 @@ public sealed class DriveValidatorWizardViewModel : ObservableObject, IDisposabl
     private readonly Func<string, string, bool>? _confirmHeavyMode;
     private readonly Action<string, LogSeverity>? _appendLog;
     private readonly RunValidationCallback _runValidationAsync;
-    private readonly UsbTargetInfo? _preferredTarget;
+    private UsbTargetInfo? _preferredTarget;
 
     private DriveValidatorWizardStep _step = DriveValidatorWizardStep.SelectTarget;
     private DriveValidatorWizardTargetOption? _selectedTarget;
@@ -233,7 +233,8 @@ public sealed class DriveValidatorWizardViewModel : ObservableObject, IDisposabl
             {
                 sb.AppendLine();
                 sb.AppendLine("⚠ Full Free-Space Validation is heavy:");
-                sb.AppendLine("• Writes a large fraction of your drive's free space.");
+                sb.AppendLine("• Writes all of the drive's free space, then reads it back.");
+                sb.AppendLine("• If the drive is fake, this can damage files already on it.");
                 sb.AppendLine("• Can take a long time depending on drive size and speed.");
                 sb.AppendLine("• Back up important data before running this.");
             }
@@ -326,6 +327,8 @@ public sealed class DriveValidatorWizardViewModel : ObservableObject, IDisposabl
 
     public void RefreshTargets()
     {
+        var previous = SelectedTarget?.Target ?? _preferredTarget;
+        _preferredTarget = null;
         Targets.Clear();
         var live = _getTargets();
         foreach (var t in live)
@@ -345,12 +348,8 @@ public sealed class DriveValidatorWizardViewModel : ObservableObject, IDisposabl
             Targets.Add(option);
         }
 
-        if (_preferredTarget is not null && SelectedTarget is null)
-        {
-            SelectedTarget = Targets.FirstOrDefault(o =>
-                string.Equals(o.RootPath, _preferredTarget.RootPath, StringComparison.OrdinalIgnoreCase));
-        }
-        SelectedTarget ??= Targets.FirstOrDefault(o => o.IsSafe) ?? Targets.FirstOrDefault();
+        var match = UsbSelection.Resolve(Targets.Select(option => option.Target), previous);
+        SelectedTarget = Targets.FirstOrDefault(option => ReferenceEquals(option.Target, match));
     }
 
     private bool CanStartValidation()
@@ -665,15 +664,15 @@ public sealed class DriveValidatorWizardViewModel : ObservableObject, IDisposabl
     private static string BuildLimitations(DriveValidationMode mode) => mode switch
     {
         DriveValidationMode.QuickSafeCheck =>
-            "Limitations: Quick Safe Check is a tiny sampled probe. It cannot prove full drive capacity. " +
-            "Run Sampled Capacity Check or Full Free-Space Validation for stronger evidence.",
+            "Limitations: Quick Safe Check writes a few MB. It finds gross read and write errors and cannot " +
+            "reveal a fake-capacity drive. Run Full Free-Space Validation for that.",
         DriveValidationMode.SampledCapacityCheck =>
-            "Limitations: Sampled Capacity Check is bounded sampled evidence. It catches many fake-capacity " +
-            "and aliasing patterns but does not exercise every region. Run Full Free-Space Validation for " +
-            "the strongest non-destructive evidence.",
+            "Limitations: Sampled Check writes a few tens of MB. It finds more read and write errors but " +
+            "cannot reveal a fake-capacity drive. Run Full Free-Space Validation for that.",
         DriveValidationMode.FullFreeSpaceValidation =>
-            "Limitations: Full Free-Space Validation is the strongest non-destructive mode but still cannot " +
-            "directly inspect raw NAND. Destructive Full Media validation is not available in this build.",
+            "Limitations: Full Free-Space Validation fills the free space and reads it all back. It tests " +
+            "capacity only as far as the free space reaches, so it is most telling on an empty drive. " +
+            "Destructive Full Media validation is not available in this build.",
         _ => "Limitations: no safe mode can directly inspect raw NAND chips through normal Windows file I/O."
     };
 
@@ -702,21 +701,21 @@ public sealed class DriveValidatorWizardViewModel : ObservableObject, IDisposabl
         new DriveValidatorWizardModeOption(
             DriveValidationMode.QuickSafeCheck,
             "Quick Safe Check",
-            "Fast sanity check that writes a tiny bounded sample (a few MB) across the drive's free space.",
+            "Fast error check that writes a few MB and reads it back. It cannot reveal a fake-capacity drive.",
             "very light",
             requiresConfirmation: false,
             isAvailable: true),
         new DriveValidatorWizardModeOption(
             DriveValidationMode.SampledCapacityCheck,
-            "Sampled Capacity Check",
-            "Tests more regions across the drive. Better at detecting fake-capacity, aliasing, and damaged-region symptoms. Still bounded and non-destructive.",
+            "Sampled Check",
+            "A larger error check (a few tens of MB). It cannot reveal a fake-capacity drive. Non-destructive.",
             "moderate",
             requiresConfirmation: false,
             isAvailable: true),
         new DriveValidatorWizardModeOption(
             DriveValidationMode.FullFreeSpaceValidation,
             "Full Free-Space Validation",
-            "Strongest non-destructive mode. Writes and verifies a large fraction of the drive's free space. Can take a long time and causes heavy writes.",
+            "Writes all free space, then reads it back. This is the check that reveals a fake-capacity drive. Can take hours.",
             "heavy",
             requiresConfirmation: true,
             isAvailable: true),

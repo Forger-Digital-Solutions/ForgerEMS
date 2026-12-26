@@ -1453,6 +1453,7 @@ function Resolve-UsbRoot {
         if (-not (Test-Path -LiteralPath $candidate)) {
             throw "Drive not found: $candidate"
         }
+        Assert-UsbRootIsSafe -Root $candidate
         return $candidate.TrimEnd('\')
     }
 
@@ -1461,6 +1462,7 @@ function Resolve-UsbRoot {
         $scriptDriveRoot = Get-PathDriveRoot -Path $currentBundleRoot
         if ($scriptDriveRoot) {
             Write-Host ("Detected the release bundle at '{0}'. Using USB root '{1}'." -f $currentBundleRoot, $scriptDriveRoot) -ForegroundColor Cyan
+            Assert-UsbRootIsSafe -Root $scriptDriveRoot
             return $scriptDriveRoot
         }
     }
@@ -1480,6 +1482,7 @@ function Resolve-UsbRoot {
         if (-not (Test-Path -LiteralPath $candidate)) {
             throw "Drive not found: $candidate"
         }
+        Assert-UsbRootIsSafe -Root $candidate
         return $candidate.TrimEnd('\')
     }
 
@@ -1621,11 +1624,56 @@ function Assert-UsbRootIsSafe {
         throw "Could not resolve a drive root for selected USB target '$Root'."
     }
 
-    if ($driveRoot.TrimEnd('\') -ieq "C:") {
+    # C: is refused, and so is whichever drive Windows actually runs from.
+    if ($driveRoot.TrimEnd('\') -ieq "C:" -or ($env:SystemDrive -and $driveRoot.TrimEnd('\') -ieq $env:SystemDrive)) {
         Write-ProgressLog ("Assert-UsbRootIsSafe rejecting protected drive: {0}" -f $driveRoot)
-        throw "C:\ is the protected Windows system drive and can never be used by ForgerEMS."
+        throw "$driveRoot is the protected Windows system drive and can never be used by ForgerEMS."
     }
     Write-ProgressLog ("Assert-UsbRootIsSafe accepted: {0}" -f $Root)
+}
+
+function Assert-NoLinkedToolkitFolders {
+    param([Parameter(Mandatory)][string]$Root)
+
+    # A link on the drive could send writes or clean-up somewhere else, such as a folder on
+    # the PC. Links are never followed: the first one found stops the run.
+    $fullRoot = [IO.Path]::GetFullPath($Root).TrimEnd('\')
+    $driveRoot = ([IO.Path]::GetPathRoot($fullRoot)).TrimEnd('\')
+    if ($fullRoot -ne $driveRoot) {
+        $rootAttrs = try { [IO.File]::GetAttributes($fullRoot) } catch { $null }
+        if ($null -ne $rootAttrs -and ($rootAttrs -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "'$fullRoot' is a link to another place. ForgerEMS does not write through links; select the actual drive and run this again."
+        }
+    }
+
+    $pending = New-Object System.Collections.Generic.Stack[System.IO.FileSystemInfo]
+    foreach ($name in "ISO", "Tools", "Drivers", "Docs", "_apps", "_docs", "_forgerems", "_logs", "_reports", "_downloads", "_archive", "MediCat.USB", "ForgerTools", "IfScriptFails(ManualSetup)", "README.txt", "README.html", "README.md", "START-HERE.html", "ForgerEMS.updates.json") {
+        $path = Join-Path $Root $name
+        $entryAttrs = try { [IO.File]::GetAttributes($path) } catch { $null }
+        if ($null -ne $entryAttrs) {
+            if ($entryAttrs -band [IO.FileAttributes]::ReparsePoint) {
+                throw "'$path' is a link to another place. ForgerEMS does not write through links; remove or rename it, then run this again."
+            }
+
+            $entryItem = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+            if ($null -ne $entryItem) {
+                $pending.Push($entryItem)
+            }
+        }
+    }
+
+    while ($pending.Count -gt 0) {
+        $item = $pending.Pop()
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw "'$($item.FullName)' is a link to another place. ForgerEMS does not write through links; remove or rename it, then run this again."
+        }
+
+        if ($item -is [IO.DirectoryInfo]) {
+            foreach ($child in $item.GetFileSystemInfos()) {
+                $pending.Push($child)
+            }
+        }
+    }
 }
 
 function Resolve-RootChildPath {
@@ -2564,6 +2612,7 @@ if ($ShowVersion) {
 }
 
 $root = Resolve-UsbRoot -Drive $DriveLetter -Root $UsbRoot
+Assert-NoLinkedToolkitFolders -Root $root
 Write-ProgressLog ("UsbRoot safety resolved: {0}" -f $root)
 $manifestPath = Resolve-ManifestPath -Root $root -ManifestSpecifier $ManifestName
 Write-ProgressLog ("manifest file found: {0}" -f $manifestPath)

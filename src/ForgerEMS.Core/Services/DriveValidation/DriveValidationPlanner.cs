@@ -20,8 +20,10 @@ public static class DriveValidationPlanner
     // is the heavy-write path and the UI warns the user before starting.
     internal const long QuickModeMaxBytesPerSample = 1L * 1024 * 1024;        // 1 MB
     internal const long SampledModeMaxBytesPerSample = 8L * 1024 * 1024;      // 8 MB
+    private const long FullModeMaxBytesPerSample = 1024L * 1024 * 1024;        // 1 GB
 
-    public static DriveValidationPlan Plan(UsbTargetInfo target, DriveValidationOptions options)
+    /// <param name="availableBytes">Room measured now, when it is less than the listing said.</param>
+    public static DriveValidationPlan Plan(UsbTargetInfo target, DriveValidationOptions options, long? availableBytes = null)
     {
         if (options.Mode == DriveValidationMode.DestructiveFullMediaValidation)
         {
@@ -32,7 +34,7 @@ public static class DriveValidationPlanner
         }
 
         var blockSize = Math.Clamp(options.BlockSizeBytes, 64 * 1024, 4 * 1024 * 1024);
-        var usable = Math.Max(0, target.FreeBytes - SafetyMarginBytes);
+        var usable = Math.Max(0, Math.Min(target.FreeBytes, availableBytes ?? long.MaxValue) - SafetyMarginBytes);
         if (usable <= 0)
         {
             return new DriveValidationPlan { BlockReason = "Not enough free space after the safety margin." };
@@ -65,13 +67,13 @@ public static class DriveValidationPlanner
     {
         if (usableBytes < MinSampledBytes)
         {
-            return new DriveValidationPlan { BlockReason = $"Sampled Capacity Check needs about {UsbTargetInfo.FormatBytes(MinSampledBytes)} free." };
+            return new DriveValidationPlan { BlockReason = $"Sampled Check needs about {UsbTargetInfo.FormatBytes(MinSampledBytes)} free." };
         }
 
         // Sampled mode bounds per-sample writes so a 4 TB technician drive still finishes
-        // in roughly the same time as a 16 GB stick. Real fake-capacity detection comes
-        // from spread + signature uniqueness, not from writing huge files. Full Free-Space
-        // mode is the right choice when the operator wants heavy writes.
+        // in roughly the same time as a 16 GB stick. It finds read and write errors but
+        // cannot reveal a fake-capacity drive: only Full Free-Space mode, which fills the
+        // free space, writes far enough for that.
         var perSample = Math.Min(SampledModeMaxBytesPerSample, Math.Max((long)blockSize * 2L, usableBytes / 8));
         var offsets = SpreadOffsets(usableBytes, 7);
         return BuildPlan(offsets, perSample, blockSize, seedBase: 303);
@@ -79,7 +81,7 @@ public static class DriveValidationPlanner
 
     internal static DriveValidationPlan PlanFull(long usableBytes, int blockSize, double fraction)
     {
-        fraction = Math.Clamp(fraction, 0.05, 0.90);
+        fraction = Math.Clamp(fraction, 0.05, 1.0);
         var budget = (long)(usableBytes * fraction);
         if (budget < MinFullBytes)
         {
@@ -90,7 +92,8 @@ public static class DriveValidationPlanner
             };
         }
 
-        var sampleCount = Math.Clamp((int)(budget / (blockSize * 4L)), 8, 64);
+        // Files of at most 1 GiB, so FAT32 volumes can hold them.
+        var sampleCount = (int)Math.Clamp((budget + FullModeMaxBytesPerSample - 1) / FullModeMaxBytesPerSample, 8, 2048);
         var perSample = Math.Max(blockSize, budget / sampleCount);
         var offsets = SpreadOffsets(usableBytes, sampleCount);
         return BuildPlan(offsets, perSample, blockSize, seedBase: 707);

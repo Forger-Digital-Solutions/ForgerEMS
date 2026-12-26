@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the Linux downloads: portable .tar.gz, .deb and AppImage, plus SHA-256 sums.
 #
-# Usage: tools/linux/build-linux-release.sh [--skip-appimage] [--output DIR]
+# Usage: tools/linux/build-linux-release.sh [--skip-appimage] [--output DIR] [--prerelease-label preview.N]
 #
 # Needs: .NET SDK from global.json, dpkg-deb, tar, curl (AppImage tools only).
 # Publishes nothing; it only writes files to the output directory.
@@ -10,10 +10,12 @@ set -euo pipefail
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 out="$repo/release/linux"
 skip_appimage=0
+label=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --skip-appimage) skip_appimage=1; shift ;;
     --output) out=$(realpath -m "$2"); shift 2 ;;
+    --prerelease-label) label=$2; shift 2 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -24,7 +26,13 @@ appimagetool_sha=46fdd785094c7f6e545b61afcfb0f3d98d8eab243f644b4b17698c01d06083d
 runtime_url=https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
 runtime_sha=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
 
+if [ -n "$label" ] && ! [[ "$label" =~ ^(preview|beta|rc)\.[0-9]+$ ]]; then
+  echo "--prerelease-label must look like preview.1, beta.2 or rc.1; got '$label'" >&2; exit 2
+fi
 version=$(tr -d '[:space:]' < "$repo/VERSION")
+# File names carry the number only; the program and the Debian version carry the label.
+full_version=$version${label:+-$label}
+deb_version=$version${label:+~$label}
 project="$repo/src/ForgerEMS.Linux"
 packaging="$project/packaging"
 work=$(mktemp -d)
@@ -38,6 +46,7 @@ rm -f "$out"/ForgerEMS-v*-linux-x64.tar.gz "$out"/forgerems_*_amd64.deb "$out"/F
 echo "== Publishing ForgerEMS $version for linux-x64"
 dotnet publish "$project/ForgerEMS.Linux.csproj" -c Release -r linux-x64 --self-contained true \
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+  -p:ForgerEMSPrereleaseLabel="$label" \
   -o "$work/app" --nologo -v quiet
 chmod 755 "$work/app/forgerems"
 cp "$packaging/THIRD-PARTY-NOTICES.txt" "$work/app/"
@@ -45,7 +54,7 @@ find "$work/app" -name '*.pdb' -delete
 
 # A package is only worth producing if the program in it starts and finds its data.
 built=$(cd "$work" && ./app/forgerems --version)
-[ "$built" = "$version" ] || { echo "Built version '$built' does not match VERSION '$version'" >&2; exit 1; }
+[ "$built" = "$full_version" ] || { echo "Built version '$built' does not match '$full_version'" >&2; exit 1; }
 
 echo "== Portable archive"
 name="ForgerEMS-v$version-linux-x64"
@@ -75,7 +84,7 @@ chmod 755 "$deb/opt/forgerems/forgerems"
 size=$(du -sk --exclude=DEBIAN "$deb" | cut -f1)
 cat > "$deb/DEBIAN/control" <<EOF
 Package: forgerems
-Version: $version
+Version: $deb_version
 Section: utils
 Priority: optional
 Architecture: amd64

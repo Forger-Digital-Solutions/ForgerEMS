@@ -8,8 +8,8 @@ public sealed class AppReleaseInfoTests
     [Fact]
     public void Version_Is_Stable_Release()
     {
-        Assert.Equal("1.3.0", AppReleaseInfo.Version);
-        Assert.Contains("ForgerEMS v1.3.0", AppReleaseInfo.DisplayVersion, System.StringComparison.Ordinal);
+        Assert.Equal("1.3.1", AppReleaseInfo.Version);
+        Assert.Contains("ForgerEMS v1.3.1", AppReleaseInfo.DisplayVersion, System.StringComparison.Ordinal);
         Assert.DoesNotContain("Preview", AppReleaseInfo.DisplayVersion, System.StringComparison.Ordinal);
     }
 
@@ -19,7 +19,7 @@ public sealed class AppReleaseInfoTests
         Assert.True(AppSemanticVersion.TryParse(AppReleaseInfo.Version, out var v));
         Assert.Equal(1, v.Major);
         Assert.Equal(3, v.Minor);
-        Assert.Equal(0, v.Patch);
+        Assert.Equal(1, v.Patch);
         Assert.Null(v.Prerelease);
     }
 }

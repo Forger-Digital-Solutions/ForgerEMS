@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using VentoyToolkitSetup.Wpf.Models;
 
 namespace VentoyToolkitSetup.Wpf.Services.DriveValidation;
@@ -60,6 +61,16 @@ public static class DriveValidationTargetSafety
         if (target.FileSystem.Contains("BitLocker", StringComparison.OrdinalIgnoreCase))
         {
             return "BitLocker or encrypted volumes cannot be validated safely from this panel.";
+        }
+
+        if (UsbTargetSafety.IsLinkOrReparsePoint(target.RootPath))
+        {
+            return $"The target folder {target.RootPath} is a link to another place. Select the actual drive and run the check again.";
+        }
+
+        if (UsbTargetSafety.IsLinkOrReparsePoint(Path.Combine(target.RootPath, TempFolderName)))
+        {
+            return $"The folder {TempFolderName} on this drive is a link to another place. Delete the link and run the check again.";
         }
 
         return null;

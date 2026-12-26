@@ -32,13 +32,18 @@ public static class ToolkitPaths
 
         var current = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         var rootFull = current;
+        if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(rootFull))
+        {
+            error = $"'{rootFull}' is a symbolic link. ForgerEMS does not write through links.";
+            return false;
+        }
+
         foreach (var segment in segments)
         {
             current = Path.Combine(current, segment);
 
-            // A link already on the drive must not redirect a write somewhere else.
-            var info = new FileInfo(current);
-            if (info.LinkTarget is not null)
+            // A link or junction already on the drive must not redirect a write somewhere else.
+            if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(current))
             {
                 error = $"'{current}' is a symbolic link. ForgerEMS does not write through links.";
                 return false;

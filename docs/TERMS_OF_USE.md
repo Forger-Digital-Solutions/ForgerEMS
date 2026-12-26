@@ -1,7 +1,7 @@
 # ForgerEMS Terms of Use
 
 Terms version: `2026-10-06.v1.2.4`
-Applies to: ForgerEMS `v1.2.4` and `v1.3.0` (the terms text is unchanged)
+Applies to: ForgerEMS `v1.2.4`, `v1.3.0` and `v1.3.1` (the terms text is unchanged)
 
 These are project-provided software terms for this preview build. They are not legal advice and no attorney review is claimed.
 

@@ -38,7 +38,10 @@ public sealed class DriveValidationService : IDriveValidationService
 
         phaseWatch.Restart();
         Report(onProgress, DriveValidationPhase.PlanningSamples, "Planning validation samples…", 0, 0, 0.1, null);
-        var plan = DriveValidationPlanner.Plan(target, options);
+        // The listing may be minutes old, and the full test fills the drive: measure again.
+        var freeNow = AvailableBytes(target.RootPath);
+        var freeBytes = freeNow is null ? target.FreeBytes : Math.Min(target.FreeBytes, freeNow.Value);
+        var plan = DriveValidationPlanner.Plan(target, options, freeBytes);
         if (!string.IsNullOrWhiteSpace(plan.BlockReason))
         {
             return DriveValidationResult.Blocked(
@@ -49,7 +52,7 @@ public sealed class DriveValidationService : IDriveValidationService
                 options.Mode);
         }
 
-        if (target.FreeBytes < plan.ReservedBytes)
+        if (freeBytes < plan.ReservedBytes)
         {
             return DriveValidationResult.Blocked(
                 DriveValidationStatus.InsufficientFreeSpace,
@@ -95,16 +98,19 @@ public sealed class DriveValidationService : IDriveValidationService
         var blockSize = Math.Clamp(options.BlockSizeBytes, 64 * 1024, 4 * 1024 * 1024);
         var buffer = new byte[blockSize];
         var total = plan.Samples.Count;
+        var ranOutOfSpace = false;
 
         try
         {
+            // Every sample is written before any is read back. A fake-capacity drive wraps later
+            // writes onto earlier ones, which only shows if the earlier ones are read afterwards.
             for (var i = 0; i < plan.Samples.Count; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var sample = plan.Samples[i];
                 var region = regions[i];
                 var path = temp.GetSamplePath(sample);
-                var fracBase = 0.15 + 0.65 * (i / (double)Math.Max(1, total));
+                var fracBase = 0.15 + 0.40 * (i / (double)Math.Max(1, total));
                 var sampleWatch = Stopwatch.StartNew();
                 var sizeLabel = UsbTargetInfo.FormatBytes(sample.ByteLength);
 
@@ -120,6 +126,20 @@ public sealed class DriveValidationService : IDriveValidationService
                     bytesWritten += sample.ByteLength;
                     region.BytesWritten = sample.ByteLength;
                 }
+                catch (IOException ex) when (IsOutOfSpace(ex))
+                {
+                    // Something else used the room. That says nothing against the drive, so
+                    // check what was written and report a partial test.
+                    writeWatch.Stop();
+                    TryDelete(path);
+                    ranOutOfSpace = true;
+                    for (var rest = i; rest < regions.Count; rest++)
+                    {
+                        regions[rest].Status = DriveValidationRegionStatus.NotTested;
+                    }
+
+                    break;
+                }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     writeWatch.Stop();
@@ -129,7 +149,7 @@ public sealed class DriveValidationService : IDriveValidationService
                     region.Severity = DriveValidationRegionSeverity.Error;
                     region.ErrorMessage = ex.Message;
                     ioErrors++;
-                    if (i > 0 && samplesVerified == i)
+                    if (samplesWritten > 0)
                     {
                         aliasCount++;
                     }
@@ -142,7 +162,7 @@ public sealed class DriveValidationService : IDriveValidationService
                         regions, false,
                         temp,
                         $"I/O error while writing region {i + 1}: {ex.Message}",
-                        "Failed verification — do not trust this drive for a toolkit.");
+                        IoFailureSummary(target));
                 }
 
                 writeWatch.Stop();
@@ -152,6 +172,28 @@ public sealed class DriveValidationService : IDriveValidationService
                 region.Status = DriveValidationRegionStatus.Flushing;
                 var writeMs = sampleWatch.ElapsedMilliseconds;
                 Report(onProgress, DriveValidationPhase.Flushing, $"Flushing writes to media… (region {i + 1} write {writeMs} ms)", i + 1, total, fracBase + 0.05, regions, i);
+            }
+
+            if (ranOutOfSpace && samplesWritten == 0)
+            {
+                temp.Cleanup();
+                return DriveValidationResult.Blocked(
+                    DriveValidationStatus.InsufficientFreeSpace,
+                    "There was not enough free space to write any test data.",
+                    "Free some space and run the check again.",
+                    target,
+                    options.Mode);
+            }
+
+            for (var i = 0; i < samplesWritten; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var sample = plan.Samples[i];
+                var region = regions[i];
+                var path = temp.GetSamplePath(sample);
+                var fracBase = 0.55 + 0.30 * (i / (double)Math.Max(1, total));
+                var sampleWatch = Stopwatch.StartNew();
+                var sizeLabel = UsbTargetInfo.FormatBytes(sample.ByteLength);
 
                 region.Status = DriveValidationRegionStatus.Verifying;
                 Report(onProgress, DriveValidationPhase.ReadingSample, $"Verifying region {i + 1}/{total} ({sizeLabel})…", i + 1, total, fracBase + 0.1, regions, i);
@@ -172,17 +214,9 @@ public sealed class DriveValidationService : IDriveValidationService
                     if (!verified)
                     {
                         mismatchCount += mismatch;
-                        var lateRegion = i >= total / 2 && samplesVerified > 0;
-                        region.Status = lateRegion
-                            ? DriveValidationRegionStatus.AliasSuspected
-                            : DriveValidationRegionStatus.Mismatch;
+                        region.Status = DriveValidationRegionStatus.Mismatch;
                         region.Severity = DriveValidationRegionSeverity.Error;
                         region.ErrorMessage = $"Verification failed ({mismatch} block(s) did not match expected signature).";
-                        if (lateRegion)
-                        {
-                            aliasCount++;
-                        }
-
                         Report(onProgress, DriveValidationPhase.Failed, $"Region {i + 1} failed verification.", i + 1, total, fracBase + 0.13, regions, i);
                         return BuildFailed(
                             runId, options.Mode, target, started, evidence,
@@ -191,9 +225,8 @@ public sealed class DriveValidationService : IDriveValidationService
                             regions, false,
                             temp,
                             $"Verification failed on region {i + 1}.",
-                            lateRegion
-                                ? "Suspicious capacity behavior detected. Full free-space validation recommended."
-                                : "Failed verification — do not trust this drive for a toolkit.");
+                            "Test data did not read back as written. The drive may be failing or smaller than it claims. " +
+                            "Do not trust it for a toolkit.");
                     }
 
                     samplesVerified++;
@@ -201,7 +234,7 @@ public sealed class DriveValidationService : IDriveValidationService
                     region.Status = DriveValidationRegionStatus.Passed;
                     region.Severity = DriveValidationRegionSeverity.Info;
                     var totalMs = sampleWatch.ElapsedMilliseconds;
-                    Report(onProgress, DriveValidationPhase.Verifying, $"Region {i + 1}/{total} verified in {totalMs} ms.", i + 1, total, fracBase + 0.13, regions, i);
+                    Report(onProgress, DriveValidationPhase.Verifying, $"Region {i + 1}/{total} read back in {totalMs} ms.", i + 1, total, fracBase + 0.01, regions, i);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -220,7 +253,7 @@ public sealed class DriveValidationService : IDriveValidationService
                         regions, false,
                         temp,
                         $"I/O error while reading region {i + 1}: {ex.Message}",
-                        "Failed verification — do not trust this drive for a toolkit.");
+                        IoFailureSummary(target));
                 }
             }
 
@@ -261,7 +294,10 @@ public sealed class DriveValidationService : IDriveValidationService
             cleanupWatch.Stop();
 
             var status = DriveValidationStatus.Passed;
-            var summary = "No issues found in sampled validation.";
+            var summary = options.Mode == DriveValidationMode.FullFreeSpaceValidation
+                ? "All free space was written and read back correctly."
+                : "No issues found in sampled validation. A sample this small cannot reveal a fake-capacity drive; " +
+                  "run the full free-space test for that.";
             if (aliasCount > 0 || mismatchCount > 0)
             {
                 status = DriveValidationStatus.Failed;
@@ -271,6 +307,12 @@ public sealed class DriveValidationService : IDriveValidationService
             {
                 status = DriveValidationStatus.CleanupWarning;
                 summary = "Validation completed but some temporary files remain.";
+            }
+            else if (ranOutOfSpace)
+            {
+                status = DriveValidationStatus.PassedWithWarnings;
+                summary = "The drive ran out of space before the test finished. What was written read back correctly, " +
+                          "but capacity was only partly tested.";
             }
             else if (slowWarning || speedCollapse.collapsed)
             {
@@ -373,6 +415,44 @@ public sealed class DriveValidationService : IDriveValidationService
                     MapSummary = snapshot.Summary
                 }
             };
+        }
+    }
+
+    /// <summary>
+    /// A drive that has gone is still a failed check, since a bad one can drop off by itself,
+    /// but the person who pulled it out should be told that is what was seen.
+    /// </summary>
+    private static string IoFailureSummary(UsbTargetInfo target) =>
+        Directory.Exists(target.RootPath)
+            ? "Failed verification — do not trust this drive for a toolkit."
+            : "The drive disconnected before the check finished. If you unplugged it, plug it in and run the check again. " +
+              "If you did not, do not trust this drive.";
+
+    private static long? AvailableBytes(string rootPath)
+    {
+        try
+        {
+            return new DriveInfo(rootPath).AvailableFreeSpace;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Disk full: ERROR_DISK_FULL or ERROR_HANDLE_DISK_FULL on Windows, ENOSPC elsewhere.</summary>
+    private static bool IsOutOfSpace(IOException ex) =>
+        OperatingSystem.IsWindows() ? (ex.HResult & 0xFFFF) is 0x70 or 0x27 : ex.HResult == 28;
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The temp-file cleanup at the end of the run, or of the next one, removes it.
         }
     }
 

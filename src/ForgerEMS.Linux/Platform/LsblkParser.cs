@@ -23,7 +23,8 @@ public sealed record LinuxVolume(
     bool IsRemovable,
     bool IsReadOnly,
     bool IsEfiPartition,
-    bool HasVentoyCompanion)
+    bool HasVentoyCompanion,
+    string Serial = "")
 {
     public bool IsMounted => !string.IsNullOrEmpty(MountPoint);
 
@@ -54,6 +55,8 @@ public sealed record LinuxVolume(
             IsRemovableMedia = IsRemovable,
             DeviceBrand = Vendor,
             DeviceModel = Model,
+            VolumeSerialNumber = Uuid,
+            DeviceSerialNumber = Serial,
             IsEfiSystemPartition = IsEfiPartition,
             IsUndersizedPartition = SizeBytes < UsbTargetInfo.MinimumTargetBytes,
             IsLargeDataPartition = large,
@@ -71,11 +74,9 @@ public sealed record LinuxVolume(
 /// </summary>
 public static class LsblkParser
 {
-    public const string Columns = "NAME,PATH,TYPE,SIZE,FSTYPE,LABEL,UUID,MOUNTPOINTS,RM,HOTPLUG,TRAN,VENDOR,MODEL,PARTTYPE,RO,FSAVAIL";
+    public const string Columns = "NAME,PATH,TYPE,SIZE,FSTYPE,LABEL,UUID,MOUNTPOINTS,RM,HOTPLUG,TRAN,VENDOR,MODEL,SERIAL,PARTTYPE,RO,FSAVAIL";
 
     private const string EfiPartitionType = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
-
-    private static readonly string[] SystemMountPoints = { "/", "/boot", "/boot/efi", "/efi", "/home", "/usr", "/var", "[SWAP]" };
 
     public static IReadOnlyList<LinuxVolume> Parse(string json)
     {
@@ -103,44 +104,85 @@ public static class LsblkParser
 
             var parts = Children(disk).ToList();
             var hasVentoyEfi = parts.Any(p => Text(p, "label").Equals("VTOYEFI", StringComparison.OrdinalIgnoreCase));
+            var diskSerial = Text(disk, "serial");
 
             // A disk formatted without a partition table carries the file system itself.
             var candidates = parts.Count > 0 ? parts : new List<JsonElement> { disk };
             foreach (var part in candidates)
             {
                 var fileSystem = Text(part, "fstype");
-                if (fileSystem.Length == 0 || fileSystem is "swap" or "LVM2_member" or "linux_raid_member")
+                if (fileSystem.Equals("crypto_LUKS", StringComparison.OrdinalIgnoreCase))
                 {
+                    foreach (var mapped in Children(part).Where(c => Text(c, "type") == "crypt"))
+                    {
+                        TryAddVolume(volumes, disk, mapped, transport, diskSerial, removable, hasVentoyEfi, isEfiPartition: false);
+                    }
+
                     continue;
                 }
 
-                var mountPoint = MountPoints(part).FirstOrDefault();
-                volumes.Add(new LinuxVolume(
-                    Text(part, "path"),
-                    Text(disk, "name"),
-                    Text(part, "name"),
-                    Text(part, "label"),
-                    fileSystem,
-                    Text(part, "uuid"),
-                    Number(part, "size"),
-                    Number(part, "fsavail"),
-                    mountPoint,
+                TryAddVolume(
+                    volumes,
+                    disk,
+                    part,
                     transport,
-                    Text(disk, "vendor"),
-                    Text(disk, "model"),
+                    diskSerial,
                     removable,
-                    Flag(part, "ro"),
-                    Text(part, "parttype").Equals(EfiPartitionType, StringComparison.OrdinalIgnoreCase),
-                    hasVentoyEfi));
+                    hasVentoyEfi,
+                    Text(part, "parttype").Equals(EfiPartitionType, StringComparison.OrdinalIgnoreCase));
             }
         }
 
         return volumes;
     }
 
+    private static void TryAddVolume(
+        List<LinuxVolume> volumes,
+        JsonElement disk,
+        JsonElement node,
+        string transport,
+        string diskSerial,
+        bool removable,
+        bool hasVentoyEfi,
+        bool isEfiPartition)
+    {
+        var fileSystem = Text(node, "fstype");
+        if (fileSystem.Length == 0 || fileSystem is "swap" or "LVM2_member" or "linux_raid_member")
+        {
+            return;
+        }
+
+        var mountPoint = MountPoints(node).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m));
+        var isReadOnly = Flag(node, "ro") ||
+                         fileSystem.Equals("iso9660", StringComparison.OrdinalIgnoreCase) ||
+                         fileSystem.Equals("squashfs", StringComparison.OrdinalIgnoreCase);
+        volumes.Add(new LinuxVolume(
+            Text(node, "path"),
+            Text(disk, "name"),
+            Text(node, "name"),
+            Text(node, "label"),
+            fileSystem,
+            Text(node, "uuid"),
+            Number(node, "size"),
+            Number(node, "fsavail"),
+            mountPoint,
+            transport,
+            Text(disk, "vendor"),
+            Text(disk, "model"),
+            removable,
+            isReadOnly,
+            isEfiPartition,
+            hasVentoyEfi,
+            diskSerial));
+    }
+
     private static bool ContainsSystemMount(JsonElement node) =>
-        MountPoints(node).Any(point => SystemMountPoints.Contains(point, StringComparer.Ordinal)) ||
+        MountPoints(node).Any(IsProtectedSystemOrSwapMount) ||
         Children(node).Any(ContainsSystemMount);
+
+    private static bool IsProtectedSystemOrSwapMount(string mountPoint) =>
+        string.Equals(mountPoint, "[SWAP]", StringComparison.Ordinal) ||
+        UsbTargetSafety.IsProtectedUnixMountPoint(mountPoint);
 
     private static IEnumerable<JsonElement> Children(JsonElement node) =>
         node.TryGetProperty("children", out var children) && children.ValueKind == JsonValueKind.Array
@@ -155,7 +197,11 @@ public static class LsblkParser
             {
                 if (item.ValueKind == JsonValueKind.String)
                 {
-                    yield return item.GetString()!;
+                    var value = item.GetString();
+                    if (!string.IsNullOrWhiteSpace(value))
+                    {
+                        yield return value;
+                    }
                 }
             }
         }

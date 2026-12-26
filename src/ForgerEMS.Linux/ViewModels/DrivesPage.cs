@@ -13,9 +13,9 @@ namespace ForgerEMS.Linux.ViewModels;
 
 public sealed record ValidationChoice(DriveValidationMode Mode, string Name, string Detail);
 
-public sealed class DrivesPage : PageViewModel
+public sealed class DrivesPage : PageViewModel, IDisposable
 {
-    private readonly IDriveValidationService _validation = new DriveValidationService();
+    private readonly DriveValidationService _validation = new();
     private CancellationTokenSource? _operation;
     private bool _isBusy;
     private double _progress;
@@ -31,9 +31,9 @@ public sealed class DrivesPage : PageViewModel
     {
         ValidationChoices = new[]
         {
-            new ValidationChoice(DriveValidationMode.QuickSafeCheck, "Quick check", "A few small samples. About a minute."),
-            new ValidationChoice(DriveValidationMode.SampledCapacityCheck, "Sampled capacity", "Larger samples spread across free space."),
-            new ValidationChoice(DriveValidationMode.FullFreeSpaceValidation, "Full free space", "Writes and reads back a large share of free space. Slow.")
+            new ValidationChoice(DriveValidationMode.QuickSafeCheck, "Quick check", "A few MB. Finds errors, not fake capacity."),
+            new ValidationChoice(DriveValidationMode.SampledCapacityCheck, "Sampled check", "Tens of MB. Finds errors, not fake capacity."),
+            new ValidationChoice(DriveValidationMode.FullFreeSpaceValidation, "Full capacity test", "Fills all free space. Reveals fake capacity. Can take hours.")
         };
         _validationChoice = ValidationChoices[0];
 
@@ -178,6 +178,8 @@ public sealed class DrivesPage : PageViewModel
             Row("Device", volume.DevicePath);
             Row("Mounted at", volume.MountPoint ?? "Not mounted");
             Row("Model", string.Join(" ", new[] { volume.Vendor, volume.Model }.Where(v => v.Length > 0)));
+            Row("Serial", volume.Serial);
+            Row("Volume UUID", volume.Uuid);
             Row("Connection", volume.Transport.ToUpperInvariant());
             Row("File system", volume.FileSystem);
             Row("Size", target.DisplayTotalBytes);
@@ -230,12 +232,53 @@ public sealed class DrivesPage : PageViewModel
         await App.RefreshDrivesAsync();
     }
 
+    private async Task<bool> IsStillTheListedVolumeAsync(LinuxVolume expected, CancellationToken cancellationToken)
+    {
+        var scan = await App.Services.Drives.ScanAsync(cancellationToken);
+        if (scan.Error is not null)
+        {
+            Finish("Drive check blocked", "Could not re-check connected drives before starting. Refresh the drive list and try again.", StatusKind.Problem);
+            return false;
+        }
+
+        var live = scan.Volumes.FirstOrDefault(v =>
+            string.Equals(v.MountPoint, expected.MountPoint, StringComparison.Ordinal));
+        if (live is null)
+        {
+            Finish("Drive changed or removed",
+                $"The drive at {expected.MountPoint} is no longer mounted. Refresh the drive list and select it again.",
+                StatusKind.Problem);
+            return false;
+        }
+
+        var reason = UsbTargetSafety.GetChangedDriveReason(expected.ToTarget(), live.Label, live.SizeBytes, live.Uuid);
+        if (reason is not null ||
+            !string.Equals(live.DevicePath, expected.DevicePath, StringComparison.Ordinal) ||
+            (!string.IsNullOrWhiteSpace(expected.Serial) &&
+             !string.IsNullOrWhiteSpace(live.Serial) &&
+             !string.Equals(live.Serial, expected.Serial, StringComparison.OrdinalIgnoreCase)))
+        {
+            Finish("Drive changed",
+                $"The drive mounted at {expected.MountPoint} is not the one that was listed. Refresh the drive list and select it again.",
+                StatusKind.Problem);
+            return false;
+        }
+
+        return true;
+    }
+
     private async Task BenchmarkAsync()
     {
-        var target = Volume!.ToTarget();
+        var volume = Volume!;
+        var target = volume.ToTarget();
         using var operation = Begin("Measuring write and read speed", unknownProgress: true);
         try
         {
+            if (!await IsStillTheListedVolumeAsync(volume, operation.Token))
+            {
+                return;
+            }
+
             var result = await Task.Run(() => UsbFileBenchmarkEngine.RunAsync(target, null, operation.Token));
             if (!result.Succeeded)
             {
@@ -255,17 +298,24 @@ public sealed class DrivesPage : PageViewModel
         }
         finally
         {
+            ClearOperation(operation);
             IsBusy = false;
         }
     }
 
     private async Task ValidateAsync()
     {
-        var target = Volume!.ToTarget();
+        var volume = Volume!;
+        var target = volume.ToTarget();
         var choice = ValidationChoice;
+        var identity = string.IsNullOrWhiteSpace(volume.Uuid) ? volume.DevicePath : $"{volume.DevicePath} (UUID {volume.Uuid})";
         var confirmed = await App.ConfirmAsync(
-            $"Validate {Volume.DisplayName}?",
-            $"ForgerEMS writes temporary test files into free space in {DriveValidationTargetSafety.TempFolderName}, reads them back and removes them. Your files are not changed.",
+            $"Validate {volume.DisplayName}?",
+            (choice.Mode == DriveValidationMode.FullFreeSpaceValidation
+                ? $"ForgerEMS fills all free space with test files in {DriveValidationTargetSafety.TempFolderName}, reads them back and removes them. This can take hours. " +
+                  "If the drive is fake, writing this much can damage files already on it, so copy anything you need off it first."
+                : $"ForgerEMS writes temporary test files into free space in {DriveValidationTargetSafety.TempFolderName}, reads them back and removes them. Your files are not changed.") +
+            $"\n\nTarget: {identity} at {volume.MountPoint}",
             "Start " + choice.Name.ToLowerInvariant());
         if (!confirmed)
         {
@@ -280,6 +330,10 @@ public sealed class DrivesPage : PageViewModel
         });
         try
         {
+            if (!await IsStillTheListedVolumeAsync(volume, operation.Token))
+            {
+                return;
+            }
             var result = await Task.Run(() => _validation.RunAsync(
                 target,
                 new DriveValidationOptions { Mode = choice.Mode },
@@ -308,13 +362,35 @@ public sealed class DrivesPage : PageViewModel
         }
         finally
         {
+            ClearOperation(operation);
             IsBusy = false;
         }
     }
 
+    public void Dispose()
+    {
+        var active = Interlocked.Exchange(ref _operation, null);
+        if (active is null)
+        {
+            return;
+        }
+
+        try
+        {
+            active.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        active.Dispose();
+    }
+
     private CancellationTokenSource Begin(string text, bool unknownProgress)
     {
-        _operation = new CancellationTokenSource();
+        var next = new CancellationTokenSource();
+        var previous = Interlocked.Exchange(ref _operation, next);
+        previous?.Dispose();
         ResultTitle = string.Empty;
         ResultDetail = string.Empty;
         Progress = 0;
@@ -322,12 +398,16 @@ public sealed class DrivesPage : PageViewModel
         OperationText = text;
         IsBusy = true;
         App.Log.Info($"{text}: {Volume?.DisplayName}");
-        return _operation;
+        return next;
+    }
+
+    private void ClearOperation(CancellationTokenSource operation)
+    {
+        Interlocked.CompareExchange(ref _operation, null, operation);
     }
 
     private void Finish(string title, string detail, StatusKind kind)
     {
-        _operation = null;
         ResultTitle = title;
         ResultDetail = detail;
         ResultKind = kind;

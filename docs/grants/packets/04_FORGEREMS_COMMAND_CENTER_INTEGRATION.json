@@ -1,0 +1,144 @@
+{
+  "schema_note": "Non-destructive ForgerEMS integration payload for FDS_Resource_Acquisition/Command_Center. Do NOT overwrite fds_resource_acquisition.db directly from remote VMs; ingest cleanly through the local Command Center database workflow on the Windows host.",
+  "generated_utc": "2026-12-25T22:45:00Z",
+  "budget_rule_usd": 0.0,
+  "product_record": {
+    "id": "forgerems",
+    "name": "ForgerEMS (Forger Engineering Maintenance Suite)",
+    "organization": "Forger Digital Solutions",
+    "founder": "Edward Schmidt",
+    "development_stage": "Public Preview (v1.3.0-preview.1 published); v1.3.1 Stable Candidate CI-verified pending physical USB J: run; v1.4.0 Full Rebuild USB in active draft development",
+    "license": "Proprietary (source publicly viewable on GitHub; redistribution requires authorization)",
+    "website_url": "https://forgerdigitalsolutions.com/forgerems/",
+    "repository_url": "https://github.com/Forger-Digital-Solutions/ForgerEMS",
+    "releases_url": "https://github.com/Forger-Digital-Solutions/ForgerEMS/releases",
+    "supported_platforms": [
+      "Windows 10 (build 19041+) / Windows 11 x64 (WPF + Inno Setup EXE + Portable ZIP)",
+      "Linux x86-64 (Avalonia UI + AppImage + Debian/Ubuntu .deb + Portable .tar.gz)"
+    ],
+    "verified_test_evidence": {
+      "v1_3_1_branch": "antigravity/v1.3.1-safety-continuation",
+      "v1_3_1_commit": "99ff506",
+      "v1_3_1_pr": "https://github.com/Forger-Digital-Solutions/ForgerEMS/pull/11",
+      "v1_3_1_windows_tests": 1801,
+      "v1_3_1_linux_tests": 164,
+      "v1_3_1_linux_scsi_debug_tests": 5,
+      "v1_3_1_windows_lifecycle_checks": 102,
+      "v1_4_0_branch": "antigravity/v1.4.0-rebuild-continuation",
+      "v1_4_0_commit": "09a3685",
+      "v1_4_0_pr": "https://github.com/Forger-Digital-Solutions/ForgerEMS/pull/12",
+      "v1_4_0_windows_tests": 1817,
+      "v1_4_0_linux_tests": 197,
+      "physical_usb_j_tested": false,
+      "physical_usb_safe_runner": "tools/Test-PhysicalUsbSafe.ps1",
+      "vulnerable_nuget_packages": 0
+    },
+    "evidence_pack_path": "docs/grants/FORGEREMS_SPONSORSHIP_AND_GRANT_EVIDENCE_PACK.md",
+    "screenshots_paths": [
+      "docs/qa/screenshots/after/windows/",
+      "docs/qa/screenshots/after/linux/"
+    ]
+  },
+  "new_opportunities": [
+    {
+      "proposed_id": "FDS-OPP-FEMS-001",
+      "provider": "Microsoft",
+      "program_name": "Microsoft Store Free Developer Onboarding & Free MSIX Code Signing",
+      "official_url": "https://storedeveloper.microsoft.com",
+      "docs_urls": [
+        "https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account",
+        "https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options"
+      ],
+      "assigned_projects": ["ForgerEMS"],
+      "cost_usd": 0.0,
+      "eligibility": "conditional",
+      "eligibility_summary": "$0 registration for both Individual (personal/non-commercial only; gov ID + selfie; cannot convert to Company later) and Company (business/commercial; requires D-U-N-S or official business registration + domain email). Free Microsoft MSIX signing removes SmartScreen warnings.",
+      "packet_path": "docs/grants/packets/01_MICROSOFT_STORE_FREE_MSIX_SIGNING_PACKET.md",
+      "submission_status": "not_submitted",
+      "requires_owner_approval": true
+    },
+    {
+      "proposed_id": "FDS-OPP-FEMS-002",
+      "provider": "Flathub",
+      "program_name": "Flathub Upstream Proprietary App Distribution & Verified Publisher Hosting",
+      "official_url": "https://docs.flathub.org/docs/for-app-authors/requirements",
+      "assigned_projects": ["ForgerEMS"],
+      "cost_usd": 0.0,
+      "eligibility": "conditional",
+      "eligibility_summary": "Upstream proprietary apps permitted via LicenseRef-proprietary with license URL. Sept 2026 policy requires truthful AI-assistance disclosure and human-authored manifests. Requires stable v1.3.1 release and udisks2/host-device sandbox check.",
+      "packet_path": "docs/grants/packets/02_FLATHUB_LINUX_DISTRIBUTION_PACKET.md",
+      "submission_status": "not_submitted",
+      "requires_owner_approval": true
+    },
+    {
+      "proposed_id": "FDS-OPP-FEMS-003",
+      "provider": "Microsoft",
+      "program_name": "Visual Studio Community 2026 (Individual & Non-Enterprise Commercial License)",
+      "official_url": "https://visualstudio.microsoft.com/vs/community/",
+      "assigned_projects": ["ForgerEMS"],
+      "cost_usd": 0.0,
+      "eligibility": "eligible_now",
+      "eligibility_summary": "$0 commercial license for individual developers and non-enterprise orgs (<$1M revenue, <250 PCs, <=5 users). Supports WPF/.NET 10 debugging, MSIX packaging, and accessibility inspection on Dell Precision 5540.",
+      "submission_status": "available_no_application_needed",
+      "requires_owner_approval": false
+    },
+    {
+      "proposed_id": "FDS-HW-FEMS-001",
+      "provider": "Plugable Technologies",
+      "program_name": "Press / Technical Evaluation Hardware Outreach (Windows & Linux USB Hubs/Docks)",
+      "official_url": "https://plugable.com/pages/press",
+      "assigned_projects": ["ForgerEMS"],
+      "cost_usd": 0.0,
+      "eligibility": "conditional_channel_only",
+      "eligibility_summary": "No open public grant form; tailored technical testing/evaluation inquiry for multi-port USB hubs/docks supporting Windows + Linux.",
+      "packet_path": "docs/grants/packets/03_USB_HARDWARE_VALIDATION_LAB_OUTREACH_PACKET.md",
+      "submission_status": "not_submitted",
+      "requires_owner_approval": true
+    },
+    {
+      "proposed_id": "FDS-OPP-FEMS-004",
+      "provider": "New Jersey Small Business Development Centers (NJSBDC)",
+      "program_name": "No-Cost Pre-Venture & Small Business Counseling (NJ)",
+      "official_url": "https://njsbdc.com/",
+      "assigned_projects": ["ForgerEMS", "Forger Digital Solutions"],
+      "cost_usd": 0.0,
+      "eligibility": "eligible_now",
+      "eligibility_summary": "$0 1-on-1 NJ counseling for unincorporated founders covering NJ LLC formation planning, EIN, D-U-N-S, and NJEDA readiness (NJEDA SBIG/Lease grants are currently closed and require registered NJ business entities).",
+      "submission_status": "not_submitted",
+      "requires_owner_approval": true
+    }
+  ],
+  "existing_opportunity_reconciliation": [
+    {
+      "existing_id": "FDS-HW-005",
+      "provider": "SanDisk Ambassador Program",
+      "action": "DO NOT DUPLICATE — already submitted 2026-12-20; attach ForgerEMS evidence pack if SanDisk replies."
+    },
+    {
+      "existing_id": "FDS-HW-001",
+      "provider": "Lenovo Legion Tower 5i Creator Gig",
+      "action": "STRENGTHEN — add ForgerEMS live Windows+Linux shipping software evidence before 2026-12-31 4:59 PM deadline."
+    },
+    {
+      "existing_id": "FDS-OPP-010",
+      "provider": "Cloudflare for Startups Tier 3",
+      "action": "STRENGTHEN — add ForgerEMS live public preview product alongside website (remains gated by APR-009)."
+    },
+    {
+      "existing_id": "FDS-OPP-096",
+      "provider": "SignPath Foundation / Azure Artifact Signing",
+      "action": "CLARIFY — SignPath is INELIGIBLE while ForgerEMS is proprietary; Azure Artifact Signing ($9.99/mo) has a verified US Individual path and is the #1 funded post-$0 signing target."
+    },
+    {
+      "existing_id": "FDS-OPP-138",
+      "provider": "Open Source Collective",
+      "action": "RECLASSIFY FOR FORGEREMS — INELIGIBLE for proprietary ForgerEMS (OSS-only)."
+    }
+  ],
+  "missing_business_requirements": [
+    "No registered legal business entity (NJ LLC filing is $125, outside $0 mandate) — blocks Microsoft Store Company account, NVIDIA Inception, AMD AI Startup Program, and NJEDA grants.",
+    "No EIN or D-U-N-S number (free after legal entity formation).",
+    "No $9.99/mo code-signing budget for non-Store Authenticode (Azure Artifact Signing) — GitHub Releases Windows installers remain unsigned.",
+    "Physical USB hardware certification on J: not yet run on local Dell Precision 5540 (tools/Test-PhysicalUsbSafe.ps1 ready)."
+  ]
+}

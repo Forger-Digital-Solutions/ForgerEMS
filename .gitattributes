@@ -1,2 +1,5 @@
 release/v1.0.1/app/*.exe filter=lfs diff=lfs merge=lfs -text
 release/v1.0.1/installer/*.exe filter=lfs diff=lfs merge=lfs -text
+
+# Real release data used byte-for-byte by the update tests.
+tests/ForgerEMS.Linux.Tests/Fixtures/* -text

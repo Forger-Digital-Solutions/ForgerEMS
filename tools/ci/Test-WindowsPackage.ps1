@@ -16,7 +16,10 @@ param(
     [string]$ReleaseRoot = 'release\current',
     [string]$OutputDir = 'ci-evidence',
     # The published previous installer, to prove that installing over it works.
-    [string]$PreviousInstaller = ''
+    [string]$PreviousInstaller = '',
+    # Delete this account's ForgerEMS data first, so a second run on the same runner
+    # starts like a new user (the first run leaves accepted terms behind).
+    [switch]$FreshProfile
 )
 
 Set-StrictMode -Version 2
@@ -30,6 +33,10 @@ $installer = Join-Path $release "ForgerEMS-Setup-v$version.exe"
 $zip = Join-Path $release "ForgerEMS-v$version.zip"
 $report = Join-Path $env:LOCALAPPDATA 'ForgerEMS\Runtime\diagnostics\published-self-test.txt'
 $script:failures = New-Object System.Collections.Generic.List[string]
+# The exact version this build should report, preview label included.
+$expectedVersion = (Get-Content (Join-Path $release 'release.json') -Raw | ConvertFrom-Json).version
+$userData = Join-Path $env:LOCALAPPDATA 'ForgerEMS'
+if ($FreshProfile -and (Test-Path $userData)) { Remove-Item $userData -Recurse -Force }
 
 function Step($text) { Write-Host "== $text" }
 function Check([bool]$ok, [string]$text) {
@@ -68,16 +75,25 @@ function Get-InstalledEntries {
     @(Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' | Get-ItemProperty |
         Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'ForgerEMS*' })
 }
-$marker = Join-Path $env:LOCALAPPDATA 'ForgerEMS\Runtime\reports\ci-upgrade-marker.txt'
+# Stand-ins for what a user accumulates: a setting, cached results and a report.
+$markers = 'config\ci-user-setting.txt', 'cache\ci-user-cache.txt', 'reports\ci-user-report.txt' |
+    ForEach-Object { Join-Path $userData "Runtime\$_" }
+function Test-Markers { @($markers | Where-Object { -not (Test-Path $_) -or (Get-Content $_ -Raw).Trim() -ne 'written before the upgrade' }).Count -eq 0 }
 if ($PreviousInstaller) {
     Step "Previous release, to upgrade from"
     $p = Start-Process $PreviousInstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
     Check ($p.ExitCode -eq 0) "previous installer exit code $($p.ExitCode)"
     $before = (Get-Item (Join-Path $appDir 'ForgerEMS.exe')).VersionInfo.ProductVersion
     Write-Host "      installed $before"
-    Check ($before -notlike "$version*") 'the previous release is a different version'
-    New-Item -ItemType Directory -Force (Split-Path $marker) | Out-Null
-    Set-Content $marker 'written before the upgrade'
+    Check ($before -ne $expectedVersion) 'the previous release is a different version'
+    # Run it once so it writes its own data, as it would have for a user. Its result is not judged here.
+    $p = Start-Process (Join-Path $appDir 'ForgerEMS.exe') -ArgumentList '--self-test' -PassThru
+    if (-not $p.WaitForExit(180000)) { $p.Kill() }
+    Write-Host "      previous release self-test exit code $($p.ExitCode)"
+    foreach ($marker in $markers) {
+        New-Item -ItemType Directory -Force (Split-Path $marker) | Out-Null
+        Set-Content $marker 'written before the upgrade'
+    }
 }
 
 Step "Silent install"
@@ -88,12 +104,13 @@ $exe = Join-Path $appDir 'ForgerEMS.exe'
 Check (Test-Path $exe) 'installed ForgerEMS.exe exists'
 $info = (Get-Item $exe).VersionInfo
 Write-Host "      ProductVersion=$($info.ProductVersion) FileVersion=$($info.FileVersion)"
+Check ($info.ProductVersion -eq $expectedVersion) "installed executable reports $expectedVersion"
 Check ($info.ProductVersion -like "$version*") 'installed executable carries the VERSION number'
 $entry = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' | Get-ItemProperty | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'ForgerEMS*' }
 Check ($null -ne $entry) 'appears in installed programs'
 if ($PreviousInstaller) {
     Check (@(Get-InstalledEntries).Count -eq 1) 'upgrade leaves one entry in installed programs, not two'
-    Check (Test-Path $marker) 'upgrade keeps the user''s reports folder'
+    Check (Test-Markers) 'upgrade keeps the user''s settings, cache and reports'
 }
 Invoke-SelfTest $exe 'installed'
 
@@ -122,6 +139,28 @@ function Wait-For([scriptblock]$probe, [int]$seconds) {
     return $null
 }
 
+Add-Type -Namespace Ci -Name Win32 -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr window, out uint processId);
+'@
+function Get-FrontProcess {
+    $id = [uint32]0
+    [void][Ci.Win32]::GetWindowThreadProcessId([Ci.Win32]::GetForegroundWindow(), [ref]$id)
+    Get-Process -Id $id -ErrorAction SilentlyContinue
+}
+# A fresh Windows 11 account opens its first-sign-in privacy screen, then the Start menu, over
+# everything; they would receive the key presses and fill the screenshots. Close them first.
+function Clear-WindowsOverlays {
+    Get-Process WWAHost, CloudExperienceHost, UserOOBEBroker, SearchHost, StartMenuExperienceHost -ErrorAction SilentlyContinue |
+        Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+    Start-Sleep -Seconds 1
+}
+Clear-WindowsOverlays
+Write-Host "      in front before launch: $((Get-FrontProcess).ProcessName)"
+
 $app = Start-Process $exe -PassThru
 $window = Wait-For { $AE::RootElement.FindFirst($Scope::Children, (Condition $AE::ProcessIdProperty $app.Id)) } 90
 Check ($null -ne $window) 'main window appeared'
@@ -129,6 +168,15 @@ if ($null -eq $window) { throw 'No window; nothing more to inspect.' }
 Start-Sleep -Seconds 6
 try { $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized) } catch { Write-Host "      not maximized: $($_.Exception.Message)" }
 Start-Sleep -Seconds 2
+foreach ($attempt in 1..5) {
+    [void][Ci.Win32]::SetForegroundWindow([System.IntPtr]$window.Current.NativeWindowHandle)
+    Start-Sleep -Seconds 1
+    $front = Get-FrontProcess
+    if ($front -and $front.Id -eq $app.Id) { break }
+    Write-Host "      attempt ${attempt}: $($front.ProcessName) is in front"
+    Clear-WindowsOverlays
+}
+Check ($null -ne $front -and $front.Id -eq $app.Id) "ForgerEMS is the window in front (found: $($front.ProcessName))"
 
 $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
 $quality = New-Object System.Drawing.Imaging.EncoderParameters(1)
@@ -180,13 +228,16 @@ $overview = Find-Id $window 'NavOverviewButton'
 Invoke-Element $overview
 $overview.SetFocus()
 $order = @()
+$strayStops = 0
 foreach ($i in 1..14) {
     [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
     Start-Sleep -Milliseconds 350
     $focused = $AE::FocusedElement
+    if ($focused.Current.ProcessId -ne $app.Id) { $strayStops++ }
     $order += "$($focused.Current.ControlType.ProgrammaticName -replace 'ControlType.','') '$(Get-Label $focused)'"
 }
 $order | ForEach-Object { Write-Host "      Tab -> $_" }
+Check ($strayStops -eq 0) "every Tab stop is inside ForgerEMS ($strayStops were not)"
 Check (($order | Select-Object -Unique).Count -ge 6) 'Tab moves through distinct controls'
 Check (@($order | Where-Object { $_ -like 'Window *' -or $_ -match " ''$" }).Count -eq 0) 'every Tab stop is a control with a name'
 Save-Shot '08-keyboard-focus'
@@ -205,12 +256,37 @@ $crashes = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderN
 Check ($crashes.Count -eq 0) 'no .NET crash events for ForgerEMS'
 
 Step "Silent uninstall"
+# The install folder can be one the user chose; a file of theirs in it must survive.
+$theirs = Join-Path $appDir 'docs\my-own-notes.txt'
+New-Item -ItemType Directory -Force (Split-Path $theirs) | Out-Null
+Set-Content $theirs 'mine'
 $uninstaller = Join-Path $appDir 'unins000.exe'
 $p = Start-Process $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
 Check ($p.ExitCode -eq 0) "uninstaller exit code $($p.ExitCode)"
 $gone = Wait-For { -not (Test-Path $exe) } 90
 Check ([bool]$gone) 'program files removed'
-Check (Test-Path (Join-Path $env:LOCALAPPDATA 'ForgerEMS')) 'user data kept'
+Check (Test-Path $userData) 'user data kept'
+Check (Test-Path $theirs) 'uninstall leaves a file it did not install'
+# Listed for the record: anything of ForgerEMS's own that uninstalling left in the folder.
+Get-ChildItem $appDir -Recurse -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -ne $theirs -and $_.Name -notlike 'unins*' } |
+    ForEach-Object { Write-Host "      left behind: $($_.FullName.Substring($appDir.Length))" }
+Remove-Item $theirs -ErrorAction SilentlyContinue
+if ($PreviousInstaller) { Check (Test-Markers) 'uninstall keeps the user''s settings, cache and reports' }
+
+if ($PreviousInstaller) {
+    Step "Roll back to the previous release, on the data this one leaves behind"
+    $p = Start-Process $PreviousInstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+    Check ($p.ExitCode -eq 0) "rollback installer exit code $($p.ExitCode)"
+    $rolled = (Get-Item $exe).VersionInfo.ProductVersion
+    Check ($rolled -eq $before) "rolled back to $rolled"
+    $p = Start-Process $exe -ArgumentList '--self-test' -PassThru
+    if (-not $p.WaitForExit(180000)) { $p.Kill() }
+    Check ($p.HasExited -and $p.ExitCode -eq 0) "the previous release still runs (exit $($p.ExitCode))"
+    Check (Test-Markers) 'rolling back keeps the user''s settings, cache and reports'
+    $p = Start-Process $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+    Check ($p.ExitCode -eq 0) "uninstall after rollback exit code $($p.ExitCode)"
+}
 
 Step "Screenshots as text"
 foreach ($shot in Get-ChildItem $out -Filter *.jpg | Sort-Object Name) {

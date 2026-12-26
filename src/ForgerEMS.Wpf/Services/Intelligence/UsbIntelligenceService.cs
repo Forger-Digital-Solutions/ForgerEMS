@@ -206,14 +206,16 @@ public sealed class UsbIntelligenceService : IUsbIntelligenceService
 
         var letter = NormalizeDriveLetterForProfile(match.DriveLetter);
         if (!string.IsNullOrEmpty(letter) &&
-            profile.PendingBenchmarkByDriveLetter.TryGetValue(letter, out var pending))
+            profile.PendingBenchmarkByDriveLetter.TryGetValue(letter, out var pending) &&
+            pending.MatchesVolume(match.VolumeIdentityHash))
         {
             return pending;
         }
 
         if (!portLabelStatus.CanAttachBenchmarkToVerifiedPort &&
             !string.IsNullOrEmpty(letter) &&
-            profile.UnverifiedBenchmarkByDriveLetter.TryGetValue(letter, out var unverified))
+            profile.UnverifiedBenchmarkByDriveLetter.TryGetValue(letter, out var unverified) &&
+            unverified.MatchesVolume(match.VolumeIdentityHash))
         {
             return unverified;
         }
@@ -223,8 +225,9 @@ public sealed class UsbIntelligenceService : IUsbIntelligenceService
             return null;
         }
 
-        return portLabelStatus.CanAttachBenchmarkToVerifiedPort
-            ? portLabelStatus.CurrentRecord?.LastBenchmark
+        var last = portLabelStatus.CurrentRecord?.LastBenchmark;
+        return portLabelStatus.CanAttachBenchmarkToVerifiedPort && last?.MatchesVolume(match.VolumeIdentityHash) == true
+            ? last
             : null;
     }
 

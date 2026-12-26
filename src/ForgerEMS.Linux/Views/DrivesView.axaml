@@ -67,7 +67,7 @@
           <TextBlock Classes="secondary" Text="Writes a temporary file, times writing and reading it, then removes it." />
           <Button Content="Run speed check" Command="{Binding BenchmarkCommand}" />
           <TextBlock Classes="h2" Text="Capacity validation" Margin="0,8,0,0" />
-          <TextBlock Classes="secondary" Text="Looks for counterfeit or failing media by writing test data into free space and reading it back. Advisory, not a guarantee." />
+          <TextBlock Classes="secondary" Text="Writes test data into free space and reads it back. Only the full capacity test can reveal a counterfeit drive. Advisory, not a guarantee." />
           <WrapPanel>
             <ComboBox Margin="0,0,8,8" ItemsSource="{Binding ValidationChoices}" SelectedItem="{Binding ValidationChoice}" MinWidth="200"
                       AutomationProperties.Name="Validation depth">

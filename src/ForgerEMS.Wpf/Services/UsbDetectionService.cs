@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -171,6 +173,8 @@ public sealed class UsbDetectionService : IUsbDetectionService
                         $busType = 'Unknown'
                         $deviceBrand = ''
                         $deviceModel = ''
+                        $volumeSerialNumber = ([string]$logicalDisk.VolumeSerialNumber).Trim()
+                        $deviceSerialNumber = ''
                         $pnpDeviceId = ''
                         $partitionType = ''
                         $isSystemDrive = ($driveLetter -ieq $systemDriveLetter)
@@ -209,6 +213,9 @@ public sealed class UsbDetectionService : IUsbDetectionService
                                 $deviceBrand = [string]$diskDrive.Manufacturer
                                 $deviceModel = [string]$diskDrive.Model
                                 $pnpDeviceId = [string]$diskDrive.PNPDeviceID
+                                if (-not [string]::IsNullOrWhiteSpace([string]$diskDrive.SerialNumber)) {
+                                    $deviceSerialNumber = ([string]$diskDrive.SerialNumber).Trim()
+                                }
 
                                 $interfaceType = [string]$diskDrive.InterfaceType
                                 if (-not [string]::IsNullOrWhiteSpace($interfaceType)) {
@@ -242,6 +249,10 @@ public sealed class UsbDetectionService : IUsbDetectionService
 
                                     if (-not [string]::IsNullOrWhiteSpace([string]$disk.FriendlyName) -and [string]::IsNullOrWhiteSpace($deviceModel)) {
                                         $deviceModel = [string]$disk.FriendlyName
+                                    }
+
+                                    if (-not [string]::IsNullOrWhiteSpace([string]$disk.SerialNumber)) {
+                                        $deviceSerialNumber = ([string]$disk.SerialNumber).Trim()
                                     }
 
                                     $diskPartitions = @(Get-Partition -DiskNumber $disk.Number -ErrorAction SilentlyContinue)
@@ -291,14 +302,14 @@ public sealed class UsbDetectionService : IUsbDetectionService
                         $isPreferredUsbTarget = $hasVentoyCompanionEfiPartition -and $diskHasLargeDataPartition -and -not $isEfiSystemPartition -and $partitionSizeBytes -ge 10GB
 
                         $isLikelyUsb = ($logicalDisk.DriveType -eq 2) -or ($busType -eq 'USB') -or ($pnpDeviceId -match 'USBSTOR|VID_[0-9A-F]{4}')
-                        $isProtectedSystemDrive = ($driveLetter -ieq 'C')
+                        $isProtectedSystemDrive = ($driveLetter -ieq 'C') -or ($driveLetter -ieq ([string]$env:SystemDrive).TrimEnd(':'))
                         if (-not $isLikelyUsb) {
                             continue
                         }
 
                         if ($isProtectedSystemDrive) {
                             $isSelectable = $false
-                            $warning = 'Blocked protected Windows system drive. C:\ can never be used by ForgerEMS.'
+                            $warning = 'Blocked protected Windows system drive. It can never be used by ForgerEMS.'
                         }
                         elseif ($isEfiSystemPartition -or $isUndersizedPartition) {
                             $isSelectable = $false
@@ -367,6 +378,8 @@ public sealed class UsbDetectionService : IUsbDetectionService
                                 IsLikelyUsb      = $true
                                 DeviceBrand      = $deviceBrand
                                 DeviceModel      = $deviceModel
+                                VolumeSerialNumber = $volumeSerialNumber
+                                DeviceSerialNumber = $deviceSerialNumber
                                 ReadSpeedDisplay = 'Not tested'
                                 WriteSpeedDisplay = 'Not tested'
                                 BenchmarkStatus = 'Queued'
@@ -413,6 +426,64 @@ public sealed class UsbDetectionService : IUsbDetectionService
             return GetFallbackTargets();
         }
     }
+
+    /// <summary>
+    /// Reads the live filesystem volume serial number on Windows via GetVolumeInformationW
+    /// (8-character uppercase hex matching Win32_LogicalDisk.VolumeSerialNumber), or null when unavailable.
+    /// </summary>
+    public static string? TryGetVolumeSerialNumber(string? rootPath)
+    {
+        if (string.IsNullOrWhiteSpace(rootPath) || !OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        try
+        {
+            var normalizedRoot = Path.GetPathRoot(Path.GetFullPath(rootPath));
+            if (string.IsNullOrWhiteSpace(normalizedRoot))
+            {
+                return null;
+            }
+
+            if (!normalizedRoot.EndsWith('\\'))
+            {
+                normalizedRoot += "\\";
+            }
+
+            if (GetVolumeInformation(
+                    normalizedRoot,
+                    IntPtr.Zero,
+                    0,
+                    out var serialNumber,
+                    out _,
+                    out _,
+                    IntPtr.Zero,
+                    0) && serialNumber != 0)
+            {
+                return serialNumber.ToString("X8", CultureInfo.InvariantCulture);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or ExternalException)
+        {
+            // Unavailable volume serial falls back cleanly to label + capacity verification.
+        }
+
+        return null;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "GetVolumeInformationW")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetVolumeInformation(
+        string rootPathName,
+        IntPtr volumeNameBuffer,
+        int volumeNameSize,
+        out uint volumeSerialNumber,
+        out uint maximumComponentLength,
+        out uint fileSystemFlags,
+        IntPtr fileSystemNameBuffer,
+        int fileSystemNameSize);
 
     private static UsbDetectionResult ParseDetectionResult(string json)
     {
@@ -484,6 +555,8 @@ public sealed class UsbDetectionService : IUsbDetectionService
             IsLikelyUsb = GetBoolean(element, "IsLikelyUsb"),
             DeviceBrand = GetString(element, "DeviceBrand"),
             DeviceModel = GetString(element, "DeviceModel"),
+            VolumeSerialNumber = GetString(element, "VolumeSerialNumber"),
+            DeviceSerialNumber = GetString(element, "DeviceSerialNumber"),
             ReadSpeedDisplay = GetString(element, "ReadSpeedDisplay", "Not tested"),
             WriteSpeedDisplay = GetString(element, "WriteSpeedDisplay", "Not tested"),
             BenchmarkStatus = GetString(element, "BenchmarkStatus", "Queued"),
@@ -543,6 +616,8 @@ public sealed class UsbDetectionService : IUsbDetectionService
                 IsLikelyUsb = true,
                 DeviceBrand = string.Empty,
                 DeviceModel = string.Empty,
+                VolumeSerialNumber = TryGetVolumeSerialNumber(drive.RootDirectory.FullName) ?? string.Empty,
+                DeviceSerialNumber = string.Empty,
                 ReadSpeedDisplay = "Not tested",
                 WriteSpeedDisplay = "Not tested",
                 BenchmarkStatus = "Queued",

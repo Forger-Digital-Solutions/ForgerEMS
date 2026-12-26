@@ -176,7 +176,7 @@ public sealed class UsbBuilderProfilePlannerAndHtmlTests
 
         File.WriteAllText(
             Path.Combine(temp.Path, "START-HERE.html"),
-            "<!DOCTYPE html><html><head><meta http-equiv=\"refresh\" content=\"0; url=README.html\"/></head></html>");
+            "<!DOCTYPE html><html><head><meta charset=\"utf-8\"/><meta http-equiv=\"refresh\" content=\"0; url=README.html\"/><title>ForgerEMS USB</title></head><body><p><a href=\"README.html\">Open ForgerEMS USB dashboard</a></p></body></html>");
 
         var options = UsbBuilderProfileCatalog.All
             .Select(d => UsbBuilderProfileOption.FromDefinition(d, d.DefaultIncluded))

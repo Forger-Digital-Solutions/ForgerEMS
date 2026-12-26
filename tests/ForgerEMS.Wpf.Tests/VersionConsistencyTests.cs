@@ -46,6 +46,10 @@ public sealed class VersionConsistencyTests
         Assert.Contains("VERSION", props, StringComparison.Ordinal);
         Assert.Contains("ReadAllText", props, StringComparison.Ordinal);
         Assert.Contains("ForgerEMSReleaseVersion", props, StringComparison.Ordinal);
+        // The only addition allowed to the VERSION number is a label the build passes in.
+        Assert.Contains("<ForgerEMSDisplayVersion>$(ForgerEMSReleaseVersion)</ForgerEMSDisplayVersion>", props, StringComparison.Ordinal);
+        Assert.Contains("$(ForgerEMSReleaseVersion)-$(ForgerEMSPrereleaseLabel)</ForgerEMSDisplayVersion>", props, StringComparison.Ordinal);
+        Assert.DoesNotContain("<ForgerEMSPrereleaseLabel>", props, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -54,7 +58,7 @@ public sealed class VersionConsistencyTests
         var csproj = File.ReadAllText(FindRepoFile("src", "ForgerEMS.Wpf", "ForgerEMS.Wpf.csproj"));
 
         Assert.Contains("<Version>$(ForgerEMSReleaseVersion)</Version>", csproj, StringComparison.Ordinal);
-        Assert.Contains("<InformationalVersion>$(ForgerEMSReleaseVersion)</InformationalVersion>", csproj, StringComparison.Ordinal);
+        Assert.Contains("<InformationalVersion>$(ForgerEMSDisplayVersion)</InformationalVersion>", csproj, StringComparison.Ordinal);
         Assert.DoesNotContain("<Version>1.", csproj, StringComparison.Ordinal);
         Assert.DoesNotContain("preview", csproj, StringComparison.OrdinalIgnoreCase);
     }

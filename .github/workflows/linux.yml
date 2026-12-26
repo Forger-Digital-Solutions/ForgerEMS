@@ -9,6 +9,11 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      prerelease_label:
+        description: "preview.N for a preview build; empty for a stable one"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -42,8 +47,13 @@ jobs:
       - name: Test
         run: dotnet test ForgerEMS.Linux.sln -c Release --no-build
 
+      - name: Drive features on virtual disks, honest and fake-capacity
+        run: tools/ci/test-virtual-usb.sh
+
       - name: Package (tar.gz, deb, AppImage)
-        run: tools/linux/build-linux-release.sh
+        env:
+          LABEL: ${{ inputs.prerelease_label }}
+        run: tools/linux/build-linux-release.sh --prerelease-label "$LABEL"
 
       - name: Verify checksums
         run: cd release/linux && sha256sum -c CHECKSUMS-linux.sha256
@@ -59,6 +69,11 @@ jobs:
           test "$code" -eq 124
           sudo apt-get remove -y forgerems
           test ! -e /opt/forgerems
+
+      - name: Upgrade from the published preview, keeping user files
+        env:
+          LABEL: ${{ inputs.prerelease_label }}
+        run: tools/ci/test-linux-upgrade.sh release/linux
 
       - name: Test the portable archive and the AppImage (with FUSE)
         run: |

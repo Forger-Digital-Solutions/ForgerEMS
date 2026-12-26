@@ -120,6 +120,12 @@ public sealed class UsbMachineProfileStore
             if (!string.IsNullOrEmpty(letter) &&
                 profile.PendingBenchmarkByDriveLetter.TryGetValue(letter, out var pendingBench))
             {
+                if (!pendingBench.MatchesVolume(d.VolumeIdentityHash))
+                {
+                    profile.PendingBenchmarkByDriveLetter.Remove(letter);
+                    continue;
+                }
+
                 var labelStatus = UsbPortLabelResolver.Resolve(d, profile);
                 if (labelStatus.CanAttachBenchmarkToVerifiedPort && labelStatus.CurrentRecord is not null)
                 {

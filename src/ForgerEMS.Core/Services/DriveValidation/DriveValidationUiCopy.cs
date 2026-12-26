@@ -28,7 +28,7 @@ public static class DriveValidationUiCopy
         mode switch
         {
             DriveValidationMode.QuickSafeCheck => "Quick Safe Check",
-            DriveValidationMode.SampledCapacityCheck => "Sampled Capacity Check",
+            DriveValidationMode.SampledCapacityCheck => "Sampled Check",
             DriveValidationMode.FullFreeSpaceValidation => "Full Free-Space Validation",
             DriveValidationMode.DestructiveFullMediaValidation => "Destructive Full Media (disabled)",
             _ => mode.ToString()

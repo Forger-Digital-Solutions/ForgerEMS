@@ -275,8 +275,9 @@ function Assert-UsbRootIsSafe {
         throw "Could not resolve a drive root for selected USB target '$Root'."
     }
 
-    if ($driveRoot.TrimEnd('\') -ieq "C:") {
-        throw "C:\ is the protected Windows system drive and can never be used by ForgerEMS."
+    # C: is refused, and so is whichever drive Windows actually runs from.
+    if ($driveRoot.TrimEnd('\') -ieq "C:" -or ($env:SystemDrive -and $driveRoot.TrimEnd('\') -ieq $env:SystemDrive)) {
+        throw "$driveRoot is the protected Windows system drive and can never be used by ForgerEMS."
     }
 }
 
@@ -287,7 +288,15 @@ function Move-LegacyDocsFolderIfSafe {
     $docsPath = Join-Path $Root "_docs"
 
     if ((Test-Path -LiteralPath $legacyDocsPath -PathType Container) -and -not (Test-Path -LiteralPath $docsPath)) {
-        if ($PSCmdlet.ShouldProcess($legacyDocsPath, "Rename legacy Docs folder to _docs")) {
+        # "Docs" is an ordinary name. Rename it only when everything in it is ours.
+        $others = @(
+            Get-ChildItem -LiteralPath $legacyDocsPath -Recurse -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.PSIsContainer -or $_.Name -notlike "ForgerEMS*" }
+        )
+        if ($others.Count -gt 0) {
+            Write-Log "Kept the Docs folder as it is: it holds files ForgerEMS did not write." "INFO"
+        }
+        elseif ($PSCmdlet.ShouldProcess($legacyDocsPath, "Rename legacy Docs folder to _docs")) {
             Rename-Item -LiteralPath $legacyDocsPath -NewName "_docs" -ErrorAction Stop
             Write-Log "Renamed legacy Docs folder to _docs." "OK"
         }
@@ -297,6 +306,50 @@ function Move-LegacyDocsFolderIfSafe {
     }
     elseif (Test-Path -LiteralPath $legacyDocsPath -PathType Container) {
         Write-Log "Legacy Docs folder still exists; keeping it for compatibility because _docs is already present." "INFO"
+    }
+}
+
+function Assert-NoLinkedToolkitFolders {
+    param([Parameter(Mandatory)][string]$Root)
+
+    # A link on the drive could send writes or clean-up somewhere else, such as a folder on
+    # the PC. Links are never followed: the first one found stops the run.
+    $fullRoot = [IO.Path]::GetFullPath($Root).TrimEnd('\')
+    $driveRoot = ([IO.Path]::GetPathRoot($fullRoot)).TrimEnd('\')
+    if ($fullRoot -ne $driveRoot) {
+        $rootAttrs = try { [IO.File]::GetAttributes($fullRoot) } catch { $null }
+        if ($null -ne $rootAttrs -and ($rootAttrs -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "'$fullRoot' is a link to another place. ForgerEMS does not write through links; select the actual drive and run this again."
+        }
+    }
+
+    $pending = New-Object System.Collections.Generic.Stack[System.IO.FileSystemInfo]
+    foreach ($name in "ISO", "Tools", "Drivers", "Docs", "_apps", "_docs", "_forgerems", "_logs", "_reports", "_downloads", "_archive", "MediCat.USB", "ForgerTools", "IfScriptFails(ManualSetup)", "README.txt", "README.html", "README.md", "START-HERE.html", "ForgerEMS.updates.json") {
+        $path = Join-Path $Root $name
+        $entryAttrs = try { [IO.File]::GetAttributes($path) } catch { $null }
+        if ($null -ne $entryAttrs) {
+            if ($entryAttrs -band [IO.FileAttributes]::ReparsePoint) {
+                throw "'$path' is a link to another place. ForgerEMS does not write through links; remove or rename it, then run this again."
+            }
+
+            $entryItem = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+            if ($null -ne $entryItem) {
+                $pending.Push($entryItem)
+            }
+        }
+    }
+
+    while ($pending.Count -gt 0) {
+        $item = $pending.Pop()
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw "'$($item.FullName)' is a link to another place. ForgerEMS does not write through links; remove or rename it, then run this again."
+        }
+
+        if ($item -is [IO.DirectoryInfo]) {
+            foreach ($child in $item.GetFileSystemInfos()) {
+                $pending.Push($child)
+            }
+        }
     }
 }
 
@@ -1723,6 +1776,7 @@ function Resolve-UsbRoot {
             throw "Drive not found: $candidate"
         }
 
+        Assert-UsbRootIsSafe -Root $candidate
         return $candidate.TrimEnd('\')
     }
 
@@ -1731,6 +1785,7 @@ function Resolve-UsbRoot {
         $scriptDriveRoot = Get-PathDriveRoot -Path $currentBundleRoot
         if ($scriptDriveRoot) {
             Write-Host ("Detected the release bundle at '{0}'. Using USB root '{1}'." -f $currentBundleRoot, $scriptDriveRoot) -ForegroundColor Cyan
+            Assert-UsbRootIsSafe -Root $scriptDriveRoot
             return $scriptDriveRoot
         }
     }
@@ -1758,6 +1813,7 @@ function Resolve-UsbRoot {
         if (-not (Test-Path -LiteralPath $candidate)) {
             throw "Drive not found: $candidate"
         }
+        Assert-UsbRootIsSafe -Root $candidate
         return $candidate.TrimEnd('\')
     }
 
@@ -1820,12 +1876,12 @@ function Remove-DirectoryIfEmpty {
         return $false
     }
 
-    $children = @(Get-ChildItem -LiteralPath $Path -Force -ErrorAction SilentlyContinue)
+    $children = @(Get-ChildItem -LiteralPath $Path -Force -ErrorAction Stop)
     if ($children.Count -gt 0) {
         return $false
     }
 
-    return Remove-PathIfPresent -Path $Path -Description $Description -Recurse
+    return Remove-PathIfPresent -Path $Path -Description $Description
 }
 
 function Remove-LegacyGeneratedTree {
@@ -1840,8 +1896,19 @@ function Remove-LegacyGeneratedTree {
         return $false
     }
 
+    if ((Get-Item -LiteralPath $Path -Force -ErrorAction Stop).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        Write-Log "Retained legacy folder that is a link: $Path" "WARN"
+        return $false
+    }
+
+    $entries = @(Get-ChildItem -LiteralPath $Path -Recurse -Force -ErrorAction Stop)
+    if (@($entries | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count -gt 0) {
+        Write-Log "Retained legacy folder containing a link: $Path" "WARN"
+        return $false
+    }
+
     $unexpectedFiles = @(
-        Get-ChildItem -LiteralPath $Path -Recurse -File -ErrorAction SilentlyContinue |
+        $entries | Where-Object { -not $_.PSIsContainer } |
         Where-Object { $_.Name -notin $AllowedFileNames }
     )
 
@@ -1851,7 +1918,7 @@ function Remove-LegacyGeneratedTree {
     }
 
     $unexpectedDirectories = @(
-        Get-ChildItem -LiteralPath $Path -Recurse -Directory -ErrorAction SilentlyContinue |
+        $entries | Where-Object { $_.PSIsContainer } |
         Where-Object { $_.Name -notin $AllowedDirectoryNames }
     )
 
@@ -1861,6 +1928,45 @@ function Remove-LegacyGeneratedTree {
     }
 
     return Remove-PathIfPresent -Path $Path -Description $Description -Recurse
+}
+
+function Remove-LegacyGeneratedReadme {
+    param([Parameter(Mandatory)][string]$Path)
+
+    # An early build wrote README.txt to the drive root. Only that file is ours to remove;
+    # anything else with that name belongs to the drive's owner.
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        return
+    }
+
+    if (-not (@(Get-Content -LiteralPath $Path -TotalCount 5) -cmatch '^\s*FORGEREMS TECHBENCH USB\s*$')) {
+        return
+    }
+
+    Remove-PathIfPresent -Path $Path -Description "Remove legacy generated README.txt" | Out-Null
+}
+
+function Write-DriverGuide {
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$Content,
+        [Parameter(Mandatory)][string]$Description
+    )
+
+    # Every guide ForgerEMS writes opens with its name. Refresh those; leave anyone else's file.
+    if ((Test-Path -LiteralPath $Path -PathType Leaf) -and
+        -not (@(Get-Content -LiteralPath $Path -TotalCount 1) -match '^\s*ForgerEMS ')) {
+        Write-Log "Kept the existing file ForgerEMS did not write: $Path" "INFO"
+        return
+    }
+
+    if ($PSCmdlet.ShouldProcess($Path, "Write $Description")) {
+        Set-Content -LiteralPath $Path -Value $Content -Encoding UTF8
+        Write-Log "$Description written: $Path" "OK"
+    }
+    else {
+        Write-Log "Would write ${Description}: $Path" "INFO"
+    }
 }
 
 function Test-InteractivePromptAvailable {
@@ -2107,6 +2213,7 @@ if ($ShowVersion) {
 }
 
 $root = Resolve-UsbRoot -Drive $DriveLetter -Root $UsbRoot -NonInteractive:$NonInteractive
+Assert-NoLinkedToolkitFolders -Root $root
 
 $versionInfo = Get-VentoyCoreVersionInfo
 
@@ -2318,7 +2425,7 @@ else {
     Write-Log "Would write README: $readmePath" "INFO"
 }
 
-Remove-PathIfPresent -Path $legacyReadmePath -Description "Remove legacy generated README.txt" | Out-Null
+Remove-LegacyGeneratedReadme -Path $legacyReadmePath
 
 $bootstrapNotes = @"
 ForgerEMS Bootstrap Notes
@@ -2407,13 +2514,7 @@ Tips
 - Archive superseded driver bundles in _archive if you want local rollback copies.
 "@
 
-if ($PSCmdlet.ShouldProcess($driverGuidePath, "Write driver guide")) {
-    Set-Content -LiteralPath $driverGuidePath -Value $driverGuide -Encoding UTF8
-    Write-Log "Driver guide written: $driverGuidePath" "OK"
-}
-else {
-    Write-Log "Would write driver guide: $driverGuidePath" "INFO"
-}
+Write-DriverGuide -Path $driverGuidePath -Content $driverGuide -Description "Driver guide"
 
 $driverCategoryNotes = [ordered]@{
     "Audio" = @"
@@ -2510,13 +2611,7 @@ foreach ($driverCategory in $driverCategoryNotes.Keys) {
     $driverCategoryReadmePath = J $root ("Drivers\" + $driverCategory + "\README.txt")
     $driverCategoryReadme = $driverCategoryNotes[$driverCategory]
 
-    if ($PSCmdlet.ShouldProcess($driverCategoryReadmePath, "Write driver category guide")) {
-        Set-Content -LiteralPath $driverCategoryReadmePath -Value $driverCategoryReadme -Encoding UTF8
-        Write-Log "Driver category guide written: $driverCategoryReadmePath" "OK"
-    }
-    else {
-        Write-Log "Would write driver category guide: $driverCategoryReadmePath" "INFO"
-    }
+    Write-DriverGuide -Path $driverCategoryReadmePath -Content $driverCategoryReadme -Description "Driver category guide"
 }
 
 $downloadCatalogPath = Join-Path $supportRoot "ForgerEMS-Download-Catalog.txt"

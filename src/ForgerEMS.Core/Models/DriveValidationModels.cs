@@ -57,7 +57,7 @@ public sealed class DriveValidationOptions
     public string? DestructiveConfirmationText { get; init; }
 
     /// <summary>Full free-space mode: fraction of free bytes to test (0.05–0.95).</summary>
-    public double FullModeFreeSpaceFraction { get; init; } = 0.25;
+    public double FullModeFreeSpaceFraction { get; init; } = 1.0;
 
     public int BlockSizeBytes { get; init; } = 256 * 1024;
 }

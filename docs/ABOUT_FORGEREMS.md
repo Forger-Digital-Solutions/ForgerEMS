@@ -1,7 +1,7 @@
 # About ForgerEMS
 
 **ForgerEMS** = **Forger Engineering Maintenance Suite**  
-**Status:** ForgerEMS v1.3.0 (`1.3.0`)
+**Status:** ForgerEMS v1.3.1 (`1.3.1`)
 **Built by:** Forger Digital Solutions  
 **Support:** [ForgerDigitalSolutions@outlook.com](mailto:ForgerDigitalSolutions@outlook.com)
 
@@ -16,7 +16,7 @@ ForgerEMS is a **Windows desktop technician workbench** (with a smaller native L
 ## What is included
 
 - **USB Builder** for safer Ventoy-oriented USB toolkit preparation and maintenance, with a **USB Builder Profile** that lets technicians pick which packs (ForgerEMS Portable App, Windows, Legacy Windows, Linux Rescue, Diagnostic Tools for USB, OEM Tools, macOS, Android, iOS / iPadOS) get seeded or refreshed. Core ForgerEMS USB structure is always required; the portable app routes to `_apps\ForgerEMS`; macOS, Android, and iOS / iPadOS are off by default and treat all media as manual
-- **Drive Validator** (opens as the **Drive Validator Wizard** from the USB Builder tab) for wizard-style, non-destructive sampled writes/reads against a removable USB's free space with a live media-integrity tile map. Quick / Sampled / Full Free-Space modes flag suspicious capacity, aliasing, short reads/writes, I/O errors, or failing regions before you build a toolkit on the drive. Safe modes do not format and do not delete user files. Results are advisory evidence, not a certification, and they cannot directly inspect NAND. Destructive Full Media validation is not available in this build
+- **Drive Validator** (opens as the **Drive Validator Wizard** from the USB Builder tab) for wizard-style, non-destructive sampled writes/reads against a removable USB's free space with a live media-integrity tile map. Quick and Sampled modes find read and write errors; only Full Free-Space Validation, which fills the free space, can reveal a fake-capacity drive. Safe modes do not format and do not delete user files. Results are advisory evidence, not a certification, and they cannot directly inspect NAND. Destructive Full Media validation is not available in this build
 - **Toolkit Manager** for manifest-driven managed/manual tool health
 - **System Intelligence** for local hardware, health, network, storage, security, and resale-oriented summaries
 - **Hardware X-Ray** for detected hardware and available sensor coverage
