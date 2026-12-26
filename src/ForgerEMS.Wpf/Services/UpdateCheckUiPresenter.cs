@@ -181,7 +181,7 @@ public static class UpdateCheckUiPresenter
 
         if (result.InstallerDeclaredUnsigned && result.HasActionableInstaller)
         {
-            extras.Add("This installer has no verified signing declaration. In-app installer downloads require a trusted publisher signature. Open GitHub Release for manual downloads and compare the SHA-256 before use.");
+            extras.Add("Treat this installer as unsigned. In-app installer downloads require a trusted publisher signature. Open GitHub Release for manual downloads and compare the SHA-256 before use.");
         }
         else if (!string.IsNullOrWhiteSpace(advancedExe) && !string.IsNullOrWhiteSpace(result.InstallerAssetName))
         {
