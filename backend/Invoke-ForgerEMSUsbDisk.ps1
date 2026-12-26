@@ -34,7 +34,7 @@ function Get-UsbDiskList {
         $partitions = @()
         $unreadable = $false
         if ($disk.PartitionStyle -ne 'RAW' -and $disk.NumberOfPartitions -ne 0) {
-            try { $partitions = @(Get-Partition -DiskNumber $disk.Number -ErrorAction Stop) }
+            try { $partitions = @(Get-Partition -DiskNumber $disk.Number -ErrorAction Stop | Sort-Object PartitionNumber) }
             catch { $unreadable = $true }
         }
         $protected = $unreadable -or ($partitions.Count -ne $disk.NumberOfPartitions) -or
@@ -52,7 +52,23 @@ function Get-UsbDiskList {
                 sizeBytes  = [long]$_.Size
             }
         })
+        # Ventoy creates an EFI sibling. Never authorize erasure of that layout.
+        # Permit a later setup on the separate, mounted data partition only.
+        $dataLetter = ''
+        if ($protected -and !$unreadable -and $partitions.Count -eq 2 -and $disk.NumberOfPartitions -eq 2) {
+            $first = $partitions[0]
+            $second = $partitions[1]
+            if ($first.PartitionNumber -eq 1 -and $second.PartitionNumber -eq 2 -and
+                !$first.IsSystem -and !$first.IsBoot -and !$second.IsSystem -and !$second.IsBoot -and
+                $first.Type -in 'IFS','Basic','FAT32','FAT32 LBA' -and $first.MbrType -notin 39,239 -and
+                ($second.MbrType -eq 239 -or ([string]$second.GptType).Trim('{}') -eq 'c12a7328-f81f-11d2-ba4b-00a0c93ec93b') -and
+                $volumes[0].label -eq 'Ventoy' -and $volumes[1].label -eq 'VTOYEFI' -and
+                $volumes[0].letter -match '^[A-Za-z]$' -and $volumes[0].sizeBytes -gt $volumes[1].sizeBytes) {
+                $dataLetter = $volumes[0].letter
+            }
+        }
         [pscustomobject]@{
+            ventoyDataLetter = $dataLetter
             number       = [int]$disk.Number
             uniqueId     = ([string]$disk.UniqueId).Trim()
             serialNumber = ([string]$disk.SerialNumber).Trim()

@@ -15,6 +15,20 @@ public sealed class DiskEraseTests
         DiskErase.GetBlockReason(disk, others.Append(disk).ToList(), "C:", application, required);
 
     [Fact]
+    public void VentoyDataIsNotPermissionToEraseOrWriteEfi()
+    {
+        var disk = Disk() with { ProtectedLayout = true, VentoyDataLetter = "E",
+            Volumes = new[] { new UsbVolume("E", "Ventoy", "exFAT", 2000000000),
+                new UsbVolume("F", "VTOYEFI", "FAT", 32000000) } };
+        var all = new[] { disk };
+        Assert.NotNull(Reason(disk));
+        Assert.True(DiskErase.IsConfirmedVolume(disk, all, "E", "C:", null));
+        Assert.False(DiskErase.IsConfirmedVolume(disk, all, "F", "C:", null));
+        Assert.False(DiskErase.IsConfirmedVolume(disk, new[] { disk with { VentoyDataLetter = "" } }, "E", "C:", null));
+        Assert.False(DiskErase.IsConfirmedVolume(disk, new[] { disk with { IsReadOnly = true } }, "E", "C:", null));
+    }
+
+    [Fact]
     public void ReservedLetterAndProtectedLayoutsAreNeverEraseTargets()
     {
         Assert.NotNull(Reason(Disk(letters: "K")));

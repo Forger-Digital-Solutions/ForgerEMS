@@ -397,7 +397,7 @@ public sealed class FullRebuildViewModel : ObservableObject
                 d.SerialNumber.Equals(confirmed.SerialNumber, StringComparison.OrdinalIgnoreCase)).ToList();
             var matched = matches.Count == 1 ? matches[0] : null;
             if (matched is not null &&
-                DiskErase.GetBlockReason(matched, allDisks, _operations.SystemDrive, _operations.ApplicationPath, _operations.RequiredToolkitBytes) is { } blockReason)
+                DiskErase.GetDataBlockReason(matched, allDisks, matched.VentoyDataLetter, _operations.SystemDrive, _operations.ApplicationPath, _operations.RequiredToolkitBytes) is { } blockReason)
             {
                 Status = $"{blockReason} Nothing else was done.";
                 return;

@@ -20,6 +20,7 @@ public sealed record UsbDisk(
     bool IsReadOnly,
     IReadOnlyList<UsbVolume> Volumes)
 {
+    public string VentoyDataLetter { get; init; } = string.Empty;
     public bool ProtectedLayout { get; init; }
     public bool IsOffline { get; init; }
 }
@@ -110,6 +111,20 @@ public static class DiskErase
         confirmed.UniqueId.Equals(now.UniqueId, StringComparison.OrdinalIgnoreCase) &&
         confirmed.SerialNumber.Equals(now.SerialNumber, StringComparison.OrdinalIgnoreCase);
 
+    // Only for file-level writes after Ventoy. Erase callers always use GetBlockReason.
+    public static string? GetDataBlockReason(UsbDisk disk, IReadOnlyList<UsbDisk> all, string letter,
+        string? systemDrive, string? applicationPath, long requiredBytes = 0)
+    {
+        var dataOnly = disk.ProtectedLayout && letter.Length == 1 && char.IsAsciiLetter(letter[0]) &&
+            letter.Equals(disk.VentoyDataLetter, StringComparison.OrdinalIgnoreCase) &&
+            disk.Volumes.Count == 2 && disk.Volumes[0].Letter.Equals(letter, StringComparison.OrdinalIgnoreCase) &&
+            disk.Volumes[0].Label.Equals("Ventoy", StringComparison.OrdinalIgnoreCase) &&
+            disk.Volumes[1].Label.Equals("VTOYEFI", StringComparison.OrdinalIgnoreCase);
+        if (dataOnly && disk.Volumes[0].SizeBytes < requiredBytes) return "The data volume is too small.";
+        return GetBlockReason(dataOnly ? disk with { ProtectedLayout = false } : disk,
+            all, systemDrive, applicationPath, requiredBytes);
+    }
+
     /// <summary>Before writing a toolkit, verify both the physical disk and its current drive letter.</summary>
     public static bool IsConfirmedVolume(UsbDisk confirmed, IReadOnlyList<UsbDisk> disks, string letter,
         string? systemDrive, string? applicationPath)
@@ -121,7 +136,7 @@ public static class DiskErase
 
         var owners = disks.Where(d => Holds(d, letter)).ToList();
         return owners.Count == 1 && IsSameDisk(confirmed, owners[0]) &&
-            GetBlockReason(owners[0], disks, systemDrive, applicationPath) is null;
+            GetDataBlockReason(owners[0], disks, letter, systemDrive, applicationPath) is null;
     }
 
     /// <summary>Reads the JSON array the disk script prints.</summary>
@@ -144,6 +159,7 @@ public static class DiskErase
                 Text(volume, "fileSystem"),
                 volume.GetProperty("sizeBytes").GetInt64())).ToList())
         {
+            VentoyDataLetter = Text(disk, "ventoyDataLetter"),
             ProtectedLayout = disk.TryGetProperty("protectedLayout", out var layout) && layout.GetBoolean(),
             IsOffline = disk.TryGetProperty("isOffline", out var offline) && offline.GetBoolean()
         }).ToList();
