@@ -187,9 +187,18 @@ public sealed class ToolkitHealthScriptRegressionTests
         psi.Environment["FORGEREMS_TOOLKIT_HEALTH_REPORT_ROOT"] = Path.Combine(root, "_local-reports");
 
         using var process = Process.Start(psi) ?? throw new InvalidOperationException("PowerShell did not start.");
-        Assert.True(process.WaitForExit(30_000), "Toolkit health script timed out.");
-        var stdout = process.StandardOutput.ReadToEnd();
-        var stderr = process.StandardError.ReadToEnd();
+        // Drain both pipes while the child runs. Waiting first can deadlock when
+        // PowerShell fills either redirected pipe.
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(30_000))
+        {
+            process.Kill(entireProcessTree: true);
+            process.WaitForExit();
+            Assert.Fail("Toolkit health script timed out.");
+        }
+        var stdout = stdoutTask.GetAwaiter().GetResult();
+        var stderr = stderrTask.GetAwaiter().GetResult();
         Assert.True(process.ExitCode == 0, stdout + Environment.NewLine + stderr);
         return JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "_local-reports", "toolkit-health-latest.json")));
     }

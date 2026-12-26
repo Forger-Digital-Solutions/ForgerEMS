@@ -1,0 +1,155 @@
+{
+  "checked_utc": "2026-12-26T20:39:28.471056+00:00",
+  "files": [
+    {
+      "repo": "microsoft/diskspd",
+      "path": "LICENSE",
+      "url": "https://github.com/microsoft/diskspd/blob/master/LICENSE",
+      "git_blob": "cd7af0736cf1e83b5521a6014b318bdcd10a3efb",
+      "sha256": "51735c96cc8534146e63277870ee9ce2cbe827f64a6c8fef03c7c0aa73a7a8ae",
+      "first_lines": [
+        "The MIT License (MIT)",
+        "",
+        "Copyright (c) 2014 Microsoft",
+        "",
+        "Permission is hereby granted, free of charge, to any person obtaining a copy"
+      ]
+    },
+    {
+      "repo": "LibreHardwareMonitor/LibreHardwareMonitor",
+      "path": "LICENSE",
+      "url": "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/blob/master/LICENSE",
+      "git_blob": "a612ad9813b006ce81d1ee438dd784da99a54007",
+      "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
+      "first_lines": [
+        "Mozilla Public License Version 2.0",
+        "==================================",
+        "",
+        "1. Definitions",
+        "--------------"
+      ]
+    },
+    {
+      "repo": "LibreHardwareMonitor/LibreHardwareMonitor",
+      "path": "THIRD-PARTY-LICENSES",
+      "status": "not found; inspect upstream before use"
+    },
+    {
+      "repo": "libarchive/libarchive",
+      "path": "COPYING",
+      "url": "https://github.com/libarchive/libarchive/blob/master/COPYING",
+      "git_blob": "9d0bcf81ff613bf5f36d71983b75e20cd0f69213",
+      "sha256": "30e556b3959e3985d66efefec5eaac51d4995053caa1d3cffe6eb916f146f229",
+      "first_lines": [
+        "The libarchive distribution as a whole is Copyright by Tim Kientzle",
+        "and is subject to the copyright notice reproduced at the bottom of",
+        "this file.",
+        "",
+        "Each individual file in this distribution should have a clear"
+      ]
+    },
+    {
+      "repo": "facebook/zstd",
+      "path": "LICENSE",
+      "url": "https://github.com/meta/zstd/blob/dev/LICENSE",
+      "git_blob": "75800288cc243f164b9d130f125e2ffae28f8e39",
+      "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8",
+      "first_lines": [
+        "BSD License",
+        "",
+        "For Zstandard software",
+        "",
+        "Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved."
+      ]
+    },
+    {
+      "repo": "facebook/zstd",
+      "path": "COPYING",
+      "url": "https://github.com/meta/zstd/blob/dev/COPYING",
+      "git_blob": "9efa6fbc962836e243e20f7f23db062e2c077d28",
+      "sha256": "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6",
+      "first_lines": [
+        "                    GNU GENERAL PUBLIC LICENSE",
+        "                       Version 2, June 1991",
+        "",
+        " Copyright (C) 1989, 1991 Free Software Foundation, Inc.,",
+        " <https://fsf.org/>"
+      ]
+    },
+    {
+      "repo": "curl/curl",
+      "path": "COPYING",
+      "url": "https://github.com/curl/curl/blob/master/COPYING",
+      "git_blob": "2f71d999a9c8816b9ed595fbae9c9a7b6b7ad039",
+      "sha256": "82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681",
+      "first_lines": [
+        "COPYRIGHT AND PERMISSION NOTICE",
+        "",
+        "Copyright (c) 1996 - 2026, Daniel Stenberg, <daniel@haxx.se>, and many",
+        "contributors, see the THANKS file.",
+        ""
+      ]
+    },
+    {
+      "repo": "rclone/rclone",
+      "path": "COPYING",
+      "url": "https://github.com/rclone/rclone/blob/master/COPYING",
+      "git_blob": "8c27c67fd0a12a1e18db983f19450abed435e689",
+      "sha256": "8cd2e9e750b90a04b7d82dbbca3930c696ae0309d7c10464f90a44f45754cd04",
+      "first_lines": [
+        "Copyright (C) 2012 by Nick Craig-Wood http://www.craig-wood.com/nick/",
+        "",
+        "Permission is hereby granted, free of charge, to any person obtaining a copy",
+        "of this software and associated documentation files (the \"Software\"), to deal",
+        "in the Software without restriction, including without limitation the rights"
+      ]
+    },
+    {
+      "repo": "theupdateframework/python-tuf",
+      "path": "LICENSE",
+      "url": "https://github.com/theupdateframework/python-tuf/blob/develop/LICENSE",
+      "git_blob": "91e18a62b67551a4d427e2eaee0d33dcab94e141",
+      "sha256": "d3174ad63e721d4c9dccb8ad4320848992d314369bc46319720b5802c9153fe9",
+      "first_lines": [
+        "                              Apache License",
+        "                        Version 2.0, January 2004",
+        "                     http://www.apache.org/licenses/",
+        "",
+        "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION"
+      ]
+    },
+    {
+      "repo": "sigstore/cosign",
+      "path": "LICENSE",
+      "url": "https://github.com/sigstore/cosign/blob/main/LICENSE",
+      "git_blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "first_lines": [
+        "                                 Apache License",
+        "                           Version 2.0, January 2004",
+        "                        http://www.apache.org/licenses/",
+        "",
+        "   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION"
+      ]
+    },
+    {
+      "repo": "WoeUSB/WoeUSB-ng",
+      "path": "LICENSE",
+      "status": "not found; inspect upstream before use"
+    },
+    {
+      "repo": "hiyohiyo/CrystalDiskInfo",
+      "path": "LICENSE.txt",
+      "url": "https://github.com/hiyohiyo/CrystalDiskInfo/blob/master/LICENSE.txt",
+      "git_blob": "73d552b076489682c50d12c3e9e23ba6caf3a20a",
+      "sha256": "76661496574ad3c5f069be39a3ae76bdae26e4789cdcfc0c6ab89fd399eb0129",
+      "first_lines": [
+        "MIT License",
+        "",
+        "Copyright (c) 2008-2023 hiyohiyo",
+        "",
+        "Permission is hereby granted, free of charge, to any person obtaining a copy"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1543 @@
+{
+  "scope": "Resolved NuGet packages only. Bundled scripts, native binaries, assets and their dependencies require separate review. License expressions are publisher metadata, not legal approval.",
+  "packages": [
+    {
+      "id": "LibreHardwareMonitorLib",
+      "version": "0.9.6",
+      "nuspec": {
+        "authors": {
+          "text": "LibreHardwareMonitorLib",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MPL-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MPL-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor",
+            "commit": "3d331e3370efb858411f19511373eff65a218701"
+          }
+        }
+      },
+      "package_sha512_base64": "nwn6J4tEuiQUcBZgxtWHByKSPE6kx9VfQFx36La0TfezjOXJTfljdQjt1jMFWGcNBLX0OHl8rz/owGPNTqJPFA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "yzsES4QpTDKMzIT93H7bBwdlFJK1n14PXkhI7RrE5HWemjRiKv0qf43rfFCwpaTqZyvLhCam6Eb+pV6VPw+GUg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "System.Management",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "t9KjJ9qQdjzdUtJ1Jk0xrtFHXYhiDvgrzqZiBWwpSfzKQegmjkLCjBaDTEry//Et6EDVwOarG/F7zv3wxgCPMg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "System.Threading.AccessControl",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "NLkisgT/v0re/GJTcrmfUNSo/EGSIzBPOs9en0Jj4KmNt+6ttWFWpb8bNCE2RyHcFl79xzI6vO0+ZsqF4J2xKQ==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "BlackSharp.Core",
+      "version": "1.0.7",
+      "nuspec": {
+        "authors": {
+          "text": "BlackSharp.Core",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MPL-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MPL-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/Blacktempel/BlackSharp",
+            "commit": "c70b735c6cec123ee8a046ac4a0bc6c606f52cf0"
+          }
+        }
+      },
+      "package_sha512_base64": "t5Uaq3W6g33q+Pmmjp/zjCU/4v+aUMfOdkdtE56tsfruxEw18+F/1n04TSe0AjMbIln30tT4g5uSx1igGjMXXg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "DiskInfoToolkit",
+      "version": "1.1.2",
+      "nuspec": {
+        "authors": {
+          "text": "DiskInfoToolkit",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MPL-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MPL-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/Blacktempel/DiskInfoToolkit",
+            "commit": "25319eae5781e75bcf141e844ceab2afe94d40ea"
+          }
+        }
+      },
+      "package_sha512_base64": "TjNBPEtiC7gTs/kK7HsypZbroqJ4fBOmEKAW+XeOTUhGKb/ZYX0ct7jExEVQV/NgWKM8pltg3tWaYOruCR6Mig==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "HidSharp",
+      "version": "2.6.4",
+      "nuspec": {
+        "authors": {
+          "text": "James F. Bellinger",
+          "attributes": {}
+        },
+        "license": {
+          "text": "LICENSE.txt",
+          "attributes": {
+            "type": "file"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://aka.ms/deprecateLicenseUrl",
+          "attributes": {}
+        }
+      },
+      "package_sha512_base64": "5si0iNM5FZSHfodV9xRnIuywTlGXEnSbdOeeVLlwwPHoOXEc1iDuHkVXgA7zVzhVF5K7rpn3zDvoeQcOPj+KZw==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "Mono.Posix.NETStandard",
+      "version": "1.0.0",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "licenseUrl": {
+          "text": "https://go.microsoft.com/fwlink/?linkid=869050",
+          "attributes": {}
+        }
+      },
+      "package_sha512_base64": "RtGiutQZJAmajvQ0QvBvh73VJye85iW9f9tjZlzF88idLxNMo4lAktP/4Y9ilCpais0LDO0tpoICt9Hdv6wooA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "RAMSPDToolkit-NDD",
+      "version": "1.4.2",
+      "nuspec": {
+        "authors": {
+          "text": "RAMSPDToolkit-NDD",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MPL-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MPL-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/Blacktempel/RAMSPDToolkit",
+            "commit": "3b47b960e0830fef344624ad5e389675d5f0a1ce"
+          }
+        }
+      },
+      "package_sha512_base64": "RpHI3sMSBIRO8DVMVXyHSLdj4MWB+rD5rrOjMtjoevkZFdG0KlEOjHZGMwV/dNDLq05j4Y4KLjDe+XjBiyIBlw==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.android-arm.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "0UFAwAXzIGw1EhPceq9eUKUkFzuJN88Rue7ko/3NE4AFkgfcz2PSNkTgPcSIgq/Wa+iKyeS+BHgU3pmF3UUBcQ==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.android-arm64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "okRdPnEF5y0lc9l9Cj481W4eFTJP5EDfSQiKLf35eXsy2n6zPJ03NpNIQy30N4jvFCHI+fnqw1xa1MG73DUzjQ==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.android-x64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "bkjFNKyg/GTnrTnK7AU2NT7kPvLoS2BlIkUo1D6qnGaaoa2UENONGS2GWoOBd3qW4YW8wwWZkb5Gsn28vUqIrg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.android-x86.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "iva/0V//BcVyFvoeuxZBfQvyBaveRoisj/1tcxw2Pzj7J5adkBTL+HjJoGr7s9eFtiKb2kj8k7e9b5SF4enNAw==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.linux-arm.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "X5igeZ11Xhmn4GYZ9yHidv4PgYuREAru9zV02nC6TtA1b07jLtoVrk+iPSv5cG7F8EQiDZV6klBKQr+PdKxnyA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.linux-arm64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "+IrrIIeIOzWVrAp2vfynF9f8C1Sdckkm3EvV4mJkHFU4RJk+N8h/FcDawDoUCTviPxLGJQwy63ONMzNkJkrqVg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.linux-bionic-arm64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "UoxHQ61XJD/cPCCoOia0n1NpHm+9sHKl+iHf7QKH7GFPoQK2BxMLvNRYIVFesE3zLdNN07rzEL8c2QCxEGQ3aA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.linux-bionic-x64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "1UQ/XdPmVmhlZcwYDNEaFjTSwD1fwkY75oempxi5b1NCScCyCLA7ueEp0zVRaBAOFFKhx7rm1b3SxXmpBeBuvQ==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.linux-musl-arm.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "fzJvNHhaxmto+XAbyA+XP8T+f+02fVrm12T6S5+vHgHfOhNyZy8BpO7tUZiupNZoAtH+YUzVkeHP/1IsGPLgnQ==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.linux-musl-arm64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "iG674W3FOx4+JHFMfFEdUlmRfFUU5jrn9vSt+i7YFDEwHQI6degafMneFxqO/8Vto15mD8MbAMeSStonqvp5HA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.linux-musl-x64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "IfbtygzeNnYWEUyTwdycA3u4s6/LWQ+7Fqt6jQrHPcQ/pNdiXabXQn8iVfkeuwvHgMvBGusn1qQrMnBOp2CgoQ==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.linux-x64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "JAlndye7DpH2iWC5N+eRX1ipKk5bMgwkT/DcW4w6nx3qftUtAJcod0SOCgSHKsdOi8HWGIpHQoPndaMsVbSV0g==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.maccatalyst-arm64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "+wPVissRip5Fs+hO5Fm/UKxv98MXBYV0mBlR6A/smZdOA8T8J/JHqui9O8wIzDSjHWr397LqMqzgpDHhGqtbeA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.maccatalyst-x64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "YGMudI7zC8YkyV4n+P3JXXd1CIpvVCvbr2rd55Rs3ngRe0Vov2m9xP258SiKCiu4q5UZ8/+Se+8tmaE78+/oHA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "0iSyInN2GkQnzNjvfpv0+qezK9SX0TgVQJ5RBRfxtG9EhpORYzZ+/VWUex/45N5qMbub2HzQ6Cv6aAIT5ySdWA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.osx-arm64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "6krVS3ejSKRnGALw+e40KJ2mCSzfewRl2rHD1ifHDJxhsjXso8KAMcGeaQ8aC2UIL2D+vpGxoWYoAQhiGoCCjw==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "runtime.osx-x64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "cW3DJqLw3v5aQwMQXPz/veQUdydsn8B0d6Lb3VbBt6PjLqh1wDc/NUAJ8ZqyBC+dNzwSTF81tBnOzGWhaIsZ5w==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "System.IO.FileSystem.AccessControl",
+      "version": "5.0.0",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "git://github.com/dotnet/runtime",
+            "commit": "cf258a14b70ad9069470a108f13765e0e5988f51"
+          }
+        }
+      },
+      "package_sha512_base64": "Raa1RG+qBmEukJdL19VC2aFIDAWDwCN+hzL/vO/xtwpuEsI3khRedhO9AAQb2iZ0W4PXMAjucaRtpcekCkVo0w==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        },
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "coverlet.collector",
+      "version": "6.0.4",
+      "nuspec": {
+        "authors": {
+          "text": "tonerdo",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/coverlet-coverage/coverlet.git",
+            "commit": "90b21079d43cffae3a18f264e00962b9c8a1d57a"
+          }
+        }
+      },
+      "package_sha512_base64": "oKvOHvCNwSZ8vgfejYvGmjKjVZ6pzVXeHqNAutE5c2TDBbME4ainGOQVSeDmQSPucG+zjKI+qz+VmSi5QZPpOQ==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "Microsoft.NET.Test.Sdk",
+      "version": "17.14.1",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/microsoft/vstest",
+            "commit": "490850ae3fdc1b470e3804ceab4f6a41cf89ae51"
+          }
+        }
+      },
+      "package_sha512_base64": "StGq/XXxPRDVTuHokqg1QDNWNo/NCHBF+7EAQWIt1revlYeTM/zdTEp193L1Sqtd0wIUhuT/7AiIzJKQ3HNxsw==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "xunit",
+      "version": "2.9.3",
+      "nuspec": {
+        "authors": {
+          "text": "jnewkirk,bradwilson",
+          "attributes": {}
+        },
+        "license": {
+          "text": "Apache-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/Apache-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/xunit/xunit",
+            "commit": "9712244020d385955d33136b3fe3e87de43539cd"
+          }
+        }
+      },
+      "package_sha512_base64": "3/ayVPC7NQWQENR5REbOgXYsbhoJsmpnxQa5pO4lxbjGbckOs62nsm4kLErzc8ng7V5Xz08uwVjMqaZGJiXCrg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "xunit.runner.visualstudio",
+      "version": "3.1.4",
+      "nuspec": {
+        "authors": {
+          "text": "jnewkirk,bradwilson",
+          "attributes": {}
+        },
+        "license": {
+          "text": "Apache-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/Apache-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/xunit/visualstudio.xunit",
+            "commit": "50e68bbb8b9ddd4b1bbb95d062b62010caf99909"
+          }
+        }
+      },
+      "package_sha512_base64": "kBchYhMXhe6mbAAkCuh2wrLbxDYdj3VzNOJ3m1Q9LoCEJ6ePsFC1S3vsjj/QlY6aaQ8HeRip816tlwP0lLtb3Q==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "Microsoft.CodeCoverage",
+      "version": "17.14.1",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/microsoft/vstest",
+            "commit": "490850ae3fdc1b470e3804ceab4f6a41cf89ae51"
+          }
+        }
+      },
+      "package_sha512_base64": "J/ZZlEKHfgDMZSUtDbsaccoLC1rrETvotQMMf4n6TbfLxytdYTP3dbKxaE5x2D+bXuwoESZeSgyd24Ao3prhZg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "Microsoft.TestPlatform.ObjectModel",
+      "version": "17.14.1",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/microsoft/vstest",
+            "commit": "490850ae3fdc1b470e3804ceab4f6a41cf89ae51"
+          }
+        }
+      },
+      "package_sha512_base64": "+jiozvIIOnkO3pnZf4QIuswoZBbj8e4+RTx11KkfDbrhnFLYwSfuXkI0p/7xQIBP6XWfZvEsmfCPrzy9zIo+3Q==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "Microsoft.TestPlatform.TestHost",
+      "version": "17.14.1",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/microsoft/vstest",
+            "commit": "490850ae3fdc1b470e3804ceab4f6a41cf89ae51"
+          }
+        }
+      },
+      "package_sha512_base64": "/V3Acu/lqnYDInFcadS5g+1Pd19Qd+xrdQqQ4t08i4euP9qWH6XGoyz6YldTBa6EUf2b/8cAoD8cLjzoCGATBA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "Newtonsoft.Json",
+      "version": "13.0.3",
+      "nuspec": {
+        "authors": {
+          "text": "James Newton-King",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/JamesNK/Newtonsoft.Json",
+            "commit": "0a2e291c0d9c0c7675d445703e51750363a549ef"
+          }
+        }
+      },
+      "package_sha512_base64": "mbJSvHfRxfX3tR/U6n1WU+mWHXswYc+SB/hkOpx8yZZe68hNZGfymJu0cjsaJEkVzCMqePiU6LdIyogqfIn7kg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "System.CodeDom",
+      "version": "10.0.12",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/dotnet/dotnet",
+            "commit": "95017c711e6afc1085133d440e42b4bd78155701"
+          }
+        }
+      },
+      "package_sha512_base64": "qvVxIXG1UhZOH8VZHgk1VXudJ55nXf5Q9ZpkcZ0w5/iSI+s3unrmtVJ/lI5L2Bb1To7poZLV1g95C0PREMRiIQ==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "xunit.abstractions",
+      "version": "2.0.3",
+      "nuspec": {
+        "authors": {
+          "text": "James Newkirk,Brad Wilson",
+          "attributes": {}
+        },
+        "licenseUrl": {
+          "text": "https://raw.githubusercontent.com/xunit/xunit/master/license.txt",
+          "attributes": {}
+        }
+      },
+      "package_sha512_base64": "PKJri5f0qEQPFvgY6CZR9XG8JROlWSdC/ZYLkkDQuID++Egn+yWjB+Yf57AZ8U6GRlP7z33uDQ4/r5BZPer2JA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "xunit.analyzers",
+      "version": "1.18.0",
+      "nuspec": {
+        "authors": {
+          "text": "jnewkirk,bradwilson,marcind",
+          "attributes": {}
+        },
+        "license": {
+          "text": "Apache-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/Apache-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/xunit/xunit.analyzers",
+            "commit": "2620a4ddabcba16ceb64ea9ad19c566252015fe8"
+          }
+        }
+      },
+      "package_sha512_base64": "Yy9tOAzVncE1avA2GrOJoUxTmT6fQJOcqxsg9f53Ox7Y7V//BtQ4GV9zg7qnqMzyzymabriJ55SGKb1HKbPOOA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "xunit.assert",
+      "version": "2.9.3",
+      "nuspec": {
+        "authors": {
+          "text": "jnewkirk,bradwilson",
+          "attributes": {}
+        },
+        "license": {
+          "text": "Apache-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/Apache-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/xunit/xunit",
+            "commit": "9712244020d385955d33136b3fe3e87de43539cd"
+          }
+        }
+      },
+      "package_sha512_base64": "wfqwCKAhSWGy9P/dPqDGSIBnPW3sUJ49MEfcTqNF+5BgJwjwtHb9SE7ajYZuR8ymTd8dwxoEGnlJHiejbgDv9w==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "xunit.core",
+      "version": "2.9.3",
+      "nuspec": {
+        "authors": {
+          "text": "jnewkirk,bradwilson",
+          "attributes": {}
+        },
+        "license": {
+          "text": "Apache-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/Apache-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/xunit/xunit",
+            "commit": "9712244020d385955d33136b3fe3e87de43539cd"
+          }
+        }
+      },
+      "package_sha512_base64": "cv2sO37qJkIbBL3fXDIn3EPQ2zK8LQ6FkMJNnn1xc9n8mo3ik0URA4MfUNCmwDDCx83ZiJeRrJ0y1ykasojNJg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "xunit.extensibility.core",
+      "version": "2.9.3",
+      "nuspec": {
+        "authors": {
+          "text": "jnewkirk,bradwilson",
+          "attributes": {}
+        },
+        "license": {
+          "text": "Apache-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/Apache-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/xunit/xunit",
+            "commit": "9712244020d385955d33136b3fe3e87de43539cd"
+          }
+        }
+      },
+      "package_sha512_base64": "S0a+jmIF/DraKuJ+FfWbqXMwvpcKxjP3GdrQzz5pr3GYtgII2XfDdAhkU/5VIWqWon2R6Q31X/9sTGaU+koDaQ==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    },
+    {
+      "id": "xunit.extensibility.execution",
+      "version": "2.9.3",
+      "nuspec": {
+        "authors": {
+          "text": "jnewkirk,bradwilson",
+          "attributes": {}
+        },
+        "license": {
+          "text": "Apache-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/Apache-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/xunit/xunit",
+            "commit": "9712244020d385955d33136b3fe3e87de43539cd"
+          }
+        }
+      },
+      "package_sha512_base64": "IidoBSrGw/KhWzZsKXIcStohj/oRFZizbWeUv+0hOFLeMJMegSW5QoGNzmjQuF8BuRtCyPQQukWSYdNnnfPAkA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Wpf.Tests.csproj",
+          "framework": "net10.0-windows10.0.19041.0"
+        }
+      ]
+    }
+  ]
+}

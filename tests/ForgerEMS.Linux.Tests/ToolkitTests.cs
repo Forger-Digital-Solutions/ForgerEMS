@@ -60,12 +60,33 @@ public sealed class ToolkitTests
     [InlineData("/etc/passwd")]
     [InlineData(@"C:\Windows\x")]
     [InlineData("")]
+    [InlineData("ISO/.. /outside.txt")]
+    [InlineData("ISO/file.")]
+    [InlineData("ISO/file ")]
+    [InlineData("ISO/CON.txt")]
+    [InlineData("ISO/nul")]
+    [InlineData("ISO/COM\u00b9.log")]
+    [InlineData("ISO/lpt9.txt")]
+    [InlineData("ISO/CONOUT$")]
+    [InlineData("ISO/file?.txt")]
     public void UnsafeDestinations_AreRefused(string destination)
     {
         using var folder = new TempFolder();
 
         Assert.False(ToolkitPaths.TryResolve(folder.Path, destination, out _, out var error));
         Assert.NotEmpty(error);
+    }
+
+    [LinuxFact]
+    public void LinkInRootAncestors_IsNotWrittenThrough()
+    {
+        using var drive = new TempFolder();
+        using var elsewhere = new TempFolder();
+        Directory.CreateDirectory(Path.Combine(elsewhere.Path, "nested"));
+        Directory.CreateSymbolicLink(Path.Combine(drive.Path, "link"), elsewhere.Path);
+        var root = Path.Combine(drive.Path, "link", "nested");
+        Assert.False(ToolkitPaths.TryResolve(root, "README.html", out _, out var error));
+        Assert.Contains("symbolic link", error);
     }
 
     [LinuxFact]

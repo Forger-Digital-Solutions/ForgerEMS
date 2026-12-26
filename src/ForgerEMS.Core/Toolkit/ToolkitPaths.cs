@@ -32,10 +32,13 @@ public static class ToolkitPaths
 
         var current = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         var rootFull = current;
-        if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(rootFull))
+        for (var ancestor = new DirectoryInfo(rootFull); ancestor is not null; ancestor = ancestor.Parent)
         {
-            error = $"'{rootFull}' is a symbolic link. ForgerEMS does not write through links.";
-            return false;
+            if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(ancestor.FullName))
+            {
+                error = $"'{ancestor.FullName}' is a symbolic link. ForgerEMS does not write through links.";
+                return false;
+            }
         }
 
         foreach (var segment in segments)
@@ -61,9 +64,31 @@ public static class ToolkitPaths
         return true;
     }
 
-    private static bool IsUnsafeSegment(string segment) =>
-        segment.Length == 0 ||
-        segment is "." or ".." ||
-        segment.Contains(':') ||
-        segment.Any(char.IsControl);
+    private static bool IsUnsafeSegment(string segment)
+    {
+        if (segment.Length == 0 || segment.EndsWith('.') || segment.EndsWith(' ') ||
+            segment.IndexOfAny(new[] { ':', '<', '>', '"', '|', '?', '*' }) >= 0 ||
+            segment.Any(char.IsControl))
+        {
+            return true;
+        }
+
+        // Windows resolves device names even when an extension is present.
+        // Apply the same rules on Linux so a toolkit can move between platforms.
+        var stem = segment.Split('.')[0].TrimEnd(' ');
+        if (stem.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
+            stem.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
+            stem.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||
+            stem.Equals("NUL", StringComparison.OrdinalIgnoreCase) ||
+            stem.Equals("CONIN$", StringComparison.OrdinalIgnoreCase) ||
+            stem.Equals("CONOUT$", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return stem.Length == 4 &&
+            (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
+             stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) &&
+            "123456789\u00b9\u00b2\u00b3".Contains(stem[3]);
+    }
 }
