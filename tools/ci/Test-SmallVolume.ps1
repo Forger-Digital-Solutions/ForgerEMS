@@ -11,7 +11,7 @@ administrator rights and a prior `dotnet build -c Release`.
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $vhd = Join-Path $env:RUNNER_TEMP 'forgerems-small.vhd'
-$letter = [char[]](90..68) | Where-Object { -not (Test-Path "$($_):\") } | Select-Object -First 1
+$letter = [char[]](89..68) | Where-Object { $_ -ne 'K' -and -not (Test-Path "$($_):\") } | Select-Object -First 1
 if (-not $letter) { throw 'No free drive letter.' }
 
 # Runs a script in Windows PowerShell and returns its exit code and, if it threw, the message.
@@ -139,7 +139,7 @@ try {
     Write-Host '== A junction on the drive is refused, and what it points at is left alone'
     # Junctions need NTFS, so this uses a second virtual disk.
     $ntfsVhd = Join-Path $env:RUNNER_TEMP 'forgerems-ntfs.vhd'
-    $ntfsLetter = [char[]](90..68) | Where-Object { -not (Test-Path "$($_):\") } | Select-Object -First 1
+    $ntfsLetter = [char[]](89..68) | Where-Object { $_ -ne 'K' -and -not (Test-Path "$($_):\") } | Select-Object -First 1
     if (Test-Path $ntfsVhd) { Remove-Item $ntfsVhd -Force }
     Invoke-DiskPart @(
         "create vdisk file=`"$ntfsVhd`" maximum=300 type=fixed",
