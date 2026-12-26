@@ -95,7 +95,7 @@ The standalone installer is the installed-app path and includes a license/terms 
 
 ## ForgerEMS 1.3
 
-[v1.3.0-preview.1](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.0-preview.1) is published as an unsigned public preview for Windows and Linux. Its drive validator cannot detect a fake-capacity drive; [v1.3.1](docs/RELEASE_NOTES_v1.3.1.md), which fixes that, is not yet published.
+Check [public releases](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases) for the current Windows and Linux preview. The [1.3.1 safety changes](docs/RELEASE_NOTES_v1.3.1.md) address file preservation and fake-capacity detection. Avoid Setup USB and Update Toolkit on [affected previews](docs/DATA_SAFETY.md).
 
 ## ForgerEMS for Linux
 

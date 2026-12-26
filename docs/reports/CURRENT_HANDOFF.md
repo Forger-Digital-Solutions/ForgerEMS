@@ -3,7 +3,7 @@
 ## Integrated review · 26 December 2026 UTC
 
 This section supersedes the earlier branch, version and artifact references below.
-Both tracks are development drafts. The public download remains
+The previous review covered two development drafts. At that review the public download was
 [v1.3.0-preview.1](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.0-preview.1).
 
 - [Safety PR 15](https://github.com/Forger-Digital-Solutions/ForgerEMS/pull/15) on

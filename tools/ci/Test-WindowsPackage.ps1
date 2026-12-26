@@ -90,6 +90,9 @@ if ($PreviousInstaller) {
     $p = Start-Process (Join-Path $appDir 'ForgerEMS.exe') -ArgumentList '--self-test' -PassThru
     if (-not $p.WaitForExit(180000)) { $p.Kill() }
     Write-Host "      previous release self-test exit code $($p.ExitCode)"
+    $personalNotes = Join-Path $appDir 'docs\user-upgrade-notes.txt'
+    New-Item -ItemType Directory -Force (Split-Path $personalNotes) | Out-Null
+    Set-Content $personalNotes 'keep my notes'
     foreach ($marker in $markers) {
         New-Item -ItemType Directory -Force (Split-Path $marker) | Out-Null
         Set-Content $marker 'written before the upgrade'
@@ -110,9 +113,16 @@ $entry = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstal
 Check ($null -ne $entry) 'appears in installed programs'
 if ($PreviousInstaller) {
     Check (@(Get-InstalledEntries).Count -eq 1) 'upgrade leaves one entry in installed programs, not two'
+    Check ((Test-Path $personalNotes) -and (Get-Content $personalNotes -Raw).Trim() -eq 'keep my notes') 'upgrade preserves personal files in the install folder'
     Check (Test-Markers) 'upgrade keeps the user''s settings, cache and reports'
 }
 Invoke-SelfTest $exe 'installed'
+$startMenu = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'ForgerEMS.lnk'
+Check (Test-Path $startMenu) 'Start Menu shortcut exists'
+if (Test-Path $startMenu) {
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($startMenu)
+    Check ($shortcut.TargetPath -eq $exe) 'Start Menu shortcut points to the installed executable'
+}
 
 Step "Real window"
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
@@ -226,14 +236,31 @@ foreach ($page in $pages) {
 Step "Keyboard order from the Overview button"
 $overview = Find-Id $window 'NavOverviewButton'
 Invoke-Element $overview
-$overview.SetFocus()
+# The previous page may have opened a modal or Windows may have taken focus.
+# Wait for both foreground ownership and the intended UIA element before sending keys.
+$ready = Wait-For {
+    if ([Ci.Win32]::GetForegroundWindow() -ne [System.IntPtr]$window.Current.NativeWindowHandle) {
+        [void][Ci.Win32]::SetForegroundWindow([System.IntPtr]$window.Current.NativeWindowHandle)
+        return $false
+    }
+    if (-not $overview.Current.IsEnabled -or $overview.Current.IsOffscreen) { return $false }
+    $overview.SetFocus()
+    $focused = $AE::FocusedElement
+    return $focused.Current.ProcessId -eq $app.Id -and $focused.Current.AutomationId -eq 'NavOverviewButton'
+} 20
+if (-not $ready) { throw 'Overview did not acquire keyboard focus in the foreground.' }
 $order = @()
 $strayStops = 0
 foreach ($i in 1..14) {
+    if ([Ci.Win32]::GetForegroundWindow() -ne [System.IntPtr]$window.Current.NativeWindowHandle) { throw "Foreground changed before Tab $i." }
     [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
     Start-Sleep -Milliseconds 350
     $focused = $AE::FocusedElement
-    if ($focused.Current.ProcessId -ne $app.Id) { $strayStops++ }
+    if ($focused.Current.ProcessId -ne $app.Id) {
+        $strayStops++
+        Write-Host "      Tab $i moved focus to $((Get-FrontProcess).ProcessName)"
+        break
+    }
     $order += "$($focused.Current.ControlType.ProgrammaticName -replace 'ControlType.','') '$(Get-Label $focused)'"
 }
 $order | ForEach-Object { Write-Host "      Tab -> $_" }
@@ -272,6 +299,7 @@ Get-ChildItem $appDir -Recurse -File -ErrorAction SilentlyContinue |
     Where-Object { $_.FullName -ne $theirs -and $_.Name -notlike 'unins*' } |
     ForEach-Object { Write-Host "      left behind: $($_.FullName.Substring($appDir.Length))" }
 Remove-Item $theirs -ErrorAction SilentlyContinue
+if ($PreviousInstaller) { Check (Test-Path $personalNotes) 'uninstall preserves personal upgrade notes' }
 if ($PreviousInstaller) { Check (Test-Markers) 'uninstall keeps the user''s settings, cache and reports' }
 
 if ($PreviousInstaller) {
@@ -287,6 +315,18 @@ if ($PreviousInstaller) {
     $p = Start-Process $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
     Check ($p.ExitCode -eq 0) "uninstall after rollback exit code $($p.ExitCode)"
 }
+
+Step "Clean reinstall"
+$p = Start-Process $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=desktopicon' -PassThru -Wait
+Check ($p.ExitCode -eq 0) 'clean reinstall succeeds'
+Check ((Get-Item $exe).VersionInfo.ProductVersion -eq $expectedVersion) 'reinstalled version matches'
+Check (Test-Path (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'ForgerEMS.lnk')) 'requested desktop shortcut exists'
+Invoke-SelfTest $exe 'reinstalled'
+$p = Start-Process $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+Check ($p.ExitCode -eq 0) 'reinstall uninstalls cleanly'
+Check (-not (Test-Path $exe)) 'reinstalled program removed'
+Check (-not (Test-Path $startMenu)) 'Start Menu shortcut removed'
+if ($PreviousInstaller) { Check (Test-Markers) 'reinstall preserves user settings, cache and reports' }
 
 Step "Screenshots as text"
 foreach ($shot in Get-ChildItem $out -Filter *.jpg | Sort-Object Name) {
