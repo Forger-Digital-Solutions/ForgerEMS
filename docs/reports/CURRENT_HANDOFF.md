@@ -1,27 +1,79 @@
 # ForgerEMS — Current Engineering & Launch Handoff
 
-## Rebuild integration · 26 December 2026 UTC
+## Public preview · 26 December 2026 UTC
 
-The separate rebuild worktree combines #12 (77d3669) with the safety changes in
-[#13](https://github.com/Forger-Digital-Solutions/ForgerEMS/pull/13) (b8437bd).
-Windows Release tests passed 1,824 with two small-volume skips. VERSION still
-reads 1.3.1 on the rebuild branch. Never distribute that branch as a safety
-package. Keep erase-and-rebuild disabled for physical QA without specific consent.
+[v1.3.1-preview.2](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.1-preview.2) · source `69647663e26983ee311f661ed362685b75f44f15` · [release workflow](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51969245446).
+PRs 15 and 17 integrated the safety work and installer preservation fixes.
+PR 18 corrected the Windows version labels and the installer test harness.
+Keep the superseded preview.1 draft private.
+PRs 9, 11, 13 and 16 are superseded. PR 14 and its dependencies 8, 10 and 12
+remain the separate 1.4.0 Full Rebuild development track.
 
-The isolated J: toolkit-only test used the 1.4 development core before the
-integration. It rejected a pre-cancelled apply, removed 18 planned items without
-a failure, restored the core layout and shortcut, matched all six sentinels and
-verified cleanup. Repeat against the final integrated release. No physical erase.
+Windows and Linux packages are unsigned. All ten files passed SHA-256 and
+GitHub provenance checks for the main-branch preview workflow. Hosted Windows
+installer tests covered upgrades from two previews, shortcuts, first launch,
+keyboard traversal, uninstall, rollback and reinstall. Linux tests included
+virtual USB drives, native packages, upgrade and rollback. WSL self-tests
+covered all three formats. The isolated Windows portable self-test passed.
 
-The independent 1.3.1 validation candidate uses test merge c75221e of 6a5872d
-and b8437bd. CI passed [Windows](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51868470407),
-[installer lifecycle](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51868470363)
-and [Linux](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51868470340).
-Both archive digests and the assembled package set passed verification.
-No attestation was returned for the ZIP or AppImage. In native 125% WPF
-the drive list started unselected and the keyboard-accessible opt-in was off.
-Startup and navigation produced no observed benchmark probes.
-Stable publication and unsigned distribution remain pending owner approval.
+On the physical Windows USB, idle removal cleared selection and reconnection
+restored the drive with automatic writes disabled. The previous development
+tests covered isolated toolkit maintenance and real downloads. The
+[physical checklist](../production/PHYSICAL_USB_TEST.md) records scope.
+Additional scaling, screen-reader speech, physical Linux hardware, and a
+complete Windows desktop installer lifecycle remain open. Full-device testing
+requires separate authorization. Stable distribution needs owner approval.
+
+## Historical integrated review · 26 December 2026 UTC
+
+This section supersedes the earlier branch, version and artifact references below.
+The previous review covered two development drafts. At that review the public download was
+[v1.3.0-preview.1](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.0-preview.1).
+
+- [Safety PR 15](https://github.com/Forger-Digital-Solutions/ForgerEMS/pull/15) on
+  codex/ems-131-provenance at f2830349114c29c1b7ce1aba011d65550d692ace
+  integrates the safety stack 13 → 11 → 9 → 7 into a single review against main.
+  [Run 51905563338](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51905563338)
+  built merge 6f8e42b74b767cc48a9f36a04272ef514353acf7. The unsigned v1.3.1
+  candidate is artifact 17895218524, archive SHA-256
+  7829cfd81436e8b003d84db14f35a0a51a281841435d37bc30349ec6d371fd0b.
+- [Rebuild PR 14](https://github.com/Forger-Digital-Solutions/ForgerEMS/pull/14) on
+  codex/rebuild-benchmark-consent at ef2654bbe41121ec34de7507b8050b514f95e6e0
+  follows 12 → 10 → 8 → 7 and uses VERSION 1.4.0. [Run 51905601114](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51905601114)
+  built merge 8afd7f7049184ab8929a7b8bc6d2e14d74bc7441. The unsigned development
+  artifact is 17896571469, archive SHA-256
+  9e7f87e37d82234624750c8d2c108416ec0a8562a60ff3928eafc6c7140e6790.
+  The first Windows Arm job recorded nine unexpected focus stops. Its rerun
+  passed with the same criteria. Keep the intermittent focus issue under review.
+
+Both sets passed independent archive and file checks, including GitHub attestation
+verification for all ten subjects with the exact source merge, workflow and PR ref.
+The older 404 concerned ordinary package jobs with no attestation step. Run
+[the release verification procedure](../production/STABLE_RELEASE.md) with the
+appropriate source ref for each build. Attestations establish provenance.
+The Windows binaries remain unsigned.
+
+Windows passed 1,810 safety and 1,829 rebuild tests, with two small-volume
+skips per suite. Linux safety passed 164 with five skips. Hosted installer
+and upgrade checks passed. The final v1.3.1 ZIP passed the built-in self-test
+on Windows 11 x64 with isolated settings. The full desktop installer lifecycle
+remains open on a separate x64 machine.
+
+The USB selector and its items now expose readable names. Automatic benchmarks
+require selection-specific consent. Cached speeds now follow identified volumes.
+Cleanup stops on incomplete scans and retains linked folders. The rebuild
+dialog locks choices during operations, resets confirmation when the method
+changes, and checks the disk owning the new volume before toolkit setup.
+
+Physical Windows USB evidence covers limited setup and update, file preservation,
+isolated health reports and official Rufus and TestDisk download verification.
+A controlled interruption recovered on retry and cancellation removed partial data.
+Earlier toolkit-only rebuild evidence used a development core. See the
+[physical checklist](../production/PHYSICAL_USB_TEST.md) for remaining rows.
+Linux physical USB, full capacity, boot, idle reconnect, all screen readers
+and the remaining Windows scaling checks require further testing. Obtain
+separate authorization before destructive operations. Keep stable publication
+on hold pending certification and explicit owner approval for unsigned release.
 
 ## Follow-up to PR #13, 2026-12-26 UTC
 

@@ -699,8 +699,8 @@ $fullVersion = if ($PrereleaseLabel) { "$Version-$PrereleaseLabel" } else { $Ver
 $installerReleaseName = "ForgerEMS-Setup-v{0}.exe" -f $Version
 $installerReleasePath = Join-Path $releaseRoot $installerReleaseName
 $zipBundleName = "ForgerEMS-v{0}.zip" -f $Version
-$displayVersionLabel = "ForgerEMS v$Version"
-$releaseIdentifierLabel = "ForgerEMS v$Version - package $Version (portable app ZIP plus installer)"
+$displayVersionLabel = "ForgerEMS v$fullVersion"
+$releaseIdentifierLabel = "$displayVersionLabel - package $Version (portable app ZIP plus installer)"
 
 $buildTempRoot = Join-Path $distRoot "tmp"
 Ensure-Dir -Path $buildTempRoot
@@ -808,6 +808,7 @@ else {
 
     $isccArgs = [System.Collections.Generic.List[string]]::new()
     $isccArgs.Add("/DAppVersion=$Version")
+    $isccArgs.Add("/DAppReleaseVersion=$fullVersion")
     $isccArgs.Add("/DAppVersionInfo=$appVersionInfo")
     $isccArgs.Add("/DDisplayVersion=$displayVersionLabel")
     $isccArgs.Add("/DReleaseIdentifier=$releaseIdentifierLabel")
@@ -960,7 +961,7 @@ else {
     Copy-CleanDirectory -Source $releaseAppRoot -Destination $packageRoot
     Copy-Item -LiteralPath $releaseJsonPath -Destination (Join-Path $packageRoot "release.json") -Force
     Write-StartHereBat -Path (Join-Path $packageRoot "START_HERE.bat")
-    Write-VerifyTxt -Path (Join-Path $packageRoot "VERIFY.txt") -Version $Version
+    Write-VerifyTxt -Path (Join-Path $packageRoot "VERIFY.txt") -Version $fullVersion
 
     Write-Checksums -Root $packageRoot -OutputPath (Join-Path $packageRoot "CHECKSUMS.sha256")
 

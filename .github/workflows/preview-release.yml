@@ -30,6 +30,7 @@ jobs:
           TAG: ${{ inputs.tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          [[ "$GITHUB_REF" == refs/heads/main ]] || { echo 'Use main for public previews'; exit 1; }
           version=$(tr -d '[:space:]' < VERSION)
           [[ "$TAG" =~ ^v${version//./\\.}-(preview\.[0-9]+)$ ]] || { echo "Tag must look like v$version-preview.N, got '$TAG'"; exit 1; }
           echo "label=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
@@ -87,7 +88,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [windows-latest, windows-11-arm]
+        runner: [windows-2022, windows-latest, windows-11-arm]
     uses: ./.github/workflows/windows-install-test.yml
     with:
       runner: ${{ matrix.runner }}
@@ -123,6 +124,16 @@ jobs:
         with:
           subject-path: out/set/*
 
+      - name: Verify the complete attested set before drafting
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for file in out/set/*; do
+            gh attestation verify "$file" -R "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/preview-release.yml" \
+              --source-digest "$GITHUB_SHA" --source-ref refs/heads/main --deny-self-hosted-runners
+          done
+
       - name: Create the draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -130,10 +141,15 @@ jobs:
         run: |
           version=$(tr -d '[:space:]' < VERSION)
           {
-            echo "> **Public preview.** These files are unsigned, so Windows SmartScreen may warn."
+            echo "> **Public preview $TAG.** These files are unsigned, so Windows SmartScreen may warn."
+            echo "> Use a dedicated, backed-up USB drive. Full Rebuild is a separate development feature."
             echo "> Check the SHA-256 in the CHECKSUMS files before running a download."
             echo
-            cat "docs/RELEASE_NOTES_v$version.md"
+            echo "## Installation"
+            echo
+            echo "Windows x64: run the installer or extract the ZIP and open ForgerEMS.exe. Linux x86-64: use the Debian package, run the executable AppImage or extract the archive and run ./app/forgerems. For a per-user install use ./install.sh from that archive."
+            echo
+            sed "1s/^# ForgerEMS .*/# ForgerEMS $TAG/" "docs/RELEASE_NOTES_v$version.md"
           } > notes.md
           gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --prerelease \
             --target "$GITHUB_SHA" --title "ForgerEMS $TAG" --notes-file notes.md out/set/*

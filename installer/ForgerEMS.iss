@@ -11,6 +11,10 @@
   #error AppVersionInfo must be passed by the build script (numeric core derived from AppVersion).
 #endif
 
+#ifndef AppReleaseVersion
+  #define AppReleaseVersion AppVersion
+#endif
+
 #ifndef ReleaseIdentifier
   #define ReleaseIdentifier "ForgerEMS v" + AppVersion
 #endif
@@ -51,7 +55,7 @@
 [Setup]
 AppId={#MyAppId}
 AppName={#MyAppName}
-AppVersion={#AppVersion}
+AppVersion={#AppReleaseVersion}
 AppVerName={#DisplayVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\ForgerEMS
@@ -109,12 +113,8 @@ Type: files; Name: "{autoprograms}\ForgerEMS.lnk"
 Type: files; Name: "{commonprograms}\ForgerEMS.lnk"
 Type: files; Name: "{app}\ForgerEMS.ico"
 Type: files; Name: "{app}\ForgerEMS-v*.ico"
-; Stale files from an earlier version are cleared, but only where ForgerEMS is already installed:
-; a folder chosen for a first install may hold "docs" and the like of the user's own.
-Type: filesandordirs; Name: "{app}\backend"; Check: IsForgerEmsFolder
-Type: filesandordirs; Name: "{app}\manifests"; Check: IsForgerEmsFolder
-Type: filesandordirs; Name: "{app}\docs"; Check: IsForgerEmsFolder
-Type: filesandordirs; Name: "{app}\providers"; Check: IsForgerEmsFolder
+; Replace packaged files individually. An existing installation can contain
+; personal documents and other files in these same directories.
 Type: files; Name: "{app}\Verify-VentoyCore.ps1"
 Type: files; Name: "{app}\Setup-ForgerEMS.ps1"
 Type: files; Name: "{app}\Update-ForgerEMS.ps1"
@@ -227,11 +227,6 @@ end;
 function ShouldCreateDesktopIcon(): Boolean;
 begin
   Result := HadDesktopIcon or WizardIsTaskSelected('desktopicon');
-end;
-
-function IsForgerEmsFolder(): Boolean;
-begin
-  Result := FileExists(ExpandConstant('{app}\ForgerEMS.exe'));
 end;
 
 function IsDeepSensorModeTaskDisabled(): Boolean;

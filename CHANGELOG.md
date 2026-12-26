@@ -1,6 +1,10 @@
 # Changelog
 
-## v1.3.1 (not yet published)
+## v1.3.1 — [Public preview v1.3.1-preview.2](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.1-preview.2)
+
+- **USB safety:** Setup and Update check file ownership and revalidate volume identity. Automatic speed tests require consent for each selection.
+- **Windows:** installer upgrades keep personal documents. Keyboard focus stays inside overlays and USB targets expose descriptive names.
+- **Release:** verified all ten files against GitHub build attestations and the release source commit. The binaries are unsigned.
 
 - **Fixed:** the drive validator could not detect a fake-capacity drive in any mode. All samples are now written before any is read back, and the full test fills the free space.
 - **Fixed:** preview builds identify themselves as previews, so they are offered the stable release of the same number.

@@ -3,7 +3,10 @@
 Safety fixes for Windows and Linux: earlier versions could delete or overwrite
 files on a USB drive, and could not detect a fake-capacity drive.
 
-## USB identity and cleanup
+## Installer and USB identity
+
+The Windows installer updates individual packaged files and preserves unrelated
+documents in the installation directories during an upgrade.
 
 Automatic benchmarks require consent for each selection. Saved speeds follow the
 identified disk and volume. Older letter-only measurements are ignored. Legacy
@@ -41,6 +44,10 @@ Setup USB and Update Toolkit. See
 
 ## Changed
 
+- Windows leaves the target unselected when multiple drives are present. Automatic
+  speed tests require permission for the current selection. Changing the target
+  clears that permission.
+
 - The quick and sampled checks say that they cannot reveal a fake-capacity drive.
 - Full Free-Space Validation warns that a fake drive can damage files already on
   it. It now takes much longer, because it writes all the free space.
@@ -60,10 +67,12 @@ Setup USB and Update Toolkit. See
   SmartScreen may warn; check the SHA-256 before running a file.
 - Because of that, the app's own installer download refuses this installer. Its
   ZIP download works, and the installer is on the release page.
-- Drive features are tested on virtual drives, not on physical USB hardware.
-- The Windows package is tested on Windows Server 2022 and 2025 and on Windows 11
-  on Arm, not on an x64 Windows 10 or 11 desktop.
-- Screen-reader programs have not been run.
+- Physical Windows USB testing covered isolated toolkit operations. Full capacity,
+  boot testing and physical Linux USB operation still need validation.
+- Windows installer tests run on hosted Windows Server and Windows 11 Arm systems.
+  The portable app was tested on Windows 11 x64. Full desktop installer
+  certification remains open.
+- Screen-reader speech and additional display scaling remain unverified.
 - The Linux app has no Ventoy installation, port mapping, support bundles or
   Dr. Forge.
 
@@ -71,3 +80,11 @@ Setup USB and Update Toolkit. See
 
 Install over v1.2.4 or v1.3.0-preview.1; settings and reports are kept. You are
 asked to accept the terms again, as with every new version.
+
+## Rollback
+
+Back up settings, reports and USB files first. On Windows, uninstall the current
+version before reinstalling an earlier verified installer. On Linux, remove the
+package or run the portable uninstaller without purge before reinstalling.
+Earlier previews have the data-loss risk described above. Avoid running Setup
+or Update with those versions.

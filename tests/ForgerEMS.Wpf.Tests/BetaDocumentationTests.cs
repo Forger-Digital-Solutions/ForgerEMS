@@ -105,7 +105,8 @@ public sealed class BetaDocumentationTests
     public void Readme_MentionsCurrentReleaseAndFaq()
     {
         var text = File.ReadAllText(Path.Combine(RepoRoot, "README.md"));
-        Assert.Contains("v1.2.4", text, StringComparison.Ordinal);
+        // Historical safety warnings also name old versions. Check the actual release link.
+        Assert.Matches(@"\*\*Current public preview\*\* \[(v\d+\.\d+\.\d+-preview\.\d+)\]\(https://github\.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/\1\)", text);
         Assert.DoesNotContain("KYRA", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("docs/DOWNLOAD_TROUBLESHOOTING.md", text, StringComparison.Ordinal);
         Assert.Contains("docs/FAQ.md", text, StringComparison.Ordinal);
