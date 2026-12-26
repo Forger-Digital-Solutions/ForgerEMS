@@ -70,7 +70,9 @@ public sealed class VersionConsistencyTests
 
         Assert.Contains("#error AppVersion must be passed by the build script", iss, StringComparison.Ordinal);
         Assert.Contains("#error AppVersionInfo must be passed by the build script", iss, StringComparison.Ordinal);
-        Assert.Contains("AppVersion={#AppVersion}", iss, StringComparison.Ordinal);
+        Assert.Contains("AppVersion={#AppReleaseVersion}", iss, StringComparison.Ordinal);
+        Assert.Contains("#define AppReleaseVersion AppVersion", iss, StringComparison.Ordinal);
+        Assert.Contains("OutputBaseFilename=ForgerEMS-Setup-v{#AppVersion}", iss, StringComparison.Ordinal);
         Assert.DoesNotContain("preview", iss, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("1.2.4-preview", iss, StringComparison.OrdinalIgnoreCase);
         // No literal frozen default for the app version.

@@ -68,6 +68,10 @@ $zipDir = Join-Path $env:RUNNER_TEMP 'fems-zip'
 Expand-Archive $zip -DestinationPath $zipDir -Force
 $portable = Get-ChildItem $zipDir -Recurse -Filter ForgerEMS.exe | Select-Object -First 1
 Check ($null -ne $portable) 'ZIP contains ForgerEMS.exe'
+Check ($portable.VersionInfo.ProductVersion -eq $expectedVersion) 'portable executable reports the exact version'
+$guide = Join-Path $portable.DirectoryName 'VERIFY.txt'
+Check ((Get-Content $guide) -contains "Version: $expectedVersion") 'portable verification guide reports the exact version'
+Check ((Get-Item $installer).VersionInfo.FileDescription.Contains("ForgerEMS v$expectedVersion ")) 'installer description reports the exact version'
 Invoke-SelfTest $portable.FullName 'portable'
 
 $appDir = Join-Path $env:ProgramFiles 'ForgerEMS'
@@ -111,6 +115,7 @@ Check ($info.ProductVersion -eq $expectedVersion) "installed executable reports 
 Check ($info.ProductVersion -like "$version*") 'installed executable carries the VERSION number'
 $entry = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' | Get-ItemProperty | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'ForgerEMS*' }
 Check ($null -ne $entry) 'appears in installed programs'
+Check ($entry.DisplayVersion -eq $expectedVersion) 'installed programs reports the exact version'
 if ($PreviousInstaller) {
     Check (@(Get-InstalledEntries).Count -eq 1) 'upgrade leaves one entry in installed programs, not two'
     Check ((Test-Path $personalNotes) -and (Get-Content $personalNotes -Raw).Trim() -eq 'keep my notes') 'upgrade preserves personal files in the install folder'

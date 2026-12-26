@@ -11,6 +11,10 @@
   #error AppVersionInfo must be passed by the build script (numeric core derived from AppVersion).
 #endif
 
+#ifndef AppReleaseVersion
+  #define AppReleaseVersion AppVersion
+#endif
+
 #ifndef ReleaseIdentifier
   #define ReleaseIdentifier "ForgerEMS v" + AppVersion
 #endif
@@ -51,7 +55,7 @@
 [Setup]
 AppId={#MyAppId}
 AppName={#MyAppName}
-AppVersion={#AppVersion}
+AppVersion={#AppReleaseVersion}
 AppVerName={#DisplayVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\ForgerEMS
