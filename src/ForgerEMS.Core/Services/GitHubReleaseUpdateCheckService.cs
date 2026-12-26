@@ -886,14 +886,15 @@ public sealed class GitHubReleaseUpdateCheckService : IUpdateCheckService, IDisp
             && !result.ZipArchQualified;
         var exeNeedsManifest = !string.IsNullOrWhiteSpace(result.InstallerDownloadUrl)
             && !result.InstallerArchQualified;
-        if (!zipNeedsManifest && !exeNeedsManifest)
+        if (!zipNeedsManifest && !exeNeedsManifest && string.IsNullOrWhiteSpace(result.ReleaseManifestDownloadUrl))
         {
             return result;
         }
 
-        var manifestOk = await TryValidateReleaseJsonAsync(
+        var signing = await TryValidateReleaseJsonAsync(
             result, releasesRoot, cancellationToken).ConfigureAwait(false);
 
+        var manifestOk = signing.HasValue;
         var zip = result.RecommendedZipDownloadUrl;
         var exe = result.InstallerDownloadUrl;
         var zipName = result.RecommendedZipAssetName;
@@ -901,12 +902,12 @@ public sealed class GitHubReleaseUpdateCheckService : IUpdateCheckService, IDisp
         var zipSha = result.ExpectedZipSha256;
         var exeSha = result.ExpectedInstallerSha256;
 
-        if (zipNeedsManifest && !manifestOk)
+        if (!manifestOk)
         {
             zip = null; zipName = null; zipSha = null;
         }
 
-        if (exeNeedsManifest && !manifestOk)
+        if (!manifestOk)
         {
             exe = null; exeName = null; exeSha = null;
         }
@@ -919,7 +920,8 @@ public sealed class GitHubReleaseUpdateCheckService : IUpdateCheckService, IDisp
             InstallerDownloadUrl = exe,
             InstallerAssetName = exeName,
             ExpectedInstallerSha256 = exeSha,
-            AssetsValidatedViaReleaseManifest = manifestOk && (zipNeedsManifest || exeNeedsManifest)
+            AssetsValidatedViaReleaseManifest = manifestOk,
+            InstallerDeclaredUnsigned = signing == false
         };
     }
 
@@ -1013,14 +1015,14 @@ public sealed class GitHubReleaseUpdateCheckService : IUpdateCheckService, IDisp
     /// digest and runtime+version must match the selected release. The request carries no
     /// Authorization header — tokens are never forwarded to artifact hosts.
     /// </summary>
-    private async Task<bool> TryValidateReleaseJsonAsync(
+    private async Task<bool?> TryValidateReleaseJsonAsync(
         UpdateCheckResult result,
         JsonElement releasesRoot,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(result.ReleaseManifestDownloadUrl))
+        if (string.IsNullOrWhiteSpace(result.ReleaseManifestDownloadUrl) || string.IsNullOrWhiteSpace(result.ExpectedReleaseManifestSha256))
         {
-            return false;
+            return null;
         }
 
         var timeoutSeconds = ForgerEmsEnvironmentConfiguration.UpdateTimeoutSeconds;
@@ -1049,7 +1051,7 @@ public sealed class GitHubReleaseUpdateCheckService : IUpdateCheckService, IDisp
                     System.Security.Cryptography.SHA256.HashData(body)).ToLowerInvariant();
                 if (!string.Equals(actual, result.ExpectedReleaseManifestSha256, StringComparison.Ordinal))
                 {
-                    return false;
+                    return null;
                 }
             }
 
@@ -1064,16 +1066,23 @@ public sealed class GitHubReleaseUpdateCheckService : IUpdateCheckService, IDisp
 
             if (!string.Equals(runtime, result.SelectedArchitecture, StringComparison.OrdinalIgnoreCase))
             {
-                return false;
+                return null;
             }
 
             if (string.IsNullOrWhiteSpace(version)
                 || !string.Equals(version, result.LatestVersionLabel, StringComparison.OrdinalIgnoreCase))
             {
-                return false;
+                return null;
             }
 
-            return true;
+            if (!root.TryGetProperty("product", out var product) || product.GetString() != "ForgerEMS" ||
+                !root.TryGetProperty("channel", out var channel) ||
+                channel.GetString() != (version.Split('+')[0].Contains('-') ? "preview" : "stable"))
+                return null;
+
+            // A declaration never replaces Authenticode. Missing signing evidence is manual-only.
+            return root.TryGetProperty("signed", out var signed) && signed.ValueKind == JsonValueKind.True &&
+                !(root.TryGetProperty("unsignedCandidate", out var unsigned) && unsigned.ValueKind == JsonValueKind.True);
         }
         catch (OperationCanceledException)
         {
@@ -1081,7 +1090,7 @@ public sealed class GitHubReleaseUpdateCheckService : IUpdateCheckService, IDisp
         }
         catch (Exception)
         {
-            return false;
+            return null;
         }
     }
 

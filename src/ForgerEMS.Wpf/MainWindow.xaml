@@ -584,7 +584,7 @@
                         <TextBlock FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap"
                                    Text="{Binding AppUpdateBannerTitle}" />
                         <TextBlock Margin="0,4,0,0" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
-                                   Text="{Binding AppUpdateBannerDetail}" />
+                                   AutomationProperties.LiveSetting="Polite" Text="{Binding AppUpdateBannerDetail}" />
                         <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap"
                                    Text="{Binding AppUpdateStateDisplay}" />
                         <WrapPanel Margin="0,8,0,0">
@@ -598,7 +598,7 @@
                                     Command="{Binding CopyUpdateZipLinkCommand}" Visibility="{Binding AppUpdateCopyZipLinkVisibility}" />
                             <Button Margin="0,0,8,6" Style="{StaticResource SecondaryButtonStyle}" Content="Copy checksum instructions"
                                     Command="{Binding CopyUpdateChecksumInstructionsCommand}" Visibility="{Binding AppUpdateCopyChecksumInstructionsVisibility}" />
-                            <Button Margin="0,0,8,6" Content="Download recommended (ZIP/EXE)"
+                            <Button Margin="0,0,8,6" Content="Download verified ZIP"
                                     Command="{Binding AppUpdateDownloadInstallerCommand}" Visibility="{Binding AppUpdateDownloadButtonVisibility}" />
                             <Button Margin="0,0,8,6" Style="{StaticResource SecondaryButtonStyle}" Content="Download installer (Advanced)"
                                     Command="{Binding AppUpdateDownloadAdvancedInstallerCommand}" Visibility="{Binding AppUpdateAdvancedDownloadButtonVisibility}" />
