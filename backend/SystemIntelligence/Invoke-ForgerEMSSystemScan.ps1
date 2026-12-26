@@ -2401,7 +2401,7 @@ try {
     $report = [ordered]@{}
     $report["schemaVersion"] = 1
     $report["product"] = "ForgerEMS"
-    $report["releaseIdentifier"] = "ForgerEMS v1.3.1"
+    $report["releaseIdentifier"] = "ForgerEMS v1.4.0"
     $report["generatedUtc"] = (Get-Date).ToUniversalTime().ToString("o")
     $report["scanMode"] = $scanModeValue
     $report["overallStatus"] = $overallStatus

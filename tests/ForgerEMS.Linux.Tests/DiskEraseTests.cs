@@ -51,7 +51,9 @@ public sealed class DiskEraseTests
         Assert.Null(Reason(chosen, others: Disk(3, "USB-BBB", "BBB")));
         Assert.Contains("same identity", Reason(chosen, others: Disk(3, "USB-AAA", "AAA")));
         Assert.Contains("no identity", Reason(Disk(2, "", ""), others: Disk(3, "", "")));
-        Assert.Null(Reason(Disk(2, "", "")));
+        Assert.Contains("no identity", Reason(Disk(2, "", "")));
+        Assert.Contains("offline", Reason(chosen with { IsOffline = true }));
+        Assert.False(DiskErase.IsSameDisk(chosen, chosen with { Model = "Replacement" }));
     }
 
     [Fact]

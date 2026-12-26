@@ -155,6 +155,20 @@ public sealed class FullRebuildViewModelTests
     }
 
     [Fact]
+    public void DecliningTheFinalDialogDoesNotLaunchVentoy()
+    {
+        var fake = new Fake { ConfirmAnswer = false };
+        var model = EraseModel(fake, ventoy: true);
+        Choose(model, 2);
+
+        model.EraseCommand.Execute(null);
+
+        Assert.Empty(fake.Log);
+        Assert.False(model.WaitingForVentoy);
+        Assert.Equal(string.Empty, model.ConfirmationText);
+    }
+
+    [Fact]
     public void TwoDrivesThatLookAlikeInVentoy_MustBeReducedToOne()
     {
         var fake = new Fake();

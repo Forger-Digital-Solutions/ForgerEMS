@@ -325,22 +325,31 @@ public sealed class FullRebuildViewModel : ObservableObject
             }
 
             ConfirmationText = string.Empty;
-            if (InstallVentoy)
-            {
-                var launch = await _operations.LaunchVentoyAsync();
-                Status = launch.Ok
-                    ? $"In Ventoy's window choose the drive that is {UsbDiskRow.Summary(now)}, install, close it, then press Continue."
-                    : $"{launch.Message} Nothing was erased.";
-                WaitingForVentoy = launch.Ok;
-                return;
-            }
-
             var newline = Environment.NewLine;
             if (!_operations.Confirm("Erase the whole drive",
                     $"ALL files on this drive will be erased:{newline}{newline}{UsbDiskRow.Describe(now)}{newline}{newline}" +
                     "This cannot be undone. Erase it?"))
             {
                 Status = "Nothing was erased.";
+                return;
+            }
+
+            if (InstallVentoy)
+            {
+                // The confirmation dialog can stay open while the connected disks change.
+                _allDisks = await _operations.ListDisksAsync();
+                var current = _allDisks.FirstOrDefault(d => d.Number == confirmed.Number);
+                if (current is null || !DiskErase.IsSameDisk(confirmed, current) || Block(current) is not null)
+                {
+                    Status = "The drive or its safety status changed. Find the drives again.";
+                    return;
+                }
+
+                var launch = await _operations.LaunchVentoyAsync();
+                Status = launch.Ok
+                    ? $"In Ventoy's window choose the drive that is {UsbDiskRow.Summary(now)}, install, close it, then press Continue."
+                    : $"{launch.Message} Nothing was erased.";
+                WaitingForVentoy = launch.Ok;
                 return;
             }
 

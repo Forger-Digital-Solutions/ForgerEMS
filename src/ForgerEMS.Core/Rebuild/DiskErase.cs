@@ -18,7 +18,10 @@ public sealed record UsbDisk(
     bool IsSystem,
     bool IsBoot,
     bool IsReadOnly,
-    IReadOnlyList<UsbVolume> Volumes);
+    IReadOnlyList<UsbVolume> Volumes)
+{
+    public bool IsOffline { get; init; }
+}
 
 /// <summary>
 /// Whether a whole disk may be erased. The erase script applies the same rules again to the live
@@ -61,6 +64,11 @@ public static class DiskErase
             return "ForgerEMS is running from this disk. Start it from the computer to erase this drive.";
         }
 
+        if (disk.IsOffline)
+        {
+            return "This disk is offline. Bring it online before erasing.";
+        }
+
         if (disk.IsReadOnly)
         {
             return "This disk is write-protected.";
@@ -79,10 +87,7 @@ public static class DiskErase
         var others = allDisks.Where(other => other.Number != disk.Number).ToList();
         if (string.IsNullOrWhiteSpace(disk.UniqueId))
         {
-            if (others.Any(other => other.BusType.Equals("USB", StringComparison.OrdinalIgnoreCase)))
-            {
-                return "This disk reports no identity, so it cannot be told from the other USB drive. Unplug the other one.";
-            }
+            return "This disk reports no identity. Erasing it safely requires a unique disk identifier.";
         }
         else if (others.Any(other => other.UniqueId.Equals(disk.UniqueId, StringComparison.OrdinalIgnoreCase)))
         {
@@ -94,7 +99,9 @@ public static class DiskErase
 
     /// <summary>The disk that was confirmed is still the disk at that number.</summary>
     public static bool IsSameDisk(UsbDisk confirmed, UsbDisk now) =>
+        !string.IsNullOrWhiteSpace(confirmed.UniqueId) &&
         confirmed.Number == now.Number &&
+        confirmed.Model.Equals(now.Model, StringComparison.OrdinalIgnoreCase) &&
         confirmed.SizeBytes == now.SizeBytes &&
         confirmed.UniqueId.Equals(now.UniqueId, StringComparison.OrdinalIgnoreCase) &&
         confirmed.SerialNumber.Equals(now.SerialNumber, StringComparison.OrdinalIgnoreCase);
@@ -117,7 +124,10 @@ public static class DiskErase
                 Text(volume, "letter"),
                 Text(volume, "label"),
                 Text(volume, "fileSystem"),
-                volume.GetProperty("sizeBytes").GetInt64())).ToList())).ToList();
+                volume.GetProperty("sizeBytes").GetInt64())).ToList())
+        {
+            IsOffline = disk.TryGetProperty("isOffline", out var offline) && offline.GetBoolean()
+        }).ToList();
     }
 
     private static string Text(JsonElement element, string name) =>
