@@ -77,10 +77,25 @@ try {
     $base = 'https://raw.githubusercontent.com/Forger-Digital-Solutions/ForgerEMS/e401e75d737a336efc525b8c5ee67896ae1728eb'
     function Set-SampleManifest([string]$file) {
         $download = Join-Path $env:RUNNER_TEMP "sample-$file"
-        Invoke-WebRequest "$base/$file" -OutFile $download -UseBasicParsing
+        $expected = @{
+            LICENSE = '14487c5a19ab75126e7d5c29b1d0471ad17f96641bb3a432b9082146cfd8e472'
+            'SECURITY.md' = 'f9639316ac8a28ef21aafa04826f31c9af8e49fccbed2078a527512eb7081d3d'
+        }
+        foreach ($attempt in 1..3) {
+            try {
+                Invoke-WebRequest "$base/$file" -OutFile $download -UseBasicParsing -TimeoutSec 30 -ErrorAction Stop
+                break
+            } catch {
+                if ($attempt -eq 3 -or [int]$_.Exception.Response.StatusCode -notin 429,502,503,504) { throw }
+                Start-Sleep -Seconds (3 * $attempt)
+            }
+        }
+        if ((Get-FileHash $download -Algorithm SHA256).Hash -ne $expected[$file]) {
+            throw "Fixture digest mismatch for $file."
+        }
         $script:sampleText = Get-Content $download -Raw
         $item = @{ name = 'Sample Tool'; type = 'file'; dest = 'Tools\sample.txt'; url = "$base/$file"
-                   sha256 = (Get-FileHash $download -Algorithm SHA256).Hash.ToLowerInvariant(); enabled = $true; archive = $true }
+                   sha256 = $expected[$file]; enabled = $true; archive = $true }
         @{ coreName = 'test'; coreVersion = 'test'; buildTimestampUtc = '2026-01-01T00:00:00Z'; releaseType = 'stable'
            managedChecksumPolicy = 'require-for-release'; manifestVersion = 1; items = @($item)
            settings = @{ downloadFolder = '_downloads'; archiveFolder = '_archive'; logFolder = '_logs'; timeoutSec = 60; retryCount = 2; maxArchivePerItem = 2 }
