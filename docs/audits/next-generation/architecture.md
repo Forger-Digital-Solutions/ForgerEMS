@@ -30,4 +30,3 @@ The review examined representative entry points and safety services. It did not 
 ## Test quality
 
 Existing unit tests cover many safety branches, but mocked disks cannot prove device identity under real hot swap. UI Automation tests establish focus order, not screen-reader speech. Virtual disk workflows exercise actual formatting and capacity handling but cannot prove controller behavior. Add deterministic fault injection at each write, rename and cancellation boundary, filesystem corruption fixtures, and randomized path and manifest tests. Keep tests on isolated temporary files or virtual disks.
-

@@ -61,4 +61,3 @@ ForgerEMS's potential advantage is one catalog, ownership-aware updates and guid
 
 
 Detected licenses are GitHub repository metadata. Review the tagged source and bundled components before redistribution. For proprietary products use the vendor terms. A missing tag or license is an unresolved research item.
-

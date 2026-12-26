@@ -43,4 +43,3 @@ PR 29 remains a draft on main. The current public site describes the verified pr
 ## Decision
 
 Continue controlled internal testing. The path fix and harness repair are suitable for review. The MSIX experiment proves packaging only. No physical disk was written, no release was published, no agreement was accepted and additional spending was $0.
-

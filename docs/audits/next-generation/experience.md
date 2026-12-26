@@ -35,4 +35,3 @@ Windows hosted x64 and Arm installation tests establish compatibility for the pa
 ## Performance
 
 The WSLg build launched and passed its self-test. Five WSL self-test runs recorded 2.969 to 7.638 seconds and 55,288 KiB maximum child RSS while other tests ran. No controlled GUI startup, idle CPU, USB detection latency or sustained throughput measurement was collected for this branch. Previous benchmark output warns about cache effects. Measure cold and warm startup, idle CPU over five minutes, memory, log growth and repeated read-only enumeration on the Dell before making performance claims. Compare throughput only with matching block size, queue depth, test length and cache policy.
-

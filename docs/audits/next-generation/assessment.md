@@ -21,4 +21,3 @@ Scores are provisional engineering judgments out of 100, based on the reviewed c
 | Maintainability | 62 | 78 | Shared core and tests help. Large WPF view model and duplicated platform flows increase change cost. |
 | Competitive value | 63 | 80 | Integrated technician workflow is useful. No measured advantage against specialist tools. |
 | Release readiness | 42 | 85 | Physical, licensing, provenance and signing gates remain open. |
-

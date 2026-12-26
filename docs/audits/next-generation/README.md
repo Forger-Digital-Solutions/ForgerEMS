@@ -22,4 +22,3 @@ Before a 1.4.x public candidate, close device identity and physical testing gaps
 ## Evidence limits
 
 Repository license detection is a hint. License file hashes identify the reviewed files on the recorded date. Release tags are the latest GitHub release endpoint returned, when available. They do not establish the latest release on other hosts. No third-party binary was added. Current upstream activity is represented by last push and archive state, not a maintenance guarantee. Proposed scores are engineering judgments, not measured performance or certification.
-

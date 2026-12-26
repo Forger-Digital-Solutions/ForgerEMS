@@ -160,4 +160,3 @@ Scores are judgments for prioritization, with maximum 100. Components in order a
 4. Release gate — all P0 tests pass, no unresolved critical safety or license issues, signed or explicitly approved unsigned distribution, verified package digest and provenance, coordinated website and Kayla review. Defer P1 items that miss their acceptance criteria.
 
 Keep raw imaging, restoration, partition editing and recovery experimental until independent safety and licensing reviews pass. Avoid shipping unlicensed commercial tools, bundled Windows media or unattended raw writes. The schedule is a planning estimate and does not guarantee hardware availability.
-

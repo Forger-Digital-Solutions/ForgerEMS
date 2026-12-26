@@ -25,4 +25,3 @@ for project in data['projects']:
 out={'scope':'Resolved NuGet packages only. Bundled scripts, native binaries, assets and their dependencies require separate review. License expressions are publisher metadata, not legal approval.','packages':list(rows.values())}
 Path('docs/audits/next-generation/nuget-inventory.json').write_text(json.dumps(out,indent=2)+'\n',encoding='utf-8')
 print('NuGet package versions:',len(rows),'missing license metadata:',sum(not r['nuspec'].get('license') for r in rows.values()))
-
