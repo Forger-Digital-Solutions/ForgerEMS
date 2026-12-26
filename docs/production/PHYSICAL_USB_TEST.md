@@ -1,10 +1,13 @@
 # Physical USB test for 1.3.1
 
-**Status: partial, 2026-12-25.** Windows 11 x64, NTFS USB. The safe runner
-verified four sentinels, SHA-256 of a 16 MiB probe and cleanup. Separate isolated
-backend checks exercised layout-only Setup, a page-only Update, Verify and health
-report generation. Six preservation checks passed. No live downloads, full media
-test, erase, Ventoy install or Linux physical test was performed. Keep private
+**Status: partial, 2026-12-26.** Windows 11 x64, NTFS USB. The safe runner
+verified four sentinels, SHA-256 of a 16 MiB probe and cleanup. Isolated
+layout-only Setup, page-only Update, Verify and health reports preserved six
+sentinels. Official downloads passed integrity checks. Cancellation removed
+partial data, an interrupted response recovered, and cached health matched a
+full scan. Idle removal cleared the selection. Reconnection restored the drive
+with automatic benchmarks off. Full capacity, boot, Ventoy and physical Linux
+tests remain open. Keep private
 reports outside the repository. They include serials, device paths and filenames.
 By default they are written under %LOCALAPPDATA%\ForgerEMS\PrivateUsbReports.
 
@@ -15,8 +18,7 @@ By default they are written under %LOCALAPPDATA%\ForgerEMS\PrivateUsbReports.
 - **Unplug every other external drive.**
 - Write down the stick's size and volume name, and check both before each step
   that writes. If they do not match, stop.
-- Get the candidate from the newest successful run of the candidate PR checks
-  (PR #11 `antigravity/v1.3.1-safety-continuation` for v1.3.1, or `stable-release`)
+- Get the [published preview](https://github.com/Forger-Digital-Solutions/Forger.playwright-mcp/fds-release/releases/tag/v1.3.1-preview.2)
   and check each file against its `CHECKSUMS` file.
 - **Automated safe pre-check (Windows, default `J:`):** before running manual GUI rows,
   run the strictly non-destructive hardware identification and safety runner:

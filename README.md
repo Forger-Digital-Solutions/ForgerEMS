@@ -1,13 +1,12 @@
 # ForgerEMS
 
-**Forger Engineering Maintenance Suite** — a Windows desktop app for technicians who work with USB toolkits, repairs, and diagnostics.
+**Forger Engineering Maintenance Suite** is a Windows and Linux desktop application for technicians who maintain USB toolkits and inspect hardware.
 
-**Current release:** **v1.2.4-preview.1** — public preview of **ForgerEMS v1.2.4** (safe Dr. Forge CLI Intake bridge with parsed local report sections, USB Builder Profile picker, portable app USB profile, Driver Hub/vendor guidance, near-instant USB hotplug detection, Port / USB Intelligence results dashboard, port/USB mapping, persistent Live Logs, first-run Terms consent gate, and semantic-version update checks).
+**Current public preview** [v1.3.1-preview.2](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.1-preview.2) · [Official downloads](https://forgerdigitalsolutions.com/forgerems/) · [Release notes](docs/RELEASE_NOTES_v1.3.1.md)
 
-- **Status:** public preview / prerelease — not production-certified.
-- **Binaries:** unsigned; Windows SmartScreen may warn.
-- **Source revision for artifacts:** `fc54150844b36c2e6d6a4fd18d6ea9dd065fd4fb`.
-- **Official website:** [https://forgerdigitalsolutions.com](https://forgerdigitalsolutions.com)
+- Source commit `69647663e26983ee311f661ed362685b75f44f15` · [Build and installer checks](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51969245446)
+- Unsigned Windows and Linux packages. Windows may show an unknown publisher warning.
+- [Earlier Windows previews can delete or overwrite USB files](docs/DATA_SAFETY.md). Use a dedicated, backed-up drive. Full Rebuild remains in development.
 
 **Support:** [ForgerDigitalSolutions@outlook.com](mailto:ForgerDigitalSolutions@outlook.com) — send **sanitized** screenshots and short log excerpts only; never passwords, keys, or private files.
 
@@ -28,7 +27,7 @@ Review [Terms of Use](docs/TERMS_OF_USE.md), [Privacy/Data Handling](docs/PRIVAC
 | Feature | What it does |
 |--------|----------------|
 | **USB Builder** | Guided flows to verify, prepare, and update Ventoy-oriented USB maintenance media, with managed downloads and careful drive selection. The **USB Builder Profile** lets technicians enable or skip packs per run (ForgerEMS Portable App, Windows, Legacy Windows, Linux Rescue, Diagnostic Tools for USB, OEM Tools, macOS, Android, iOS / iPadOS). Core USB structure is required and cannot be turned off. The portable app profile routes to `_apps\ForgerEMS`, docs to `_docs\ForgerEMS`, and support folders to `_logs\ForgerEMS`. macOS, Android, and iOS / iPadOS are off by default and treat all media as manual. Unchecking a pack only skips seeding/updating it — files already on the USB are never deleted. |
-| **Drive Validator** | Wizard-style non-destructive checks against a removable USB target's free space (Quick Safe Check, Sampled Capacity Check, Full Free-Space Validation) with a **live media-integrity tile map** to flag suspicious capacity, aliasing, short reads/writes, I/O errors, or failing regions before building a toolkit. The USB Builder tab keeps a compact summary card; **Open Drive Validator** launches the Drive Validator Wizard (Select target → Choose mode → Safety review → Running → Results). Safe modes write only into `.forgerems-drive-validator` on the chosen USB; never format, never delete user files, and never run against the Windows OS drive, system / boot / EFI / VTOYEFI partitions, or internal fixed disks by default. Results are advisory evidence for a technician, **not** a guarantee that the drive is genuine and **not** a direct inspection of NAND. Destructive full-media mode is **not available** in this build. |
+| **Drive Validator** | Wizard-style non-destructive checks against a removable USB target's free space (Quick Safe Check, Sampled Capacity Check, Full Free-Space Validation) with a **live media-integrity tile map** to flag suspicious capacity, aliasing, short reads/writes, I/O errors, or failing regions before building a toolkit. The USB Builder tab keeps a compact summary card; **Open Drive Validator** launches the Drive Validator Wizard (Select target → Choose mode → Safety review → Running → Results). Safe modes write only into `.forgerems-drive-validator` on the chosen USB; never format, never delete user files, and never run against the Windows OS drive, system / boot / EFI / VTOYEFI partitions, or internal fixed disks by default. Results are advisory evidence for a technician, **not** a guarantee that the drive is genuine and **not** a direct inspection of NAND. Quick and sampled checks cannot rule out fake capacity. Full Free-Space Validation writes all free space and can damage existing files on a counterfeit drive. Back up your files first. |
 | **USB Intelligence** | Measure write/read on a **safe removable** target, flag likely cached read samples honestly, map **which physical USB port** you used, and get practical guidance from benchmarks and topology hints (best-effort; varies by PC). Cache-suspected reads are treated as unverified and do not upgrade recommendation quality on their own. |
 | **Dr. Forge (local hardware intake)** | ForgerEMS includes a safe bridge to a packaged **Dr. Forge CLI**. Select `drforge.exe` or place the package under an app-local Dr. Forge tools folder, then ForgerEMS verifies the release manifest/checksums when present and runs local report/archive commands through the CLI process boundary. Toolkit Manager can preview app-managed local reports with parsed read-only sections for known JSON schemas plus capped Raw Preview fallback. Missing packages show a setup-needed state. Unavailable readings stay **Unavailable**, not zero, and ForgerEMS does not claim full HWiNFO / CPU-Z / LibreHardwareMonitor parity. Deep telemetry such as fan RPM, voltage rails, EC/SuperIO/MSR readings remains unavailable until future safe providers or signed privileged components exist. See [docs/DR-FORGE-ADVANCED-SENSORS.md](docs/DR-FORGE-ADVANCED-SENSORS.md) and [docs/FORGEREMS-DR-FORGE-INTEGRATION.md](docs/FORGEREMS-DR-FORGE-INTEGRATION.md). |
 | **Toolkit Manager** | Manifest-driven health for what is on your USB, now with technician-focused categories and catalog metadata (purpose, official URL, license/redistribution note, download/checksum status, distribution model, beta safety rating). Health checks distinguish verified managed tools, present-but-not-verified tools, manual/info shortcuts, shortcuts covered/suppressed by installed managed tools, and missing required items. **Verify Links** runs optional **HTTP metadata-only** checks (HEAD / tiny ranged GET): reachability, redirects, and trust hints — **no full downloads and no execution** of third-party payloads. |
@@ -43,42 +42,32 @@ ForgerEMS does not sell user data. Diagnostics and support email must not includ
 
 ForgerEMS is a Windows-first technician workbench. The macOS, Android, and iOS / iPadOS USB Builder packs are off by default. When a technician enables them, the catalog opens **official vendor pages** only:
 
-- **macOS**: Apple support / `createinstallmedia` / recovery workflow shortcuts. Installers, DMGs, and PKGs remain **user-supplied** — drop them into `ISO\macOS\macOS-Manual-Installer-Drop\<version>\`. A compatible Mac may be required. ForgerEMS does **not** redistribute Apple installers.
-- **Android**: official Android SDK Platform-Tools (adb / fastboot), Google Pixel factory / OTA images, AOSP documentation, and Samsung / Motorola / OnePlus support pages. OEM firmware is device, model, bootloader, region, and carrier specific and remains **user-supplied** — drop into `ISO\Android\Android-Manual-Firmware-Drop\<vendor>\`. Flashing the wrong firmware can wipe data or brick devices. ForgerEMS does **not** redistribute Android firmware and never uses random firmware mirrors.
-- **iOS / iPadOS**: Apple Devices for Windows, Finder / iTunes, recovery mode, and Apple Configurator restore workflows. IPSW files are **user-supplied** — drop into `ISO\iOS-iPadOS\iOS-Manual-IPSW-Drop\<device>\`. Restores can erase devices. Activation Lock and Apple ID ownership are outside ForgerEMS. ForgerEMS does **not** use third-party IPSW indexes.
+- **macOS**: Apple support / `createinstallmedia` / recovery workflow shortcuts. Installers, DMGs, and PKGs remain **user-supplied** — drop them into `ISO\macOS\macOS-Manual-Installer-Drop\<version>`. A compatible Mac may be required. ForgerEMS does **not** redistribute Apple installers.
+- **Android**: official Android SDK Platform-Tools (adb / fastboot), Google Pixel factory / OTA images, AOSP documentation, and Samsung / Motorola / OnePlus support pages. OEM firmware is device, model, bootloader, region, and carrier specific and remains **user-supplied** — drop into `ISO\Android\Android-Manual-Firmware-Drop\<vendor>`. Flashing the wrong firmware can wipe data or brick devices. ForgerEMS does **not** redistribute Android firmware and never uses random firmware mirrors.
+- **iOS / iPadOS**: Apple Devices for Windows, Finder / iTunes, recovery mode, and Apple Configurator restore workflows. IPSW files are **user-supplied** — drop into `ISO\iOS-iPadOS\iOS-Manual-IPSW-Drop\<device>`. Restores can erase devices. Activation Lock and Apple ID ownership are outside ForgerEMS. ForgerEMS does **not** use third-party IPSW indexes.
 
 ForgerEMS never bypasses licenses, activation, DRM, account locks, or vendor authorization flows. Toolkit `.url` filenames use a fixed taxonomy: **AUTO DOWNLOAD / DOWNLOAD** (official, redistributable, machine-resolvable), **MANUAL DOWNLOAD** (official vendor page; user must choose / sign in / accept), **MANUAL MEDIA REQUIRED** (user supplies the ISO / installer / IPSW / firmware), **GUIDE** (official how-to), **INFO** (true reference material).
 
 ---
 
-## Download v1.2.4-preview.1
+## Download v1.3.1-preview.2
 
-**Start with the portable ZIP unless you already know you want the installer.** The ZIP extracts to a runnable ForgerEMS app folder and includes legal/help docs for review before first launch.
+| Package | Bytes | SHA-256 |
+| --- | ---: | --- |
+| [Windows installer](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.1-preview.2/ForgerEMS-Setup-v1.3.1.exe) | 55,382,434 | `6f01b747c87386a7b369d1fb3b991823175b99d1a369527ad6ad82a48f7b24da` |
+| [Windows portable ZIP](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.1-preview.2/ForgerEMS-v1.3.1.zip) | 75,455,374 | `6382baf456b4ed8358fd94cd6975e8f0ea9ac2e60c02c68920635056df12df13` |
+| [Linux AppImage](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.1-preview.2/ForgerEMS-v1.3.1-x86_64.AppImage) | 38,611,448 | `a43f239bcad6e509e8ccdabf758bd1fc859ce9cd4adcc2031740047cb8e50573` |
+| [Debian package](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.1-preview.2/forgerems_1.3.1_amd64.deb) | 30,715,120 | `3a48b0faeab6549b9921c5984f136363ad1b538783cd420cb656222b76917978` |
+| [Linux portable archive](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.1-preview.2/ForgerEMS-v1.3.1-linux-x64.tar.gz) | 41,126,237 | `b240d380b0284153f82f3514f3bbbfb299d84a1553cfa30430ca40cc51d4d15e` |
 
-| Asset | Filename | Size | SHA-256 |
-|-------|----------|------|---------|
-| Portable ZIP | `ForgerEMS-v1.2.4.zip` | 81,742,749 bytes | `61A000203FD3E866C10221856322AD318A38562B5CE9E122626205997373B137` |
-| Windows Installer | `ForgerEMS-Setup-v1.2.4.exe` | 61,780,805 bytes | `F7C3541860015A533D437CE80B8D0D8B70DD78F0DE9CF47091353C1175B8A9BB` |
+[Windows checksums](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.1-preview.2/CHECKSUMS.sha256) · [Linux checksums](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.1-preview.2/CHECKSUMS-linux.sha256) · [Release manifest](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.1-preview.2/release-manifest.json)
 
-1. Open the **[v1.2.4-preview.1 release](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.2.4-preview.1)**.
-2. Under **Assets**, download the file you want.
-3. **Wait** until the download finishes completely (see [docs/DOWNLOAD_TROUBLESHOOTING.md](docs/DOWNLOAD_TROUBLESHOOTING.md) if you see `.crdownload` or stalls).
-4. For the ZIP, extract to a **short path** (for example `Desktop\ForgerEMS`), then run **`START_HERE.bat`** or **`ForgerEMS.exe`**. The first launch shows the Terms of Use gate before the main tools unlock.
+Compare the SHA-256 before running any download. Use `Get-FileHash .\ForgerEMS-v1.3.1.zip -Algorithm SHA256` on Windows or `sha256sum -c CHECKSUMS-linux.sha256` with the Linux packages in the same folder. GitHub build attestations establish provenance separately from code signing.
 
-### SHA-256 verification (PowerShell)
+- **Windows x64** · Run the installer with administrator approval or extract the ZIP and open `ForgerEMS.exe`. The in-app updater offers the verified ZIP and refuses the unsigned installer.
+- **Linux x86-64** · Use `sudo apt install ./forgerems_1.3.1_amd64.deb`, make the AppImage executable, or extract the archive and run `./app/forgerems`. The portable archive includes `./install.sh` for a per-user installation.
 
-```powershell
-Get-FileHash .\ForgerEMS-v1.2.4.zip -Algorithm SHA256
-Get-FileHash .\ForgerEMS-Setup-v1.2.4.exe -Algorithm SHA256
-```
-
-Compare the output with the hashes above. The release page also includes `CHECKSUMS.sha256`.
-
-### Signature status
-
-The v1.2.4-preview.1 artifacts are **unsigned**. Windows may show an unknown-publisher warning; see [Why is Windows warning me?](#beta-smartscreen-and-trust) below.
-
-The standalone installer is the installed-app path and includes a license/terms page when built with Inno Setup.
+Back up settings, reports and USB files before upgrading. Review the terms on first launch. See the [upgrade and rollback instructions](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.1-preview.2).
 
 **Helpful links**
 
@@ -123,7 +112,7 @@ It does not install Ventoy and has fewer features than the Windows app. See the 
 - **Deep sensor / driver coverage** is limited to bundled safe read-only providers; no kernel driver is installed by default.
 - Diagnostics and guidance are informational, not guaranteed repair or compatibility assurances.
 
-See [docs/RELEASE_NOTES_v1.2.4.md](docs/RELEASE_NOTES_v1.2.4.md) and [docs/FORGEREMS-WPF-PACKAGING.md](docs/FORGEREMS-WPF-PACKAGING.md) for more.
+See [docs/RELEASE_NOTES_v1.3.1.md](docs/RELEASE_NOTES_v1.3.1.md) and [docs/FORGEREMS-WPF-PACKAGING.md](docs/FORGEREMS-WPF-PACKAGING.md) for more.
 
 ---
 
@@ -131,11 +120,11 @@ See [docs/RELEASE_NOTES_v1.2.4.md](docs/RELEASE_NOTES_v1.2.4.md) and [docs/FORGE
 
 - **SmartScreen** and browser warnings are **common** for newer or less-known Windows software. ForgerEMS does **not** ask you to disable Windows security. Prefer the **ZIP → `START_HERE.bat`** path and verify hashes when you can.
 - **ZIP-first** releases include `VERIFY.txt` and checksum material so you can confirm what you downloaded.
-- **Local-first:** scans and reports are stored on **your PC** (typically under `%LOCALAPPDATA%\ForgerEMS\`). There is **no silent upload** of your logs or scans to Forger Digital Solutions.
+- **Local-first:** scans and reports are stored on **your PC** (typically under `%LOCALAPPDATA%\ForgerEMS`). There is **no silent upload** of your logs or scans to Forger Digital Solutions.
 - **Deep Sensor Mode:** sensor access is local to the device and runs only while ForgerEMS is open or System Intelligence / Hardware X-Ray scans execute. Reports are shared only if you copy/export/send them.
 - **Automated quality:** the solution ships with a large automated test suite (`dotnet test` on `ForgerEMS.sln`); the exact count grows with each release.
 
-**Pro labels** during beta are for feedback; licensing is not final. See [docs/RELEASE_NOTES_v1.2.4.md](docs/RELEASE_NOTES_v1.2.4.md) for this build.
+**Pro labels** during beta are for feedback; licensing is not final. See [docs/RELEASE_NOTES_v1.3.1.md](docs/RELEASE_NOTES_v1.3.1.md) for this build.
 
 ---
 
@@ -169,7 +158,7 @@ Full local release (version comes from the repository `VERSION` file; a differen
 .\tools\build-release.ps1
 ```
 
-Without Inno Setup (skips installer; still stages `release\current\` app + backend + docs + `release.json` + checksums):
+Without Inno Setup (skips installer; still stages `release\current` app + backend + docs + `release.json` + checksums):
 
 ```powershell
 .\tools\build-release.ps1 -SkipInstaller
