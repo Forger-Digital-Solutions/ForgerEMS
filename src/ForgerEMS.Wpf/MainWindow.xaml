@@ -893,6 +893,9 @@
                                 <TextBlock Grid.Row="9" Grid.Column="1" Foreground="{DynamicResource PanelTextBrush}" Text="{Binding SelectedUsbTarget.DeviceIdentityDisplay, TargetNullValue=—}" TextWrapping="Wrap" />
 
                             </Grid>
+                            <Button HorizontalAlignment="Left" Margin="0,8,0,0" Padding="12,6"
+                                    Content="Export storage report…" Click="ExportStorageReport"
+                                    AutomationProperties.Name="Export selected volume health as JSON" />
                             </StackPanel>
 
                             <Border Padding="12"

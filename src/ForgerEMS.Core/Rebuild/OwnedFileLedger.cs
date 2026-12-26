@@ -100,7 +100,7 @@ public sealed class OwnedFileLedger
         var error = string.Empty;
         if (!_isSafePath ||
             !ToolkitPaths.TryResolve(_root, RelativePath, out var resolved, out error) ||
-            !ToolkitPaths.TryResolve(_root, RelativePath + ".tmp", out var temporary, out error))
+            !ToolkitPaths.TryResolve(_root, RelativePath + $".{Guid.NewGuid():N}.tmp", out var temporary, out error))
         {
             throw new IOException(string.IsNullOrWhiteSpace(error)
                 ? "Owned file ledger path is unsafe or contains a symbolic link."
@@ -108,8 +108,25 @@ public sealed class OwnedFileLedger
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(resolved)!);
-        File.WriteAllText(temporary, JsonSerializer.Serialize(new Document(1, _files), Options));
-        File.Move(temporary, resolved, overwrite: true);
+        var created = false;
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                created = true;
+                JsonSerializer.Serialize(stream, new Document(1, _files), Options);
+                stream.Flush(true);
+            }
+            if (!ToolkitPaths.TryResolve(_root, RelativePath, out _, out error))
+                throw new IOException(error);
+            File.Move(temporary, resolved, overwrite: true);
+            created = false;
+        }
+        finally
+        {
+            if (created && ToolkitPaths.TryResolve(_root, RelativePath, out _, out _))
+                File.Delete(temporary);
+        }
     }
 
     private static string Normalize(string relative) => relative.Replace('\\', '/').Trim('/');

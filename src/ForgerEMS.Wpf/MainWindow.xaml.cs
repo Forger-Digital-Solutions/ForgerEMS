@@ -16,6 +16,27 @@ namespace VentoyToolkitSetup.Wpf;
 
 public partial class MainWindow : Window
 {
+    private void ExportStorageReport(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is not MainViewModel { SelectedUsbTarget: { } device })
+        {
+            MessageBox.Show(this, "Select a USB volume first.", "Storage report");
+            return;
+        }
+        var report = StorageReport.Capture(device);
+        var save = new Microsoft.Win32.SaveFileDialog
+        {
+            FileName = $"ForgerEMS-storage-{DateTime.Now:yyyyMMdd-HHmmss}.json",
+            Filter = "JSON report|*.json"
+        };
+        if (save.ShowDialog(this) != true) return;
+        try { report.Export(save.FileName); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"Choose a new writable filename. {ex.Message}", "Storage report");
+        }
+    }
+
     private bool _initialized;
     private bool _viewModelInitialized;
     private bool _logScrollPending;

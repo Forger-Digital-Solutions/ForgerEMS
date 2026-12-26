@@ -9886,6 +9886,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         var reason = UsbTargetSafety.GetChangedDriveReason(target, label, totalBytes, volumeSerial);
+        if (reason is null && UsbTargets.Any(other =>
+                !string.Equals(other.RootPath, target.RootPath, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(other.VolumeSerialNumber, target.VolumeSerialNumber, StringComparison.OrdinalIgnoreCase)))
+            reason = "Multiple volumes have this identifier. Disconnect the duplicate and refresh USB targets.";
         if (reason is null)
         {
             return true;

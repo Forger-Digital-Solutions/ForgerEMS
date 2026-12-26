@@ -79,7 +79,7 @@ public static class ToolkitBuilder
             {
                 if (File.Exists(path)) return;
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.WriteAllText(path, readme.Body, new UTF8Encoding(false));
+                CreateText(path, readme.Body, new UTF8Encoding(false));
                 readmes++;
             });
         }
@@ -115,6 +115,27 @@ public static class ToolkitBuilder
     }
 
     /// <summary>Writes a Windows/Linux readable .url shortcut. Existing files are kept.</summary>
+    private static void CreateText(string path, string body, Encoding encoding)
+    {
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".partial";
+        var created = false;
+        try
+        {
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                created = true;
+                stream.Write(encoding.GetBytes(body));
+                stream.Flush(true);
+            }
+            File.Move(temp, path, overwrite: false);
+            created = false;
+        }
+        finally
+        {
+            if (created) File.Delete(temp);
+        }
+    }
+
     public static bool WriteShortcut(string path, string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
@@ -128,7 +149,7 @@ public static class ToolkitBuilder
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, $"[InternetShortcut]\r\nURL={uri.AbsoluteUri}\r\n", Encoding.ASCII);
+        CreateText(path, $"[InternetShortcut]\r\nURL={uri.AbsoluteUri}\r\n", Encoding.ASCII);
         return true;
     }
 }
@@ -252,14 +273,20 @@ public sealed class ManagedToolkitDownloader
                     $"'{destination}' is a symbolic link. ForgerEMS does not write through links.");
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!ToolkitPaths.TryResolve(root, item.Destination, out _, out var changed) ||
+                !ToolkitPaths.TryResolve(root, stagingRelative, out _, out changed))
+                return new ManagedDownloadReport(item, ManagedDownloadOutcome.Failed, changed);
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            var replaceOwned = false;
             var ledger = OwnedFileLedger.Load(root);
             string? keptRelative = null;
 
             if (File.Exists(destination))
             {
                 var existingInfo = new FileInfo(destination);
-                if (!ledger.Owns(item.Destination, existingInfo))
+                replaceOwned = ledger.Owns(item.Destination, existingInfo);
+                if (!replaceOwned)
                 {
                     if (!TryMoveFileAside(root, item.Destination, destination, out keptRelative, out keptFullPath, out var keepError))
                     {
@@ -268,7 +295,9 @@ public sealed class ManagedToolkitDownloader
                 }
             }
 
-            File.Move(result.FinalPath!, destination, overwrite: true);
+            if (!ToolkitPaths.TryResolve(root, item.Destination, out _, out changed))
+                throw new IOException(changed);
+            File.Move(result.FinalPath!, destination, overwrite: replaceOwned);
             replacedDestination = true;
             _records.Save(root, item.Destination,
                 VerificationRecord.For(new FileInfo(destination), result.ActualSha256!.ToLowerInvariant()));
