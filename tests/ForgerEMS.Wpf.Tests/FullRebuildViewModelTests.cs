@@ -21,6 +21,7 @@ public sealed class FullRebuildViewModelTests
         public List<string> Log = new();
         public bool Elevated = true;
         public bool ConfirmAnswer = true;
+        public Action? AfterErase;
         public bool TargetUnchanged = true;
         public bool Fresh = true;
         public EraseOutcome EraseResult = new(true, "E", "");
@@ -35,6 +36,7 @@ public sealed class FullRebuildViewModelTests
         public Task<EraseOutcome> EraseAsync(UsbDisk disk, string confirmation)
         {
             Log.Add($"erase {disk.Number} '{confirmation}'");
+            AfterErase?.Invoke();
             return Task.FromResult(EraseResult);
         }
 
@@ -54,7 +56,7 @@ public sealed class FullRebuildViewModelTests
 
         public bool LooksFreshlyFormatted(string root) => Fresh;
 
-        public Task SetupToolkitAsync(string root)
+        public Task SetupToolkitAsync(string root, UsbDisk? confirmedDisk = null)
         {
             Log.Add($"setup {root}");
             return Task.CompletedTask;
@@ -180,8 +182,10 @@ public sealed class FullRebuildViewModelTests
         Assert.Contains("looks the same", model.BlockReason);
         Assert.False(model.EraseCommand.CanExecute(null));
 
-        // Without Ventoy the app erases by identity itself, so the twin does not matter.
+        // Changing the method invalidates the previous confirmation.
         model.InstallVentoy = false;
+        Assert.False(model.EraseCommand.CanExecute(null));
+        model.ConfirmationText = "ERASE DISK 2";
         Assert.True(model.EraseCommand.CanExecute(null));
     }
 
@@ -208,6 +212,32 @@ public sealed class FullRebuildViewModelTests
         model.EraseCommand.Execute(null);
 
         Assert.Equal(new[] { "erase 2 'ERASE DISK 2'", @"setup E:\" }, fake.Log);
+    }
+
+    [Fact]
+    public void AReassignedDriveLetterAfterEraseStopsSetup()
+    {
+        var fake = new Fake();
+        var model = EraseModel(fake);
+        Choose(model, 2);
+        fake.AfterErase = () => fake.Disks[0] = Disk(2, "Replacement", "E");
+
+        model.EraseCommand.Execute(null);
+
+        Assert.Equal(new[] { "erase 2 'ERASE DISK 2'" }, fake.Log);
+        Assert.Contains("Toolkit setup stopped", model.Status);
+    }
+
+    [Fact]
+    public void ChangingModeRequiresNewConsent()
+    {
+        var model = EraseModel(new Fake());
+        Choose(model, 2);
+        model.IsToolkitMode = true;
+        model.IsEraseMode = true;
+
+        Assert.Equal(string.Empty, model.ConfirmationText);
+        Assert.False(model.EraseCommand.CanExecute(null));
     }
 
     [Fact]

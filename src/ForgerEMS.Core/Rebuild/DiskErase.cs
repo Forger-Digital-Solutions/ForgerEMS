@@ -106,6 +106,20 @@ public static class DiskErase
         confirmed.UniqueId.Equals(now.UniqueId, StringComparison.OrdinalIgnoreCase) &&
         confirmed.SerialNumber.Equals(now.SerialNumber, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Before writing a toolkit, verify both the physical disk and its current drive letter.</summary>
+    public static bool IsConfirmedVolume(UsbDisk confirmed, IReadOnlyList<UsbDisk> disks, string letter,
+        string? systemDrive, string? applicationPath)
+    {
+        if (letter.Length != 1 || !char.IsAsciiLetter(letter[0]))
+        {
+            return false;
+        }
+
+        var owners = disks.Where(d => Holds(d, letter)).ToList();
+        return owners.Count == 1 && IsSameDisk(confirmed, owners[0]) &&
+            GetBlockReason(owners[0], disks, systemDrive, applicationPath) is null;
+    }
+
     /// <summary>Reads the JSON array the disk script prints.</summary>
     public static IReadOnlyList<UsbDisk> Parse(string json)
     {

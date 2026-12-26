@@ -6,7 +6,9 @@ Whole-device erase requires a unique disk identity, administrator rights, the di
 
 ## Known limits
 
-This development build has no physical erase certification. Use a separate backed-up test device for evaluation. A failed or interrupted erase can leave a disk without a usable volume. Preserve a verified backup before attempting a rebuild.
+- This development build is unsigned and has no physical erase certification.
+- A failed or interrupted erase can leave a disk without a usable volume.
+- Use a separate backed-up test device for evaluation. Preserve a verified backup before attempting a rebuild.
 
 ## Upgrading
 
