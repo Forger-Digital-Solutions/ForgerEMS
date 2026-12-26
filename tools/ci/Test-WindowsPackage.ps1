@@ -263,15 +263,15 @@ foreach ($pass in 1..2) {
     $order = @()
     $interruption = $null
     foreach ($i in 1..14) {
-        $before = $AE::FocusedElement
-        if ([Ci.Win32]::GetForegroundWindow() -ne [System.IntPtr]$window.Current.NativeWindowHandle -or $before.Current.ProcessId -ne $app.Id) {
+        $previousFocus = $AE::FocusedElement
+        if ([Ci.Win32]::GetForegroundWindow() -ne [System.IntPtr]$window.Current.NativeWindowHandle -or $previousFocus.Current.ProcessId -ne $app.Id) {
             $interruption = Get-FrontProcess
             break
         }
         [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
         $changed = Wait-For {
             $current = $AE::FocusedElement
-            if ($current.Current.ProcessId -ne $app.Id -or !$current.Equals($before)) { return $current }
+            if ($current.Current.ProcessId -ne $app.Id -or !$current.Equals($previousFocus)) { return $current }
             return $null
         } 4
         if (!$changed) { throw "Tab $i did not advance keyboard focus." }
