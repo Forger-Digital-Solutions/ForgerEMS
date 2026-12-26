@@ -61,20 +61,48 @@ public sealed class AppContextViewModel : ObservableObject
         private set => SetProperty(ref _driveError, value);
     }
 
+    private LinuxVolume? _toolkitVolume;
+
+    public LinuxVolume? ToolkitVolume => _toolkitVolume;
+
     public string ToolkitFolder
     {
         get => Services.Preferences.Current.ToolkitFolder;
         set
         {
+            var matched = Volumes.FirstOrDefault(v =>
+                !string.IsNullOrEmpty(v.MountPoint) &&
+                string.Equals(v.MountPoint, value, StringComparison.Ordinal));
             if (value == ToolkitFolder)
             {
+                if (_toolkitVolume is null && matched is not null)
+                {
+                    _toolkitVolume = matched;
+                }
+
                 return;
             }
 
+            _toolkitVolume = matched;
             SavePreferences(Services.Preferences.Current with { ToolkitFolder = value });
             OnPropertyChanged();
             ToolkitFolderChanged?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    public void SetToolkitVolume(LinuxVolume volume)
+    {
+        var mountPoint = volume.MountPoint ?? string.Empty;
+        _toolkitVolume = volume;
+        if (mountPoint == ToolkitFolder)
+        {
+            ToolkitFolderChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        SavePreferences(Services.Preferences.Current with { ToolkitFolder = mountPoint });
+        OnPropertyChanged(nameof(ToolkitFolder));
+        ToolkitFolderChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void SavePreferences(Preferences preferences)

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using ForgerEMS.Core.Rebuild;
 using ForgerEMS.Core.Toolkit;
 using ForgerEMS.Wpf.Services.Resources;
 using VentoyToolkitSetup.Wpf.Models;
@@ -165,8 +166,12 @@ public sealed class ToolkitTests
         var destination = Path.Combine(drive.Path, "ISO", "Tools", "tool.iso");
         Assert.Equal(honest, File.Exists(destination));
         Assert.Equal(honest, records.Find(drive.Path, item.Destination) is not null);
-        var leftovers = Directory.EnumerateFiles(drive.Path, "*", SearchOption.AllDirectories).Where(f => f != destination);
-        Assert.Empty(leftovers);
+        // The drive remembers what ForgerEMS put on it, and nothing else is left behind.
+        var ledger = OwnedFileLedger.Load(drive.Path);
+        Assert.Equal(honest, honest && ledger.Owns(item.Destination, new FileInfo(destination)));
+        Assert.Equal(honest, ledger.Paths.Count == 1);
+        var record = Path.Combine(drive.Path, "_forgerems", "metadata", "owned-files.json");
+        Assert.DoesNotContain(Directory.EnumerateFiles(drive.Path, "*", SearchOption.AllDirectories), f => f != destination && f != record);
     }
 
     [Fact]

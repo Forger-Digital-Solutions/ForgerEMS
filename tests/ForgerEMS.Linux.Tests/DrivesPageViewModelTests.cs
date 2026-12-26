@@ -107,4 +107,41 @@ public sealed class DrivesPageViewModelTests : IDisposable
         Assert.False(page.BenchmarkCommand.CanExecute(null));
         Assert.True(page.MountCommand.CanExecute(null));
     }
+
+    [Fact]
+    public async Task ToolkitPage_BlocksBuildAndRebuildWhenSelectedUsbDriveIsSwapped()
+    {
+        var mount = Directory.CreateDirectory(Path.Combine(_work, "usb-toolkit")).FullName;
+        var (context, drivesPage, drives) = CreatePage();
+        var original = new LinuxVolume("/dev/sdb1", "sdb", "sdb1", "TECHBENCH", "exfat", "AAAA-1111",
+            32_000_000_000, 16_000_000_000, mount, "usb", "SanDisk", "Extreme", true, false, false, false, "SN-ORIG");
+        drives.Volumes = new[] { original };
+        await context.RefreshDrivesAsync();
+        drivesPage.UseForToolkitCommand.Execute(null);
+
+        var toolkitPage = new ToolkitPage(context);
+        var buildTask = toolkitPage.BuildCommand.ExecuteAsync();
+        Assert.True(context.IsConfirmOpen);
+
+        // Swap to an identical-looking drive with different UUID/serial before confirming.
+        drives.Volumes = new[] { original with { Uuid = "BBBB-2222", Serial = "SN-OTHER" } };
+        context.ConfirmCommand.Execute(null);
+        await buildTask;
+
+        Assert.Empty(Directory.GetFileSystemEntries(mount));
+        Assert.Contains(context.Log.Entries, e => e.DisplayText.Contains("not the one that was selected", StringComparison.OrdinalIgnoreCase));
+
+        // Rebuild also refuses the swapped drive.
+        var rebuildTask = toolkitPage.RebuildCommand.ExecuteAsync();
+        for (var i = 0; i < 100 && !context.IsConfirmOpen; i++)
+        {
+            await Task.Delay(10);
+        }
+
+        Assert.True(context.IsConfirmOpen);
+        context.ConfirmCommand.Execute(null);
+        await rebuildTask;
+
+        Assert.Empty(Directory.GetFileSystemEntries(mount));
+    }
 }

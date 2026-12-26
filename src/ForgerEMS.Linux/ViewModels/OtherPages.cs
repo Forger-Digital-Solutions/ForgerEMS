@@ -144,6 +144,7 @@ public sealed class SettingsPage : PageViewModel
     private string _updateText = "Not checked yet.";
     private bool _updateAvailable;
     private string _releaseUrl = ReleasesUrl;
+    private string _supportBundleText = string.Empty;
 
     public SettingsPage(AppContextViewModel app)
         : base(app, "Settings", "Updates, stored data and legal documents.", "IconSliders")
@@ -152,6 +153,7 @@ public sealed class SettingsPage : PageViewModel
         OpenReleaseCommand = new AsyncCommand(() => app.OpenAsync(_releaseUrl), app.Report);
         OpenDataCommand = new AsyncCommand(() => OpenDirectoryAsync(app.Services.Paths.DataDirectory), app.Report);
         OpenLogsCommand = new AsyncCommand(() => OpenDirectoryAsync(app.Services.Paths.StateDirectory), app.Report);
+        ExportSupportBundleCommand = new AsyncCommand(ExportSupportBundleAsync, app.Report);
         DocumentCommand = new Command((object? name) => ShowDocument((string)name!));
     }
 
@@ -159,12 +161,27 @@ public sealed class SettingsPage : PageViewModel
     public AsyncCommand OpenReleaseCommand { get; }
     public AsyncCommand OpenDataCommand { get; }
     public AsyncCommand OpenLogsCommand { get; }
+    public AsyncCommand ExportSupportBundleCommand { get; }
     public Command DocumentCommand { get; }
 
     public string Version => AppReleaseInfo.DisplayVersion;
     public string ConfigPath => App.Services.Paths.ConfigDirectory;
     public string DataPath => App.Services.Paths.DataDirectory;
     public string LogPath => App.Services.Paths.LogFile;
+
+    public string SupportBundleText
+    {
+        get => _supportBundleText;
+        private set
+        {
+            if (SetProperty(ref _supportBundleText, value))
+            {
+                OnPropertyChanged(nameof(HasSupportBundleText));
+            }
+        }
+    }
+
+    public bool HasSupportBundleText => SupportBundleText.Length > 0;
 
     public bool CheckOnStart
     {
@@ -223,6 +240,20 @@ public sealed class SettingsPage : PageViewModel
                 ? "You are on the latest published version."
                 : "Could not check for updates. " + result.ErrorMessage;
         App.Log.Info(UpdateText);
+    }
+
+    private async Task ExportSupportBundleAsync()
+    {
+        var result = await Task.Run(() => SupportBundleExporter.Export(App.Services.Paths, App.Services.SystemInfo));
+        SupportBundleText = result.Message;
+        if (result.Succeeded)
+        {
+            App.Log.Success(result.Message);
+        }
+        else
+        {
+            App.Log.Error(result.Message);
+        }
     }
 
     private async Task OpenDirectoryAsync(string path)
