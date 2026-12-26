@@ -18,7 +18,8 @@ public sealed class DriveValidationTests
     private static UsbTargetInfo RemovableTarget(string root, long freeBytes = 2L * 1024 * 1024 * 1024) =>
         new()
         {
-            DriveLetter = "E:",
+            // A directory fixture is not a live E: volume. Keep its identity consistent with the other validators.
+            DriveLetter = root.TrimEnd('\\', ':') + ":",
             RootPath = root,
             Label = "TestUSB",
             FileSystem = "exFAT",

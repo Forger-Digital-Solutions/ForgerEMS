@@ -6,6 +6,24 @@ namespace ForgerEMS.Wpf.Tests;
 public sealed class UsbTargetInfoTests
 {
     [Theory]
+    [InlineData("K", "K:\\", "USB")]
+    [InlineData("Z", "Z:\\", "USB")]
+    [InlineData("J", "C:\\", "USB")]
+    [InlineData("J", "F:\\", "USB")]
+    [InlineData("J", "J:\\", "NVMe")]
+    [InlineData("J", "J:\\", "SATA")]
+    [InlineData("J", "J:\\", "RAID")]
+    [InlineData("J", "\\\\cloud\\share", "USB")]
+    public void PreferredClassificationCannotOverrideUnsafeStorage(string letter, string path, string bus)
+    {
+        var disk = new UsbTargetInfo { DriveLetter = letter, RootPath = path, BusType = bus,
+            IsPreferredUsbTarget = true, IsSelectable = true, IsLikelyUsb = true, IsLargeDataPartition = true,
+            TotalBytes = 32L << 30, FreeBytes = 16L << 30 };
+        Assert.NotNull(UsbTargetSafety.GetExecutionBlockReason(disk));
+        Assert.False(UsbTargetSafety.IsSafeForBenchmark(disk, out _));
+    }
+
+    [Theory]
     [InlineData(0, "0 B")]
     [InlineData(1024, "1 KB")]
     [InlineData(1536, "1.5 KB")]
@@ -189,8 +207,8 @@ public sealed class UsbTargetInfoTests
             IsLikelyUsb = true,
             IsRemovableMedia = false,
             IsSelectable = true,
-            IsSystemDrive = true,
-            IsBootDrive = true,
+            IsSystemDrive = false,
+            IsBootDrive = false,
             IsEfiSystemPartition = false,
             IsUndersizedPartition = false,
             HasVentoyCompanionEfiPartition = true,
@@ -205,8 +223,10 @@ public sealed class UsbTargetInfoTests
         Assert.True(string.IsNullOrWhiteSpace(benchReason));
     }
 
-    [Fact]
-    public void VentoyDataPartition_IsAllowedDespiteWeirdBootFlag_WhenOtherwiseSafe()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void VentoyPreferenceNeverOverridesLiveSystemFlags(bool system)
     {
         var target = new UsbTargetInfo
         {
@@ -220,8 +240,8 @@ public sealed class UsbTargetInfoTests
             IsLikelyUsb = true,
             IsRemovableMedia = false,
             IsSelectable = true,
-            IsSystemDrive = false,
-            IsBootDrive = true,
+            IsSystemDrive = system,
+            IsBootDrive = !system,
             IsEfiSystemPartition = false,
             IsUndersizedPartition = false,
             HasVentoyCompanionEfiPartition = true,
@@ -229,9 +249,10 @@ public sealed class UsbTargetInfoTests
             IsPreferredUsbTarget = true
         };
 
-        Assert.Null(UsbTargetSafety.GetExecutionBlockReason(target));
-        Assert.True(UsbTargetSafety.IsSafeForBenchmark(target, out var reason));
-        Assert.True(string.IsNullOrWhiteSpace(reason));
+        Assert.NotNull(UsbTargetSafety.GetExecutionBlockReason(target));
+        Assert.Equal("BLOCKED", target.SafetyStatusText);
+        Assert.False(UsbTargetSafety.IsSafeForBenchmark(target, out var reason));
+        Assert.False(string.IsNullOrWhiteSpace(reason));
     }
 
     [Fact]
