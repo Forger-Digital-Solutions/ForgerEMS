@@ -52,5 +52,6 @@ copying anything you find off the drive: the next run can delete it.
 **Not covered:** Ventoy installation is done by Ventoy's own program and erases
 the drive you choose there. No backup is made for you.
 
-Automated tests check these rules on Windows and Linux, on virtual drives. They
-have not been tried on a physical USB stick.
+Automated tests cover virtual drives on Windows and Linux. On Windows an isolated
+folder on a physical USB stick was used for limited setup, update, download and
+preservation checks. Full-device and Linux hardware validation remain open.

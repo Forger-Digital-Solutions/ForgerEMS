@@ -1876,12 +1876,12 @@ function Remove-DirectoryIfEmpty {
         return $false
     }
 
-    $children = @(Get-ChildItem -LiteralPath $Path -Force -ErrorAction SilentlyContinue)
+    $children = @(Get-ChildItem -LiteralPath $Path -Force -ErrorAction Stop)
     if ($children.Count -gt 0) {
         return $false
     }
 
-    return Remove-PathIfPresent -Path $Path -Description $Description -Recurse
+    return Remove-PathIfPresent -Path $Path -Description $Description
 }
 
 function Remove-LegacyGeneratedTree {
@@ -1896,8 +1896,19 @@ function Remove-LegacyGeneratedTree {
         return $false
     }
 
+    if ((Get-Item -LiteralPath $Path -Force -ErrorAction Stop).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        Write-Log "Retained legacy folder that is a link: $Path" "WARN"
+        return $false
+    }
+
+    $entries = @(Get-ChildItem -LiteralPath $Path -Recurse -Force -ErrorAction Stop)
+    if (@($entries | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count -gt 0) {
+        Write-Log "Retained legacy folder containing a link: $Path" "WARN"
+        return $false
+    }
+
     $unexpectedFiles = @(
-        Get-ChildItem -LiteralPath $Path -Recurse -File -Force -ErrorAction SilentlyContinue |
+        $entries | Where-Object { -not $_.PSIsContainer } |
         Where-Object { $_.Name -notin $AllowedFileNames }
     )
 
@@ -1907,7 +1918,7 @@ function Remove-LegacyGeneratedTree {
     }
 
     $unexpectedDirectories = @(
-        Get-ChildItem -LiteralPath $Path -Recurse -Directory -Force -ErrorAction SilentlyContinue |
+        $entries | Where-Object { $_.PSIsContainer } |
         Where-Object { $_.Name -notin $AllowedDirectoryNames }
     )
 

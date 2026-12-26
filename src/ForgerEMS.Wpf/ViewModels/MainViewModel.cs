@@ -82,7 +82,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly IElevatedScanTelemetryCache _elevatedScanTelemetryCache;
     private readonly IAutoIntelligenceOrchestrator _autoIntelligenceOrchestrator;
     private readonly IWslCommandExecutor _wslExecutor;
-    private readonly Dictionary<string, UsbBenchmarkResult> _benchmarkResultsByRoot = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, UsbBenchmarkResult> _benchmarkResultsByIdentity = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DriveValidationResult> _driveValidationResultsByRoot = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _benchmarksInProgress = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _usbBuilderActionGate = new(1, 1);
@@ -5618,10 +5618,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             : null;
     }
 
-    private UsbBenchmarkResult BuildAutomaticBenchmarkNeutralUiResult(string rootPath)
+    private UsbBenchmarkResult BuildAutomaticBenchmarkNeutralUiResult(UsbTargetInfo target)
     {
-        var key = GetBenchmarkCacheKey(rootPath);
-        if (_benchmarkResultsByRoot.TryGetValue(key, out var cached) && cached.Succeeded)
+        var key = BenchmarkIdentityKey(target);
+        if (_benchmarkResultsByIdentity.TryGetValue(key, out var cached) && cached.Succeeded)
         {
             return cached;
         }
@@ -6068,7 +6068,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                         "[INFO] Benchmark skipped: device still settling.",
                         LogSeverity.Info,
                         channel: LiveLogChannel.Diagnostics));
-                    outcome = BuildAutomaticBenchmarkNeutralUiResult(targetAtStartPath);
+                    outcome = BuildAutomaticBenchmarkNeutralUiResult(liveAfter);
                     ApplyBenchmarkResult(liveAfter, outcome);
                 }
                 else
@@ -6128,7 +6128,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                         "[INFO] Benchmark skipped: device still settling.",
                         LogSeverity.Info,
                         channel: LiveLogChannel.Diagnostics));
-                    outcome = BuildAutomaticBenchmarkNeutralUiResult(targetAtStartPath);
+                    outcome = BuildAutomaticBenchmarkNeutralUiResult(liveAfter);
                     ApplyBenchmarkResult(liveAfter, outcome);
                 }
                 else
@@ -10165,7 +10165,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // result.Details / AccuracyWarning for the operator to inspect, but does not become the user-
         // facing read number.
         if (result.IsReadCacheSuspected && result.Succeeded &&
-            _benchmarkResultsByRoot.TryGetValue(GetBenchmarkCacheKey(target.RootPath), out var prior) &&
+            _benchmarkResultsByIdentity.TryGetValue(BenchmarkIdentityKey(target), out var prior) &&
             prior.ShouldPersistSuccessfulHistory && prior.VerifiedReadMbps is { } priorRead && priorRead > 0)
         {
             var rawSampleNote = result.RawReadMbps is { } raw && raw > 0
@@ -10217,14 +10217,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 channel: LiveLogChannel.Diagnostics));
         }
 
-        if (result.ShouldPersistSuccessfulHistory)
+        var identityKey = BenchmarkIdentityKey(target);
+        if (result.ShouldPersistSuccessfulHistory && identityKey.Length > 0)
         {
-            _benchmarkResultsByRoot[GetBenchmarkCacheKey(target.RootPath)] = result;
+            _benchmarkResultsByIdentity[identityKey] = result;
             SaveBenchmarkCache();
 
             if (result.WriteSpeedMBps > 0)
             {
-                var intel = UsbBenchmarkProfileSync.FromServiceResult(result);
+                var intel = UsbBenchmarkProfileSync.FromServiceResult(result, UsbIdentityHasher.Sha256Hex(target.VolumeSerialNumber));
                 if (intel is not null)
                 {
                     var profile = _usbMachineProfileStore.LoadOrCreate();
@@ -10393,7 +10394,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private UsbTargetInfo ApplyCachedBenchmarkResult(UsbTargetInfo target)
     {
-        return _benchmarkResultsByRoot.TryGetValue(GetBenchmarkCacheKey(target.RootPath), out var result)
+        return _benchmarkResultsByIdentity.TryGetValue(BenchmarkIdentityKey(target), out var result)
             ? WithBenchmarkResult(target, result)
             : target;
     }
@@ -10438,6 +10439,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         };
     }
 
+    // Drive letters are reusable. Cache only identified volumes and never persist raw serials.
+    internal static string BenchmarkIdentityKey(UsbTargetInfo target)
+    {
+        if (string.IsNullOrWhiteSpace(target.VolumeSerialNumber))
+        {
+            return string.Empty;
+        }
+
+        var identity = JsonSerializer.Serialize(new[]
+        {
+            target.VolumeSerialNumber.Trim().ToUpperInvariant(),
+            target.DeviceSerialNumber.Trim().ToUpperInvariant(),
+            target.TotalBytes.ToString(CultureInfo.InvariantCulture)
+        });
+        return "usb-v2:" + UsbIdentityHasher.Sha256Hex(identity);
+    }
+
     private static string GetBenchmarkCacheKey(string rootPath)
     {
         return string.IsNullOrWhiteSpace(rootPath)
@@ -10462,11 +10480,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             foreach (var pair in cached)
             {
-                if (!string.IsNullOrWhiteSpace(pair.Key) &&
+                if (pair.Key.StartsWith("usb-v2:", StringComparison.Ordinal) &&
                     pair.Value.LastTestedAt.HasValue &&
                     DateTimeOffset.Now - pair.Value.LastTestedAt.Value < TimeSpan.FromDays(14))
                 {
-                    _benchmarkResultsByRoot[pair.Key] = pair.Value;
+                    _benchmarkResultsByIdentity[pair.Key] = pair.Value;
                 }
             }
         }
@@ -10480,7 +10498,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         try
         {
-            var stableResults = _benchmarkResultsByRoot
+            var stableResults = _benchmarkResultsByIdentity
                 .Where(pair => pair.Value.ShouldPersistSuccessfulHistory &&
                                pair.Value.LastTestedAt.HasValue)
                 .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);

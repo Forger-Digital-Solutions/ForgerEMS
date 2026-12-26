@@ -212,7 +212,8 @@ public sealed class UsbGuidedMappingWorkflow
 
         var letter = UsbPortLabelResolver.NormalizeDriveLetter(afterMatch.DriveLetter);
         if (!string.IsNullOrWhiteSpace(letter) &&
-            profile.UnverifiedBenchmarkByDriveLetter.TryGetValue(letter, out var unverifiedBenchmark))
+            profile.UnverifiedBenchmarkByDriveLetter.TryGetValue(letter, out var unverifiedBenchmark) &&
+            unverifiedBenchmark.MatchesVolume(afterMatch.VolumeIdentityHash))
         {
             rec.LastBenchmark = UsbPortLabelResolver.WithPortAttachment(
                 unverifiedBenchmark,

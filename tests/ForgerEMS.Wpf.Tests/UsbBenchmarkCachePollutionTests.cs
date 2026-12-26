@@ -13,6 +13,35 @@ namespace ForgerEMS.Wpf.Tests;
 public sealed class UsbBenchmarkCachePollutionTests
 {
     [Fact]
+    public void CacheSeparatesReusedDriveLettersAndRejectsUnknownVolumes()
+    {
+        static string Key(string volume, string device) =>
+            VentoyToolkitSetup.Wpf.ViewModels.MainViewModel.BenchmarkIdentityKey(new UsbTargetInfo
+            {
+                RootPath = @"J:\", VolumeSerialNumber = volume, DeviceSerialNumber = device, TotalBytes = 1024
+            });
+
+        Assert.NotEqual(Key("AAA", "disk1"), Key("BBB", "disk1"));
+        Assert.NotEqual(Key("AAA", "disk1"), Key("AAA", "disk2"));
+        Assert.Equal(Key("AAA", "disk1"), Key("aaa", "DISK1"));
+        Assert.Empty(Key("", "disk1"));
+        Assert.DoesNotContain("disk1", Key("AAA", "disk1"));
+    }
+
+    [Fact]
+    public void CachedIntelligenceRejectsUnidentifiedAndReplacementVolumes()
+    {
+        var reading = new VentoyToolkitSetup.Wpf.Services.Intelligence.UsbIntelligenceBenchmarkResult
+        {
+            VolumeIdentityHash = "volume-A"
+        };
+        Assert.True(reading.MatchesVolume("volume-A"));
+        Assert.False(reading.MatchesVolume("volume-B"));
+        Assert.False(reading.MatchesVolume(""));
+        Assert.False(new VentoyToolkitSetup.Wpf.Services.Intelligence.UsbIntelligenceBenchmarkResult().MatchesVolume(""));
+    }
+
+    [Fact]
     public void CacheSuspectedResult_DoesNotPersistToHistory()
     {
         var cached = new UsbBenchmarkResult

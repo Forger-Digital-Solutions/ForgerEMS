@@ -6,7 +6,7 @@ namespace VentoyToolkitSetup.Wpf.Services.Intelligence;
 /// <summary>Maps UI/benchmark service results into Intelligence persistence models.</summary>
 public static class UsbBenchmarkProfileSync
 {
-    public static UsbIntelligenceBenchmarkResult? FromServiceResult(UsbBenchmarkResult result)
+    public static UsbIntelligenceBenchmarkResult? FromServiceResult(UsbBenchmarkResult result, string volumeIdentityHash = "")
     {
         if (!result.Succeeded)
         {
@@ -32,6 +32,7 @@ public static class UsbBenchmarkProfileSync
 
             return new UsbIntelligenceBenchmarkResult
             {
+                VolumeIdentityHash = volumeIdentityHash,
                 Succeeded = true,
                 EndKind = UsbNativeBenchmarkEndKind.Success,
                 WriteSpeedMBps = result.WriteSpeedMBps,

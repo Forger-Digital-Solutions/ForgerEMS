@@ -286,6 +286,7 @@ public static class UsbPortLabelResolver
     {
         return new UsbIntelligenceBenchmarkResult
         {
+            VolumeIdentityHash = source.VolumeIdentityHash,
             Succeeded = source.Succeeded,
             EndKind = source.EndKind,
             WriteSpeedMBps = source.WriteSpeedMBps,
