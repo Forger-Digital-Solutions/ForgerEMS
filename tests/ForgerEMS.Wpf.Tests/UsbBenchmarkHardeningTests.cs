@@ -77,6 +77,30 @@ public sealed class UsbBenchmarkHardeningTests
         return vm;
     }
 
+    [Fact]
+    public void AutomaticWritesRequireOptInForEachSelection()
+    {
+        var service = new CapturingBenchmarkService();
+        using var vm = BuildBenchmarkViewModel(service, new UsbTargetInfo { RootPath = @"J:\" });
+        Assert.False(vm.AutomaticUsbBenchmarkEnabled);
+        vm.AutomaticUsbBenchmarkEnabled = true;
+        Assert.True(vm.AutomaticUsbBenchmarkEnabled);
+        vm.SelectedUsbTarget = new UsbTargetInfo { RootPath = @"J:\", VolumeSerialNumber = "different" };
+        Assert.False(vm.AutomaticUsbBenchmarkEnabled);
+        vm.SelectedUsbTarget = null;
+        vm.AutomaticUsbBenchmarkEnabled = true;
+        Assert.False(vm.AutomaticUsbBenchmarkEnabled);
+        Assert.Equal(0, service.StartedCount);
+    }
+
+    [Theory]
+    [InlineData(null, @"J:\", false)]
+    [InlineData(@"J:\", "", false)]
+    [InlineData(@"J:\", @"J:\removed", false)]
+    [InlineData(@"J:\", @"j:\", true)]
+    public void HealthReportRequiresMatchingSelection(string? selected, string? report, bool expected) =>
+        Assert.Equal(expected, MainViewModel.HealthReportMatches(selected, report));
+
     private sealed class StaticUsbDetectionService(UsbTargetInfo target) : IUsbDetectionService
     {
         public Task<UsbDetectionResult> GetUsbTargetsAsync(CancellationToken cancellationToken = default) =>

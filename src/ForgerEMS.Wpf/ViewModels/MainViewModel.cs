@@ -1210,6 +1210,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return;
             }
 
+            // A new selection never inherits permission to write a benchmark probe.
+            AutomaticUsbBenchmarkEnabled = false;
             var newRoot = value?.RootPath;
             if (!UsbRootPathsEqual(priorRoot, newRoot))
             {
@@ -3332,10 +3334,39 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _autoUsbBenchmarkDebounceCts = null;
     }
 
+    private bool _automaticUsbBenchmarkEnabled;
+
+    public bool AutomaticUsbBenchmarkEnabled
+    {
+        get => _automaticUsbBenchmarkEnabled;
+        set
+        {
+            if (!SetProperty(ref _automaticUsbBenchmarkEnabled, value && SelectedUsbTarget is not null))
+            {
+                return;
+            }
+
+            if (_automaticUsbBenchmarkEnabled)
+            {
+                ScheduleAutomaticUsbBenchmark();
+            }
+            else
+            {
+                CancelScheduledAutomaticUsbBenchmark();
+                CancelAutoUsbBenchmarkCtsOnly();
+            }
+        }
+    }
+
     private void ScheduleAutomaticUsbBenchmark()
     {
         var scheduledPath = SelectedUsbTarget?.RootPath;
         CancelScheduledAutomaticUsbBenchmark();
+        if (!AutomaticUsbBenchmarkEnabled || string.IsNullOrWhiteSpace(scheduledPath))
+        {
+            return;
+        }
+
         _autoUsbBenchmarkDebounceCts = new CancellationTokenSource();
         var token = _autoUsbBenchmarkDebounceCts.Token;
         _ = Task.Run(
@@ -5832,6 +5863,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     private async Task<UsbBenchmarkResult?> AutoBenchmarkSelectedUsbSafeAsync(bool isAutomatic = true)
     {
+        if (isAutomatic && !AutomaticUsbBenchmarkEnabled)
+        {
+            return null;
+        }
+
         if (!isAutomatic)
         {
             CancelScheduledAutomaticUsbBenchmark();
@@ -6579,6 +6615,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    internal static bool HealthReportMatches(string? selection, string? report) =>
+        !string.IsNullOrWhiteSpace(selection) && !string.IsNullOrWhiteSpace(report) &&
+        UsbRootPathsEqual(selection, report);
+
     private void LoadToolkitHealthReport()
     {
         var reportPath = Path.Combine(GetRuntimeReportsDirectory(), "toolkit-health-latest.json");
@@ -6586,6 +6626,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             _toolkitHealthAlignedWithSelection = false;
             ResetToolkitLinkVerificationUi();
+            ToolkitHealthVerdictText = "Health Verdict: not scanned";
             ToolkitReportPathText = @"Report: not found at Runtime\reports\toolkit-health-latest.json";
             ToolkitReadinessScoreText = "Toolkit readiness: Unknown / Limited Data (0/100)";
             ToolkitReadinessStrengthsText = "Top strengths: unavailable until toolkit report is generated.";
@@ -6603,18 +6644,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var root = document.RootElement;
             var reportTargetRoot = GetJsonString(root, "targetRoot", string.Empty);
             var selectedRoot = SelectedUsbTarget?.RootPath ?? string.Empty;
-            _toolkitHealthAlignedWithSelection =
-                string.IsNullOrWhiteSpace(selectedRoot) ||
-                string.IsNullOrWhiteSpace(reportTargetRoot) ||
-                UsbRootPathsEqual(selectedRoot, reportTargetRoot);
-            if (!string.IsNullOrWhiteSpace(selectedRoot) &&
-                !string.IsNullOrWhiteSpace(reportTargetRoot) &&
-                !UsbRootPathsEqual(selectedRoot, reportTargetRoot))
+            _toolkitHealthAlignedWithSelection = HealthReportMatches(selectedRoot, reportTargetRoot);
+            if (!_toolkitHealthAlignedWithSelection)
             {
-                _toolkitHealthAlignedWithSelection = false;
                 ResetToolkitLinkVerificationUi();
                 ToolkitStatusText = "Needs refresh";
-                ToolkitHealthVerdictText = $"Toolkit report was cached for {reportTargetRoot}. Click Refresh Health for {selectedRoot}.";
+                ToolkitHealthVerdictText = string.IsNullOrWhiteSpace(selectedRoot)
+                    ? "Select a USB drive to check toolkit health."
+                    : "No matching scan. Click Refresh Health for the selected drive.";
                 ToolkitReportPathText = $"Report: stale for selected target ({reportPath})";
                 ToolkitReadinessScoreText = "Toolkit readiness: Unknown / Limited Data (0/100)";
                 ToolkitReadinessStrengthsText = "Top strengths: stale report for selected target.";
@@ -6825,6 +6862,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _toolkitHealthAlignedWithSelection = false;
             ResetToolkitLinkVerificationUi();
             ToolkitStatusText = "Needs attention";
+            ToolkitHealthVerdictText = "Health Verdict: report unreadable";
             ToolkitReportPathText = $"Report needs attention (parse error): {message}";
             ToolkitReadinessScoreText = "Toolkit readiness: Unknown / Limited Data (0/100)";
             ToolkitReadinessStrengthsText = "Top strengths: unavailable (parse error).";

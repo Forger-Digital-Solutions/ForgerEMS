@@ -1,5 +1,12 @@
 # ForgerEMS — Current Engineering & Launch Handoff
 
+## Follow-up to PR #13, 2026-12-26 UTC
+
+- The original WPF build selected D: during QA. A new 44 MiB temporary benchmark file appeared there during the session. We left both the new probe and the older one untouched. No erase or format was performed.
+- The previous commit 5140456 prevented automatic selection with multiple targets. The follow-up requires explicit consent per selection for automatic test writes, cancels scheduled probes on revocation and rejects unmatched cached health reports. Manual tests remain available.
+- Release configuration passed 1,808 Windows tests with two skips. Repeat the native multi-device test with this commit and confirm no automatic write before opt-in. Rebuild the validation set after CI. The older packages do not include these fixes.
+- Isolated J: backend setup (layout only), shortcut update and verification preserved six sentinels. Do not infer full installation, capacity, or rebuild certification.
+
 ## Windows validation update, 2026-12-25 UTC
 
 Branch `codex/ems-release-validation-1225` builds on #11 (`6a5872d`).
