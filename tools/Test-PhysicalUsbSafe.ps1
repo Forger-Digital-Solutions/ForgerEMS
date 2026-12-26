@@ -52,6 +52,9 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+if ($RunWriteTests -and -not $PSBoundParameters.ContainsKey('DriveLetter')) {
+    throw 'Specify the confirmed disposable drive explicitly. No default write target.'
+}
 $letter = $DriveLetter.ToUpperInvariant()
 $rootPath = "${letter}:\"
 if ([string]::IsNullOrWhiteSpace($OutputDir)) {
@@ -90,8 +93,8 @@ function Get-UsbIdentitySnapshot {
     param([string]$TargetLetter)
 
     $sysDriveLetter = ($env:SystemDrive -replace '[:\\]', '').ToUpperInvariant()
-    if ($TargetLetter -eq $sysDriveLetter) {
-        throw "SAFETY BLOCK: ${TargetLetter}: is the Windows SystemDrive ($env:SystemDrive). Refusing immediately."
+    if ($TargetLetter -in 'C','K','Z' -or $TargetLetter -eq $sysDriveLetter) {
+        throw "SAFETY BLOCK: ${TargetLetter}: is reserved or the Windows SystemDrive ($env:SystemDrive). Refusing immediately."
     }
 
     $volume = Get-Volume -DriveLetter $TargetLetter -ErrorAction Stop
@@ -137,6 +140,14 @@ function Get-UsbIdentitySnapshot {
     $volumeLabel = [string]$volume.FileSystemLabel
 
     $blockReasons = New-Object System.Collections.Generic.List[string]
+    $id = ([string]$disk.UniqueId).Trim()
+    if (-not $id -or @(Get-Disk -ErrorAction Stop | Where-Object { ([string]$_.UniqueId).Trim() -eq $id }).Count -ne 1) {
+        $blockReasons.Add('Missing or duplicated physical disk identity')
+    }
+    if (@($allPartitionsOnDisk | Where-Object {
+        $_.DriveLetter -in 'C','K','Z' -or $_.MbrType -in 39,239 -or $_.Type -match 'Recovery|System' -or
+        ([string]$_.GptType).Trim('{}') -in 'de94bba4-06d1-4d40-a16a-bfd50179d6ac','c12a7328-f81f-11d2-ba4b-00a0c93ec93b'
+    }).Count -gt 0) { $blockReasons.Add('Protected sibling partition') }
     if ($disk.IsSystem) { $blockReasons.Add('Physical disk is marked IsSystem') }
     if ($disk.IsBoot) { $blockReasons.Add('Physical disk is marked IsBoot') }
     if ($hasSystemOrBootPartition) { $blockReasons.Add('Physical disk contains a System or Boot partition') }
@@ -198,7 +209,7 @@ function Assert-SamePhysicalUsb {
         $Baseline.serialNumber -ne $Current.serialNumber -or
         $Baseline.diskSizeBytes -ne $Current.diskSizeBytes -or
         $Baseline.volumeLabel -ne $Current.volumeLabel) {
-        throw "DRIVE SWAP DETECTED on $($Baseline.driveLetter):! Expected Disk #$($Baseline.diskNumber) ($($Baseline.friendlyName), Serial '$($Baseline.serialNumber)', Label '$($Baseline.volumeLabel)') but found Disk #$($Current.diskNumber) ($($Current.friendlyName), Serial '$($Current.serialNumber)', Label '$($Current.volumeLabel)'). Aborting immediately."
+        throw "DRIVE SWAP DETECTED on $($Baseline.driveLetter):! Expected Disk #$($Baseline.diskNumber) ($($Baseline.friendlyName), original identity) but found Disk #$($Current.diskNumber) ($($Current.friendlyName), changed identity). Aborting immediately."
     }
 }
 
