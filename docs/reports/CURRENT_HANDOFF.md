@@ -1,5 +1,56 @@
 # ForgerEMS — Current Engineering & Launch Handoff
 
+## Integrated review · 26 December 2026 UTC
+
+This section supersedes the earlier branch, version and artifact references below.
+The previous review covered two development drafts. At that review the public download was
+[v1.3.0-preview.1](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.0-preview.1).
+
+- [Safety PR 15](https://github.com/Forger-Digital-Solutions/ForgerEMS/pull/15) on
+  codex/ems-131-provenance at f2830349114c29c1b7ce1aba011d65550d692ace
+  integrates the safety stack 13 → 11 → 9 → 7 into a single review against main.
+  [Run 51905563338](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51905563338)
+  built merge 6f8e42b74b767cc48a9f36a04272ef514353acf7. The unsigned v1.3.1
+  candidate is artifact 17895218524, archive SHA-256
+  7829cfd81436e8b003d84db14f35a0a51a281841435d37bc30349ec6d371fd0b.
+- [Rebuild PR 14](https://github.com/Forger-Digital-Solutions/ForgerEMS/pull/14) on
+  codex/rebuild-benchmark-consent at ef2654bbe41121ec34de7507b8050b514f95e6e0
+  follows 12 → 10 → 8 → 7 and uses VERSION 1.4.0. [Run 51905601114](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51905601114)
+  built merge 8afd7f7049184ab8929a7b8bc6d2e14d74bc7441. The unsigned development
+  artifact is 17896571469, archive SHA-256
+  9e7f87e37d82234624750c8d2c108416ec0a8562a60ff3928eafc6c7140e6790.
+  The first Windows Arm job recorded nine unexpected focus stops. Its rerun
+  passed with the same criteria. Keep the intermittent focus issue under review.
+
+Both sets passed independent archive and file checks, including GitHub attestation
+verification for all ten subjects with the exact source merge, workflow and PR ref.
+The older 404 concerned ordinary package jobs with no attestation step. Run
+[the release verification procedure](../production/STABLE_RELEASE.md) with the
+appropriate source ref for each build. Attestations establish provenance.
+The Windows binaries remain unsigned.
+
+Windows passed 1,810 safety and 1,829 rebuild tests, with two small-volume
+skips per suite. Linux safety passed 164 with five skips. Hosted installer
+and upgrade checks passed. The final v1.3.1 ZIP passed the built-in self-test
+on Windows 11 x64 with isolated settings. The full desktop installer lifecycle
+remains open on a separate x64 machine.
+
+The USB selector and its items now expose readable names. Automatic benchmarks
+require selection-specific consent. Cached speeds now follow identified volumes.
+Cleanup stops on incomplete scans and retains linked folders. The rebuild
+dialog locks choices during operations, resets confirmation when the method
+changes, and checks the disk owning the new volume before toolkit setup.
+
+Physical Windows USB evidence covers limited setup and update, file preservation,
+isolated health reports and official Rufus and TestDisk download verification.
+A controlled interruption recovered on retry and cancellation removed partial data.
+Earlier toolkit-only rebuild evidence used a development core. See the
+[physical checklist](../production/PHYSICAL_USB_TEST.md) for remaining rows.
+Linux physical USB, full capacity, boot, idle reconnect, all screen readers
+and the remaining Windows scaling checks require further testing. Obtain
+separate authorization before destructive operations. Keep stable publication
+on hold pending certification and explicit owner approval for unsigned release.
+
 ## Follow-up to PR #13, 2026-12-26 UTC
 
 - The original WPF build selected D: during QA. A new 44 MiB temporary benchmark file appeared there during the session. We left both the new probe and the older one untouched. No erase or format was performed.

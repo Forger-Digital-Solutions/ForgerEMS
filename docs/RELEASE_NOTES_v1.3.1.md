@@ -3,7 +3,10 @@
 Safety fixes for Windows and Linux: earlier versions could delete or overwrite
 files on a USB drive, and could not detect a fake-capacity drive.
 
-## USB identity and cleanup
+## Installer and USB identity
+
+The Windows installer updates individual packaged files and preserves unrelated
+documents in the installation directories during an upgrade.
 
 Automatic benchmarks require consent for each selection. Saved speeds follow the
 identified disk and volume. Older letter-only measurements are ignored. Legacy
@@ -66,9 +69,10 @@ Setup USB and Update Toolkit. See
   ZIP download works, and the installer is on the release page.
 - Physical Windows USB testing covered isolated toolkit operations. Full capacity,
   boot testing and physical Linux USB operation still need validation.
-- The Windows package is tested on Windows Server 2022 and 2025 and on Windows 11
-  on Arm, not on an x64 Windows 10 or 11 desktop.
-- Screen-reader programs have not been run.
+- Windows installer tests run on hosted Windows Server and Windows 11 Arm systems.
+  The portable app was tested on Windows 11 x64. Full desktop installer
+  certification remains open.
+- Screen-reader speech and additional display scaling remain unverified.
 - The Linux app has no Ventoy installation, port mapping, support bundles or
   Dr. Forge.
 
