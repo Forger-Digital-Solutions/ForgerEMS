@@ -89,6 +89,8 @@ public sealed record UpdateCheckResult
     public bool ZipArchQualified { get; init; }
 
     /// <summary>True when the selected installer filename carries the target-architecture token.</summary>
+    public bool InstallerDeclaredUnsigned { get; init; }
+
     public bool InstallerArchQualified { get; init; }
 
     /// <summary>Target runtime architecture the check selected assets for (e.g. win-x64).</summary>

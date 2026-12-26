@@ -12975,6 +12975,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var dlg = new SaveFileDialog
             {
                 Filter = "ZIP archive (*.zip)|*.zip",
+                OverwritePrompt = false, // Exporter refuses existing files.
                 FileName = $"ForgerEMS-support-bundle-{DateTime.UtcNow:yyyyMMdd-HHmmss}.zip"
             };
 

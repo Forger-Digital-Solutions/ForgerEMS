@@ -10,6 +10,22 @@ public sealed class UpdateCheckUiPresenterTests
     private const string Installed = "1.1.4";
 
     [Fact]
+    public void UnsignedInstallerUsesManualReleasePage()
+    {
+        var state = UpdateCheckUiPresenter.Map(new UpdateCheckResult
+        {
+            Succeeded = true, Outcome = UpdateCheckOutcome.UpdateAvailable, UpdateAvailable = true,
+            LatestVersionLabel = "1.3.1-preview.2", InstallerDeclaredUnsigned = true,
+            InstallerDownloadUrl = "https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/download/v1.3.1-preview.2/setup.exe",
+            ExpectedInstallerSha256 = new string('c', 64),
+            ReleaseNotesUrl = "https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.1-preview.2"
+        }, true, Installed);
+        Assert.Equal(Visibility.Collapsed, state.AdvancedInstallerDownloadVisibility);
+        Assert.Equal(Visibility.Visible, state.ReleaseNotesVisibility);
+        Assert.Contains("signature", state.BannerDetail);
+    }
+
+    [Fact]
     public void AlreadyLatest_QuietBanner_AndStatus()
     {
         var result = new UpdateCheckResult

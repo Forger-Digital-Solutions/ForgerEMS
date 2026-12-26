@@ -157,7 +157,7 @@ public static class UpdateCheckUiPresenter
             ? result.RecommendedZipDownloadUrl!
             : string.Empty;
 
-        var advancedExe = result.HasActionableInstaller
+        var advancedExe = !result.InstallerDeclaredUnsigned && result.HasActionableInstaller
             && !string.IsNullOrWhiteSpace(result.ExpectedInstallerSha256)
             ? result.InstallerDownloadUrl ?? string.Empty
             : string.Empty;
@@ -179,7 +179,11 @@ public static class UpdateCheckUiPresenter
             extras.Add($"Recommended download (ZIP): {result.RecommendedZipAssetName}");
         }
 
-        if (!string.IsNullOrWhiteSpace(advancedExe) && !string.IsNullOrWhiteSpace(result.InstallerAssetName))
+        if (result.InstallerDeclaredUnsigned && result.HasActionableInstaller)
+        {
+            extras.Add("This installer has no verified signing declaration. In-app installer downloads require a trusted publisher signature. Open GitHub Release for manual downloads and compare the SHA-256 before use.");
+        }
+        else if (!string.IsNullOrWhiteSpace(advancedExe) && !string.IsNullOrWhiteSpace(result.InstallerAssetName))
         {
             extras.Add($"Advanced — direct installer (EXE, SmartScreen may be stricter): {result.InstallerAssetName}");
         }
