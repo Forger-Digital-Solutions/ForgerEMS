@@ -3,6 +3,12 @@
 Safety fixes for Windows and Linux: earlier versions could delete or overwrite
 files on a USB drive, and could not detect a fake-capacity drive.
 
+## USB identity and cleanup
+
+Automatic benchmarks require consent for each selection. Saved speeds follow the
+identified disk and volume. Older letter-only measurements are ignored. Legacy
+folder cleanup stops on incomplete enumeration and retains linked folders.
+
 ## Your files on the drive are now left alone
 
 `v1.3.0-preview.1`, `v1.2.4-preview.1` and `v1.2.3-preview.1` could delete or overwrite files during
