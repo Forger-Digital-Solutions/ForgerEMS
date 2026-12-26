@@ -36,6 +36,36 @@ public sealed class ToolkitRebuildTests : IDisposable
     };
 
     [Fact]
+    public void SameSizeReplacementWithOriginalTimestampIsPreserved()
+    {
+        const string name = "Tools/tool.zip";
+        Put(name, "official tool");
+        Record(name);
+        var stamp = File.GetLastWriteTimeUtc(At(name));
+        var plan = ToolkitRebuild.Plan(_drive, Manifest, true);
+        Put(name, "edited by me!");
+        File.SetLastWriteTimeUtc(At(name), stamp);
+        Assert.Single(ToolkitRebuild.Apply(_drive, plan).Failed);
+        Assert.Equal("edited by me!", File.ReadAllText(At(name)));
+    }
+
+    [Fact]
+    public void CannotReplayPreviewOnAnotherFolderOrConstructOne()
+    {
+        const string name = "Tools/tool.zip";
+        Put(name, "official tool");
+        Record(name);
+        var plan = ToolkitRebuild.Plan(_drive, Manifest, true);
+        Assert.Single(plan.Items);
+        Put("other/" + name, "official tool");
+        File.SetLastWriteTimeUtc(At("other/" + name), File.GetLastWriteTimeUtc(At(name)));
+        Assert.True(ToolkitRebuild.Apply(At("other"), plan).DriveLost);
+        Assert.True(ToolkitRebuild.Apply(_drive, new RebuildPlan(plan.Items, plan.Problems)).DriveLost);
+        Assert.True(File.Exists(At("other/" + name)));
+        Assert.True(File.Exists(At(name)));
+    }
+
+    [Fact]
     public void ARecordWrittenByTheWindowsUpdater_IsUnderstood()
     {
         // Output of Add-ForgerOwnedFile in backend/ForgerEMS.Runtime.ps1 for a file holding "official".

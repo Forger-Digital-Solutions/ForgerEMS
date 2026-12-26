@@ -409,9 +409,14 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
         }
 
         var expected = App.ToolkitVolume;
-        if (expected is null || !string.Equals(expected.MountPoint, root, StringComparison.Ordinal))
+        if (expected is null)
         {
-            return true;
+            return Folder == root;
+        }
+        if (expected.MountPoint != root || Folder != root)
+        {
+            App.Log.Error("The selected folder changed. Select the drive again.");
+            return false;
         }
 
         var scan = await App.Services.Drives.ScanAsync(cancellationToken);
@@ -433,7 +438,6 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
         if (reason is not null ||
             !string.Equals(live.DevicePath, expected.DevicePath, StringComparison.Ordinal) ||
             (!string.IsNullOrWhiteSpace(expected.Serial) &&
-             !string.IsNullOrWhiteSpace(live.Serial) &&
              !string.Equals(live.Serial, expected.Serial, StringComparison.OrdinalIgnoreCase)))
         {
             App.Log.Error($"The USB drive mounted at {root} is not the one that was selected. Refresh the drive list and select it again.");
@@ -507,6 +511,7 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
         }
 
         var categories = SelectedCategories;
+        var selectedVolume = App.ToolkitVolume;
         var includeDownloads = IncludeDownloadsInRebuild;
         var manifest = App.Services.Manifest!;
         var plan = await Task.Run(() => ToolkitRebuild.Plan(root, manifest, includeDownloads));
@@ -536,6 +541,12 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
                 return;
             }
 
+            if (Folder != root || !ReferenceEquals(selectedVolume, App.ToolkitVolume))
+            {
+                App.Log.Error("Selection changed. Preview the rebuild again.");
+                return;
+            }
+
             var removal = await Task.Run(() => ToolkitRebuild.Apply(root, plan, operation.Token));
             foreach (var problem in plan.Problems.Concat(removal.Failed))
             {
@@ -545,6 +556,18 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
             if (removal.DriveLost)
             {
                 App.Log.Error("The drive was disconnected. Reconnect it and run the rebuild again.");
+                return;
+            }
+
+            if (removal.Failed.Count != 0 || !await VerifyTargetReadyForWriteAsync(root, operation.Token))
+            {
+                App.Log.Error("Rebuild stopped before setup. Review the drive and preview again.");
+                return;
+            }
+
+            if (Folder != root || !ReferenceEquals(selectedVolume, App.ToolkitVolume))
+            {
+                App.Log.Error("Selection changed. Preview the rebuild again.");
                 return;
             }
 

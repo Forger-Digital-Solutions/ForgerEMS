@@ -68,7 +68,8 @@ public sealed class FullRebuildViewModelTests
             DuringConfirmation?.Invoke();
             return ConfirmAnswer;
         }
-        public bool VerifyTargetUnchanged(string root) => TargetUnchanged;
+        public bool DisconnectAfterRemoval;
+        public bool VerifyTargetUnchanged(string root) => TargetUnchanged && (!DisconnectAfterRemoval || Log.Count == 0);
         public void RestartAsAdministrator() => Log.Add("restart");
     }
 
@@ -83,6 +84,17 @@ public sealed class FullRebuildViewModelTests
     {
         model.SelectedDisk = model.Disks.Single(row => row.Disk.Number == number);
         model.ConfirmationText = typed ?? $"ERASE DISK {number}";
+    }
+
+    [Fact]
+    public void DriveChangeAfterRemovalStopsSetup()
+    {
+        var fake = new Fake { DisconnectAfterRemoval = true };
+        var model = new FullRebuildViewModel(fake, @"E:\", "STICK") { IsToolkitMode = true };
+        model.PreviewCommand.Execute(null);
+        model.RebuildCommand.Execute(null);
+        Assert.Single(fake.Log);
+        Assert.Contains("disconnected", model.Status);
     }
 
     [Fact]

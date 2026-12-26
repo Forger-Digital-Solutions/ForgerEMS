@@ -114,8 +114,9 @@ public sealed partial class MainViewModel
         }
 
         public bool VerifyTargetUnchanged(string root) =>
-            rebuildTarget is null ||
-            !rebuildTarget.RootPath.Equals(root, StringComparison.OrdinalIgnoreCase) ||
+            rebuildTarget is not null &&
+            rebuildTarget.RootPath.Equals(root, StringComparison.OrdinalIgnoreCase) &&
+            UsbTargetSafety.GetExecutionBlockReason(rebuildTarget) is null &&
             app.IsStillTheListedDrive("Rebuild toolkit", rebuildTarget);
 
         public async Task<EraseOutcome> LaunchVentoyAsync()

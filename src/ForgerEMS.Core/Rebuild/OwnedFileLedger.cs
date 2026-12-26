@@ -114,7 +114,9 @@ public sealed class OwnedFileLedger
 
     private static string Normalize(string relative) => relative.Replace('\\', '/').Trim('/');
 
-    private static string Hash(string path)
+    internal string RecordedDigest(string relative) => _files[Normalize(relative)].Sha256;
+
+    internal static string Hash(string path)
     {
         using var stream = File.OpenRead(path);
         return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();

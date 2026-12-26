@@ -11,10 +11,16 @@ namespace ForgerEMS.Core.Rebuild;
 /// <summary>A file ForgerEMS can show it wrote, and why.</summary>
 public sealed record RebuildItem(string RelativePath, string Why, long SizeBytes, bool IsDownload)
 {
+    internal string? Digest { get; init; }
     internal DateTime LastWriteUtc { get; init; }
 }
 
-public sealed record RebuildPlan(IReadOnlyList<RebuildItem> Items, IReadOnlyList<string> Problems);
+public sealed class RebuildPlan(IReadOnlyList<RebuildItem> items, IReadOnlyList<string> problems)
+{
+    public IReadOnlyList<RebuildItem> Items { get; } = items;
+    public IReadOnlyList<string> Problems { get; } = problems;
+    internal string? VerifiedRoot { get; init; }
+}
 
 public sealed record RebuildResult(int Removed, IReadOnlyList<string> Failed, bool DriveLost);
 
@@ -93,6 +99,7 @@ public static partial class ToolkitRebuild
                 {
                     items[relative] = new RebuildItem(relative, reason, file.Length, isDownload)
                     {
+                        Digest = isDownload ? ledger.RecordedDigest(relative) : OwnedFileLedger.Hash(path),
                         LastWriteUtc = file.LastWriteTimeUtc
                     };
                 }
@@ -104,8 +111,11 @@ public static partial class ToolkitRebuild
         }
 
         return new RebuildPlan(
-            items.Values.OrderBy(item => item.RelativePath, StringComparer.OrdinalIgnoreCase).ToList(),
-            problems.Distinct().ToList());
+            items.Values.OrderBy(item => item.RelativePath, StringComparer.OrdinalIgnoreCase).ToList().AsReadOnly(),
+            problems.Distinct().ToList().AsReadOnly())
+        {
+            VerifiedRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root))
+        };
     }
 
     /// <summary>
@@ -123,6 +133,11 @@ public static partial class ToolkitRebuild
                 new VentoyToolkitSetup.Wpf.Models.UsbTargetInfo { RootPath = root }))
         {
             return new RebuildResult(0, new[] { $"'{root}' is a protected system location and cannot be rebuilt." }, DriveLost: false);
+        }
+
+        if (plan.VerifiedRoot != Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)))
+        {
+            return new RebuildResult(0, new[] { "The folder differs from the preview. Preview again." }, DriveLost: true);
         }
 
         var ledger = OwnedFileLedger.Load(root);
@@ -154,12 +169,14 @@ public static partial class ToolkitRebuild
 
                 if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(path) ||
                     file.Length != item.SizeBytes ||
-                    file.LastWriteTimeUtc != item.LastWriteUtc)
+                    file.LastWriteTimeUtc != item.LastWriteUtc ||
+                    !string.Equals(item.Digest, OwnedFileLedger.Hash(path), StringComparison.OrdinalIgnoreCase))
                 {
                     failed.Add($"{item.RelativePath}: changed since it was listed, so it was left alone.");
                     continue;
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
                 file.Delete();
                 removed++;
                 ledger.Forget(item.RelativePath);

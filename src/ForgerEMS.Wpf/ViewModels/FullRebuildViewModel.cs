@@ -33,7 +33,7 @@ public interface IFullRebuildOperations
     bool Confirm(string title, string message);
 
     /// <summary>Verifies that the Mode C1 target volume has not been swapped since it was selected.</summary>
-    bool VerifyTargetUnchanged(string root) => true;
+    bool VerifyTargetUnchanged(string root);
 
     /// <summary>Starts ForgerEMS again as administrator and closes this one.</summary>
     void RestartAsAdministrator();
@@ -286,7 +286,13 @@ public sealed class FullRebuildViewModel : ObservableObject
             Status = "Removing ForgerEMS files…";
             var result = await _operations.ApplyRebuildAsync(TargetRoot!, plan);
             ClearPlan();
-            if (result.DriveLost)
+            if (result.Failed.Count != 0)
+            {
+                Status = $"Stopped before setup. Preview again. {result.Failed[0]}";
+                return;
+            }
+
+            if (result.DriveLost || !_operations.VerifyTargetUnchanged(TargetRoot!))
             {
                 Status = "The drive was disconnected. Plug it in and run the rebuild again.";
                 return;
@@ -294,9 +300,7 @@ public sealed class FullRebuildViewModel : ObservableObject
 
             Status = "Setting the toolkit up again…";
             await _operations.SetupToolkitAsync(TargetRoot!);
-            Status = result.Failed.Count == 0
-                ? "The toolkit has been rebuilt."
-                : $"The toolkit has been rebuilt. {result.Failed.Count} file(s) were left in place: {result.Failed[0]}";
+            Status = "The toolkit has been rebuilt.";
         });
     }
 
