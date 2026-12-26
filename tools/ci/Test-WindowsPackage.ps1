@@ -261,6 +261,7 @@ if ($open -and $open.Current.IsEnabled) {
         $none = Wait-For { Find-Name $dialog 'No USB drive was found.' } 60
         Check ($null -ne $none) 'the installed disk script lists the drives, and offers none that is not USB'
         Check (-not (Find-Id $dialog 'EraseButton').Current.IsEnabled) 'nothing can be erased'
+        Check (-not (Find-Id $dialog 'ConfirmationBox').Current.IsEnabled) 'no disk means no confirmation entry'
         Save-Shot '07b-full-rebuild-erase'
         $dialog.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
         Start-Sleep -Seconds 3

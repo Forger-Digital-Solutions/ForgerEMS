@@ -225,8 +225,12 @@ public sealed class FullRebuildViewModel : ObservableObject
 
     private static bool IsUsb(UsbDisk disk) => disk.BusType.Equals("USB", StringComparison.OrdinalIgnoreCase);
 
-    public string ConfirmationPrompt => _selectedDisk is null || BlockReason.Length > 0
-        ? string.Empty
+    public bool CanEnterConfirmation => !IsBusy && !WaitingForVentoy && IsEraseMode &&
+        _operations.IsElevated && _selectedDisk is not null && BlockReason.Length == 0;
+
+    public string ConfirmationPrompt => WaitingForVentoy ? "Waiting for Ventoy. Verify the drive before continuing."
+        : _selectedDisk is null ? "Select an eligible drive to enable confirmation."
+        : BlockReason.Length > 0 ? "Erasing this drive is blocked."
         : $"ALL files on this drive will be erased. To confirm, type: {DiskErase.ConfirmationPhrase(_selectedDisk)}";
 
     public string ConfirmationText
@@ -240,8 +244,7 @@ public sealed class FullRebuildViewModel : ObservableObject
     }
 
     private bool CanErase() =>
-        !IsBusy && !WaitingForVentoy && IsEraseMode && _operations.IsElevated && _selectedDisk is not null &&
-        BlockReason.Length == 0 && DiskErase.IsConfirmed(_selectedDisk, ConfirmationText);
+        CanEnterConfirmation && _selectedDisk is not null && DiskErase.IsConfirmed(_selectedDisk, ConfirmationText);
 
     private async Task PreviewAsync()
     {
@@ -481,6 +484,8 @@ public sealed class FullRebuildViewModel : ObservableObject
 
     private void Refresh()
     {
+        OnPropertyChanged(nameof(CanEnterConfirmation));
+        OnPropertyChanged(nameof(ConfirmationPrompt));
         OnPropertyChanged(nameof(NeedsAdministrator));
         RestartCommand?.RaiseCanExecuteChanged();
         PreviewCommand?.RaiseCanExecuteChanged();

@@ -100,6 +100,8 @@ public sealed class FullRebuildViewModelTests
 
         Assert.Equal(2, model.Disks.Count);
         Assert.Null(model.SelectedDisk);
+        Assert.False(model.CanEnterConfirmation);
+        Assert.Contains("Select", model.ConfirmationPrompt);
         Assert.False(model.EraseCommand.CanExecute(null));
     }
 
@@ -109,6 +111,7 @@ public sealed class FullRebuildViewModelTests
         var model = EraseModel(new Fake());
 
         Choose(model, 2, "ERASE DISK 3");
+        Assert.True(model.CanEnterConfirmation);
         Assert.False(model.EraseCommand.CanExecute(null));
         model.ConfirmationText = "ERASE DISK 2";
         Assert.True(model.EraseCommand.CanExecute(null));
@@ -129,6 +132,7 @@ public sealed class FullRebuildViewModelTests
         Choose(model, 0);
 
         Assert.Contains("starts or runs from", model.BlockReason);
+        Assert.False(model.CanEnterConfirmation);
         Assert.False(model.EraseCommand.CanExecute(null));
         Assert.Empty(fake.Log);
     }

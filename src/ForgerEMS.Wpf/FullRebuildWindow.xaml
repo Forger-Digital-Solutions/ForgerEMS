@@ -61,17 +61,20 @@
                             Command="{Binding RestartCommand}" Visibility="{Binding NeedsAdministrator, Converter={StaticResource BoolToVis}}" />
                     <Button x:Name="FindDrivesButton" HorizontalAlignment="Left" Margin="0,0,0,8" Style="{DynamicResource SecondaryButtonStyle}"
                             Content="Find USB drives" Command="{Binding RefreshDisksCommand}" />
-                    <ListBox x:Name="DiskList" Height="120" ItemsSource="{Binding Disks}" DisplayMemberPath="Title"
+                    <ListBox x:Name="DiskList" MaxHeight="120" MinHeight="36" ItemsSource="{Binding Disks}" DisplayMemberPath="Title"
                              SelectedItem="{Binding SelectedDisk, Mode=TwoWay}"
                              AutomationProperties.Name="USB drives available to erase" />
                     <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding SelectedDetails}" />
-                    <TextBlock x:Name="BlockReasonText" Margin="0,8,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                    <TextBlock x:Name="BlockReasonText" AutomationProperties.LiveSetting="Assertive" Margin="0,8,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
                                Foreground="{DynamicResource ProblemBrush}" Text="{Binding BlockReason}" />
                     <CheckBox Margin="0,10,0,0" IsChecked="{Binding InstallVentoy}"
-                              Content="Install Ventoy, so the drive can boot ISO files (Ventoy does the erasing)" />
+                              AutomationProperties.Name="Install Ventoy and erase the selected drive">
+                        <TextBlock TextWrapping="Wrap" Text="Install Ventoy for ISO boot support. Ventoy erases the selected drive." />
+                    </CheckBox>
                     <TextBlock Margin="0,10,0,4" TextWrapping="Wrap" FontWeight="SemiBold"
                                Foreground="{DynamicResource ProblemBrush}" Text="{Binding ConfirmationPrompt}" />
-                    <TextBox x:Name="ConfirmationBox" Width="260" HorizontalAlignment="Left"
+                    <TextBox x:Name="ConfirmationBox" IsEnabled="{Binding CanEnterConfirmation}"
+                             AutomationProperties.HelpText="{Binding ConfirmationPrompt}" Width="260" HorizontalAlignment="Left"
                              Text="{Binding ConfirmationText, UpdateSourceTrigger=PropertyChanged}"
                              AutomationProperties.Name="Erase confirmation phrase" />
                     <WrapPanel Margin="0,10,0,0">
