@@ -62,7 +62,12 @@ public sealed class FullRebuildViewModelTests
             return Task.CompletedTask;
         }
 
-        public bool Confirm(string title, string message) => ConfirmAnswer;
+        public Action? DuringConfirmation;
+        public bool Confirm(string title, string message)
+        {
+            DuringConfirmation?.Invoke();
+            return ConfirmAnswer;
+        }
         public bool VerifyTargetUnchanged(string root) => TargetUnchanged;
         public void RestartAsAdministrator() => Log.Add("restart");
     }
@@ -238,6 +243,19 @@ public sealed class FullRebuildViewModelTests
 
         Assert.Equal(string.Empty, model.ConfirmationText);
         Assert.False(model.EraseCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void DriveReplacedDuringFinalDialogNeverReachesErase()
+    {
+        var fake = new Fake();
+        var model = EraseModel(fake);
+        Choose(model, 2);
+        fake.DuringConfirmation = () => fake.Disks[0] = Disk(2, "ZZZ", "E");
+        model.EraseCommand.Execute(null);
+        Assert.Empty(fake.Log);
+        Assert.Empty(model.ConfirmationText);
+        Assert.Contains("changed", model.Status);
     }
 
     [Fact]

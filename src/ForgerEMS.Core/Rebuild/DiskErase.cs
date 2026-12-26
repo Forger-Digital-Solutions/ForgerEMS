@@ -20,6 +20,7 @@ public sealed record UsbDisk(
     bool IsReadOnly,
     IReadOnlyList<UsbVolume> Volumes)
 {
+    public bool ProtectedLayout { get; init; }
     public bool IsOffline { get; init; }
 }
 
@@ -63,6 +64,9 @@ public static class DiskErase
         {
             return "ForgerEMS is running from this disk. Start it from the computer to erase this drive.";
         }
+
+        if (disk.ProtectedLayout || Holds(disk, "K") || Holds(disk, "Z"))
+            return "This disk has a protected or unreadable partition layout or reserved drive letter.";
 
         if (disk.IsOffline)
         {
@@ -140,6 +144,7 @@ public static class DiskErase
                 Text(volume, "fileSystem"),
                 volume.GetProperty("sizeBytes").GetInt64())).ToList())
         {
+            ProtectedLayout = disk.TryGetProperty("protectedLayout", out var layout) && layout.GetBoolean(),
             IsOffline = disk.TryGetProperty("isOffline", out var offline) && offline.GetBoolean()
         }).ToList();
     }

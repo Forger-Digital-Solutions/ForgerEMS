@@ -353,17 +353,18 @@ public sealed class FullRebuildViewModel : ObservableObject
                 return;
             }
 
+            // Recheck both paths after the final dialog, which can stay open indefinitely.
+            _allDisks = await _operations.ListDisksAsync();
+            var current = _allDisks.FirstOrDefault(d => d.Number == confirmed.Number);
+            if (current is null || !DiskErase.IsSameDisk(confirmed, current) || Block(current) is not null ||
+                _selectedDisk != confirmed || !IsEraseMode || InstallVentoy != installVentoy)
+            {
+                Status = "The drive or its safety status changed. Find the drives again.";
+                return;
+            }
+
             if (installVentoy)
             {
-                // The confirmation dialog can stay open while the connected disks change.
-                _allDisks = await _operations.ListDisksAsync();
-                var current = _allDisks.FirstOrDefault(d => d.Number == confirmed.Number);
-                if (current is null || !DiskErase.IsSameDisk(confirmed, current) || Block(current) is not null)
-                {
-                    Status = "The drive or its safety status changed. Find the drives again.";
-                    return;
-                }
-
                 var launch = await _operations.LaunchVentoyAsync();
                 Status = launch.Ok
                     ? $"In Ventoy's window choose the drive that is {UsbDiskRow.Summary(now)}, install, close it, then press Continue."

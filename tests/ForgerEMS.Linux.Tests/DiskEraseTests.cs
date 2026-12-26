@@ -15,6 +15,13 @@ public sealed class DiskEraseTests
         DiskErase.GetBlockReason(disk, others.Append(disk).ToList(), "C:", application, required);
 
     [Fact]
+    public void ReservedLetterAndProtectedLayoutsAreNeverEraseTargets()
+    {
+        Assert.NotNull(Reason(Disk(letters: "K")));
+        Assert.NotNull(Reason(Disk() with { ProtectedLayout = true }));
+    }
+
+    [Fact]
     public void AnOrdinaryUsbStick_IsAllowed() => Assert.Null(Reason(Disk(letters: "E")));
 
     [Fact]

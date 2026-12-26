@@ -1,6 +1,12 @@
 # Setup, Update and Full Rebuild
 
-Planned for 1.4.0. Not part of the 1.3.1 candidate.
+Internal development only, version 1.4.0. Not included in the public 1.3.1 preview.
+
+The Windows erase path blocks disks with recovery, EFI, system or unreadable partitions
+and reserved C, K or Z volumes. A previously bootable drive may therefore be refused.
+Do not remove partitions to get around a refusal. Recheck the identity after any disconnect.
+An interrupted erase cannot be rolled back or resumed automatically. Restore from a separate backup.
+The erase mutex serializes whole-disk requests. Do not run other storage applications concurrently.
 
 A USB drive used only for ForgerEMS is recommended.
 

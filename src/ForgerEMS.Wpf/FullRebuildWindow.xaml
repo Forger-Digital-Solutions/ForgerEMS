@@ -83,7 +83,7 @@
                 </StackPanel>
 
             </StackPanel>
-            <TextBlock x:Name="StatusText" Margin="0,12,0,0" TextWrapping="Wrap" Text="{Binding Status}" />
+            <TextBlock x:Name="StatusText" AutomationProperties.LiveSetting="Polite" Margin="0,12,0,0" TextWrapping="Wrap" Text="{Binding Status}" />
             <Button x:Name="CloseButton" HorizontalAlignment="Right" Margin="0,14,0,0"
                     Style="{DynamicResource SecondaryButtonStyle}" Content="Close" IsCancel="True"
                     IsEnabled="{Binding IsNotBusy}" Click="CloseButton_Click" />
