@@ -181,7 +181,8 @@ public sealed class ManagedToolkitDownloader
         ToolkitItem item,
         string root,
         bool updateExisting,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<CancellationToken, Task<bool>>? verifyTarget = null)
     {
         if (!ToolkitPaths.TryResolve(root, item.Destination, out var destination, out var error))
         {
@@ -200,6 +201,8 @@ public sealed class ManagedToolkitDownloader
             cancellationToken).ConfigureAwait(false);
         var resolution = resolutions.Count > 0 ? resolutions[0] : null;
 
+        if (verifyTarget is not null && !await verifyTarget(cancellationToken).ConfigureAwait(false))
+            return new ManagedDownloadReport(item, ManagedDownloadOutcome.Failed, "Target changed during lookup.");
         if (resolution is null || resolution.State == ResourceResolutionState.RequiresUserAction)
         {
             return existsBefore
@@ -261,6 +264,8 @@ public sealed class ManagedToolkitDownloader
                 staging,
                 cancellationToken).ConfigureAwait(false);
 
+            if (verifyTarget is not null && !await verifyTarget(cancellationToken).ConfigureAwait(false))
+                return new ManagedDownloadReport(item, ManagedDownloadOutcome.Failed, "Target changed during download.");
             if (!result.VerifiedArtifactPresent)
             {
                 return new ManagedDownloadReport(item, ManagedDownloadOutcome.Failed,
@@ -331,7 +336,9 @@ public sealed class ManagedToolkitDownloader
         }
         finally
         {
-            TryDelete(staging);
+            if (ToolkitPaths.TryResolve(root, stagingRelative, out _, out _) &&
+                (verifyTarget is null || await verifyTarget(CancellationToken.None).ConfigureAwait(false)))
+                TryDelete(staging);
         }
     }
 
@@ -425,7 +432,7 @@ public sealed class ManagedToolkitDownloader
         {
             if (Directory.Exists(directory) && !VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(directory))
             {
-                Directory.Delete(directory, recursive: true);
+                Directory.Delete(directory, recursive: false);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -495,9 +502,11 @@ public static partial class ToolkitMaintenance
 
                     foreach (var staging in Directory.EnumerateDirectories(downloadsDir, "staging-*"))
                     {
-                        if (!VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(staging))
+                        if (Guid.TryParseExact(Path.GetFileName(staging)["staging-".Length..], "N", out _) &&
+                            !VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(staging) &&
+                            !Directory.EnumerateFileSystemEntries(staging).Any())
                         {
-                            Directory.Delete(staging, recursive: true);
+                            Directory.Delete(staging, recursive: false);
                             tempRemoved++;
                         }
                     }

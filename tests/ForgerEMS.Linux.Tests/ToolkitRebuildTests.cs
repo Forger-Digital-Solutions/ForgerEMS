@@ -32,7 +32,7 @@ public sealed class ToolkitRebuildTests : IDisposable
         "Drivers/README.txt", "Drivers/Audio/README.txt", "_forgerems/support/ForgerEMS-Download-Catalog.txt",
         "_forgerems/logs/setup_20260101_120000.log", "_logs/update_20260101_120000.log",
         ".forgerems-drive-validator/sample-000-abc.bin", ".forgerems-benchmark-1.tmp",
-        "_downloads/Rescue ISO.download", "_downloads/staging-1/part.bin"
+        "_downloads/Rescue ISO.download"
     };
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class ToolkitRebuildTests : IDisposable
         string[] theirs =
         {
             "README.txt", "photos/holiday.jpg", "_logs/my-notes.log", "_reports/invoice.pdf",
-            "Drivers/Audio/vendor.inf", "ISO/Linux/my-own.iso", "_docs/my-plan.html"
+            "Drivers/Audio/vendor.inf", "ISO/Linux/my-own.iso", "_docs/my-plan.html", "_downloads/staging-1/part.bin"
         };
         foreach (var relative in theirs) Put(relative, "mine");
 

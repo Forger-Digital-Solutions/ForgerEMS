@@ -152,9 +152,10 @@ public sealed class ToolkitTests
     }
 
     [Theory]
-    [InlineData(true, ManagedDownloadOutcome.Downloaded)]
-    [InlineData(false, ManagedDownloadOutcome.Failed)]
-    public async Task ManagedDownload_KeepsAFileOnlyWhenItsHashMatches(bool honest, ManagedDownloadOutcome expected)
+    [InlineData(true, ManagedDownloadOutcome.Downloaded, false)]
+    [InlineData(true, ManagedDownloadOutcome.Failed, true)]
+    [InlineData(false, ManagedDownloadOutcome.Failed, false)]
+    public async Task ManagedDownload_KeepsAFileOnlyWhenItsHashMatches(bool honest, ManagedDownloadOutcome expected, bool swapped)
     {
         using var drive = new TempFolder();
         using var data = new TempFolder();
@@ -181,7 +182,16 @@ public sealed class ToolkitTests
             records);
         var item = ToolkitManifest.Parse(Manifest).Items.Single(i => i.Kind == ToolkitItemKind.ManagedFile);
 
-        var report = await downloader.DownloadAsync(item, drive.Path);
+        var checks = 0;
+        var report = await downloader.DownloadAsync(item, drive.Path, false, default,
+            _ => Task.FromResult(!swapped || ++checks == 1));
+        if (swapped)
+        {
+            Assert.Equal(ManagedDownloadOutcome.Failed, report.Outcome);
+            Assert.False(File.Exists(Path.Combine(drive.Path, item.Destination.Replace('\\','/'))));
+            Assert.Null(records.Find(drive.Path,item.Destination));
+            return;
+        }
 
         Assert.True(expected == report.Outcome, report.Detail);
         var destination = Path.Combine(drive.Path, "ISO", "Tools", "tool.iso");

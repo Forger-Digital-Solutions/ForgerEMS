@@ -10,6 +10,19 @@ namespace ForgerEMS.Linux.Tests;
 public sealed class PhaseTwoTests
 {
     [Fact]
+    public void FailedVerificationSaveDoesNotPoisonMemory()
+    {
+        using var root = new TempFolder();
+        var path = Path.Combine(root.Path,"cache.json");
+        Directory.CreateDirectory(path);
+        var store = new VerificationStore(path);
+        var record = new VerificationRecord("test",1,DateTime.UtcNow,DateTimeOffset.UtcNow);
+        Assert.True(Record.Exception(() => store.Save(root.Path,"file",record)) is IOException or UnauthorizedAccessException);
+        Assert.Null(store.Find(root.Path,"file"));
+        Assert.Empty(Directory.GetFiles(root.Path));
+    }
+
+    [Fact]
     public void HealthExportRedactsSerialAndPreservesExistingReport()
     {
         using var root = new TempFolder();

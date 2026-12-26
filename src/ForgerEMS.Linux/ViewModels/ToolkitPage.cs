@@ -612,9 +612,24 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
         }
     }
 
+    private Func<CancellationToken, Task<bool>> CaptureWriteCheck(string root)
+    {
+        var expected = App.ToolkitVolume;
+        return async token =>
+        {
+            if (expected is not null)
+            {
+                var scan = await App.Services.Drives.ScanAsync(token).ConfigureAwait(false);
+                if (scan.ResolveForWrite(expected) is null) return false;
+            }
+            return Folder == root && ReferenceEquals(expected, App.ToolkitVolume);
+        };
+    }
+
     private async Task DownloadAsync()
     {
         var root = Folder;
+        var checkTarget = CaptureWriteCheck(root);
         if (!ValidateSafeTargetRoot(root))
         {
             return;
@@ -657,7 +672,7 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
                 operation.Token.ThrowIfCancellationRequested();
                 Progress = 100.0 * done / missing.Count;
                 OperationText = $"Downloading {item.Name} ({done + 1} of {missing.Count})";
-                var report = await Task.Run(() => App.Services.Downloader!.DownloadAsync(item, root, operation.Token));
+                var report = await Task.Run(() => App.Services.Downloader!.DownloadAsync(item, root, false, operation.Token, checkTarget));
                 done++;
                 switch (report.Outcome)
                 {
@@ -697,6 +712,7 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
     private async Task UpdateToolkitAsync()
     {
         var root = Folder;
+        var checkTarget = CaptureWriteCheck(root);
         if (!ValidateSafeTargetRoot(root))
         {
             return;
@@ -752,7 +768,7 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
                 Progress = 100.0 * done / managedItems.Count;
                 OperationText = $"Checking {item.Name} ({done + 1} of {managedItems.Count})";
                 var report = await Task.Run(() =>
-                    App.Services.Downloader!.DownloadAsync(item, root, updateExisting: true, operation.Token));
+                    App.Services.Downloader!.DownloadAsync(item, root, true, operation.Token, checkTarget));
                 done++;
                 switch (report.Outcome)
                 {
