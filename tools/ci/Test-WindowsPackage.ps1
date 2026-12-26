@@ -68,6 +68,10 @@ $zipDir = Join-Path $env:RUNNER_TEMP 'fems-zip'
 Expand-Archive $zip -DestinationPath $zipDir -Force
 $portable = Get-ChildItem $zipDir -Recurse -Filter ForgerEMS.exe | Select-Object -First 1
 Check ($null -ne $portable) 'ZIP contains ForgerEMS.exe'
+Check ($portable.VersionInfo.ProductVersion -eq $expectedVersion) 'portable executable reports the exact version'
+$guide = Join-Path $portable.DirectoryName 'VERIFY.txt'
+Check ((Get-Content $guide) -contains "Version: $expectedVersion") 'portable verification guide reports the exact version'
+Check ((Get-Item $installer).VersionInfo.FileDescription.Contains("ForgerEMS v$expectedVersion ")) 'installer description reports the exact version'
 Invoke-SelfTest $portable.FullName 'portable'
 
 $appDir = Join-Path $env:ProgramFiles 'ForgerEMS'
@@ -111,6 +115,7 @@ Check ($info.ProductVersion -eq $expectedVersion) "installed executable reports 
 Check ($info.ProductVersion -like "$version*") 'installed executable carries the VERSION number'
 $entry = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' | Get-ItemProperty | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like 'ForgerEMS*' }
 Check ($null -ne $entry) 'appears in installed programs'
+Check ($entry.DisplayVersion -eq $expectedVersion) 'installed programs reports the exact version'
 if ($PreviousInstaller) {
     Check (@(Get-InstalledEntries).Count -eq 1) 'upgrade leaves one entry in installed programs, not two'
     Check ((Test-Path $personalNotes) -and (Get-Content $personalNotes -Raw).Trim() -eq 'keep my notes') 'upgrade preserves personal files in the install folder'
@@ -152,6 +157,7 @@ function Wait-For([scriptblock]$probe, [int]$seconds) {
 Add-Type -Namespace Ci -Name Win32 -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool ShowWindowAsync(System.IntPtr window, int command);
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr window, out uint processId);
 '@
 function Get-FrontProcess {
@@ -238,33 +244,62 @@ $overview = Find-Id $window 'NavOverviewButton'
 Invoke-Element $overview
 # The previous page may have opened a modal or Windows may have taken focus.
 # Wait for both foreground ownership and the intended UIA element before sending keys.
-$ready = Wait-For {
-    if ([Ci.Win32]::GetForegroundWindow() -ne [System.IntPtr]$window.Current.NativeWindowHandle) {
-        [void][Ci.Win32]::SetForegroundWindow([System.IntPtr]$window.Current.NativeWindowHandle)
-        return $false
+function Set-OverviewFocus {
+    $ready = Wait-For {
+        if ([Ci.Win32]::GetForegroundWindow() -ne [System.IntPtr]$window.Current.NativeWindowHandle) {
+            [void][Ci.Win32]::SetForegroundWindow([System.IntPtr]$window.Current.NativeWindowHandle)
+            return $false
+        }
+        if (-not $overview.Current.IsEnabled -or $overview.Current.IsOffscreen) { return $false }
+        $overview.SetFocus()
+        $focused = $AE::FocusedElement
+        return $focused.Current.ProcessId -eq $app.Id -and $focused.Current.AutomationId -eq 'NavOverviewButton'
+    } 20
+    if (-not $ready) { throw 'Overview did not acquire keyboard focus in the foreground.' }
+}
+
+foreach ($pass in 1..2) {
+    Set-OverviewFocus
+    $order = @()
+    $interruption = $null
+    foreach ($i in 1..14) {
+        $previousFocus = $AE::FocusedElement
+        if ([Ci.Win32]::GetForegroundWindow() -ne [System.IntPtr]$window.Current.NativeWindowHandle -or $previousFocus.Current.ProcessId -ne $app.Id) {
+            $interruption = Get-FrontProcess
+            break
+        }
+        [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
+        $changed = Wait-For {
+            $current = $AE::FocusedElement
+            if ($current.Current.ProcessId -ne $app.Id -or !$current.Equals($previousFocus)) { return $current }
+            return $null
+        } 4
+        if (!$changed) { throw "Tab $i did not advance keyboard focus." }
+        if ($changed.Current.ProcessId -ne $app.Id -or [Ci.Win32]::GetForegroundWindow() -ne [System.IntPtr]$window.Current.NativeWindowHandle) {
+            $interruption = Get-FrontProcess
+            break
+        }
+        $order += "$($changed.Current.ControlType.ProgrammaticName -replace 'ControlType.','') '$(Get-Label $changed)'"
     }
-    if (-not $overview.Current.IsEnabled -or $overview.Current.IsOffscreen) { return $false }
-    $overview.SetFocus()
-    $focused = $AE::FocusedElement
-    return $focused.Current.ProcessId -eq $app.Id -and $focused.Current.AutomationId -eq 'NavOverviewButton'
-} 20
-if (-not $ready) { throw 'Overview did not acquire keyboard focus in the foreground.' }
-$order = @()
-$strayStops = 0
-foreach ($i in 1..14) {
-    if ([Ci.Win32]::GetForegroundWindow() -ne [System.IntPtr]$window.Current.NativeWindowHandle) { throw "Foreground changed before Tab $i." }
-    [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
-    Start-Sleep -Milliseconds 350
-    $focused = $AE::FocusedElement
-    if ($focused.Current.ProcessId -ne $app.Id) {
-        $strayStops++
-        Write-Host "      Tab $i moved focus to $((Get-FrontProcess).ProcessName)"
-        break
+    if ($order.Count -eq 14) { break }
+    if (!$interruption) { throw "Tab $i lost focus without a foreground process." }
+    Write-Host "      Tab $i interrupted by $($interruption.ProcessName) after $($order.Count) stops."
+    # A hosted Arm runner can show its own WSL installation prompt during the tour.
+    # Only recover from that specific external window. Never send a key to it.
+    $handle = [Ci.Win32]::GetForegroundWindow()
+    $prompt = $AE::FromHandle($handle)
+    if ($pass -ne 1 -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_ARCH -ne 'ARM64' -or
+        $interruption.ProcessName -ne 'WindowsTerminal' -or $prompt.Current.ProcessId -ne $interruption.Id -or
+        $prompt.Current.Name -notmatch '(?i)wsl\.exe') {
+        throw "Unexpected foreground change at Tab $i."
     }
-    $order += "$($focused.Current.ControlType.ProgrammaticName -replace 'ControlType.','') '$(Get-Label $focused)'"
+    Save-Shot '08-external-wsl-prompt'
+    if ([Ci.Win32]::GetForegroundWindow() -ne $handle) { throw 'WSL prompt changed before minimization.' }
+    [void][Ci.Win32]::ShowWindowAsync($handle, 6)
+    Write-Host '      Hosted WSL prompt minimized. Restarting the entire keyboard sequence once.'
 }
 $order | ForEach-Object { Write-Host "      Tab -> $_" }
-Check ($strayStops -eq 0) "every Tab stop is inside ForgerEMS ($strayStops were not)"
+Check ($order.Count -eq 14) 'all 14 Tab stops stayed inside ForgerEMS'
 Check (($order | Select-Object -Unique).Count -ge 6) 'Tab moves through distinct controls'
 Check (@($order | Where-Object { $_ -like 'Window *' -or $_ -match " ''$" }).Count -eq 0) 'every Tab stop is a control with a name'
 Save-Shot '08-keyboard-focus'
