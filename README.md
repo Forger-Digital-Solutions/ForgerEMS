@@ -6,7 +6,7 @@
 
 - Source commit `69647663e26983ee311f661ed362685b75f44f15` · [Build and installer checks](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51969245446)
 - Unsigned Windows and Linux packages. Windows may show an unknown publisher warning.
-- [Earlier Windows previews can delete or overwrite USB files](docs/DATA_SAFETY.md). Use a dedicated, backed-up drive. Full Rebuild remains in development.
+- [Windows USB safety advisory](docs/DATA_SAFETY.md). Setup USB and Update Toolkit in v1.2.3-preview.1, v1.2.4-preview.1 and v1.3.0-preview.1 can delete or overwrite files. Upgrade first and use a dedicated, backed-up drive. Full Rebuild remains in development.
 
 **Support:** [ForgerDigitalSolutions@outlook.com](mailto:ForgerDigitalSolutions@outlook.com) — send **sanitized** screenshots and short log excerpts only; never passwords, keys, or private files.
 
