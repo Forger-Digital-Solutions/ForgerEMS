@@ -154,8 +154,7 @@ public static class UsbTargetSafety
 
         var expectedSerial = NormalizeSerial(target.VolumeSerialNumber);
         var actualSerial = NormalizeSerial(currentVolumeSerial);
-        var serialMatches = expectedSerial.Length == 0 ||
-                            actualSerial.Length == 0 ||
+        var serialMatches = expectedSerial.Length > 0 &&
                             string.Equals(expectedSerial, actualSerial, StringComparison.OrdinalIgnoreCase);
 
         return sameLabelAndSize && serialMatches

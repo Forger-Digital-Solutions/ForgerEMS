@@ -47,7 +47,7 @@ public sealed class ToolkitManifest
 
     public static ToolkitManifest Parse(string json)
     {
-        using var document = JsonDocument.Parse(json);
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { AllowDuplicateProperties = false });
         var root = document.RootElement;
 
         var items = new List<ToolkitItem>();
@@ -122,6 +122,23 @@ public sealed class ToolkitManifest
             }
         }
 
+        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in items.Select(i => i.Destination).Concat(readmes.Select(r => r.Destination)))
+        {
+            if (!files.Add(path.Replace('\\', '/').Normalize()))
+                throw new InvalidDataException($"Duplicate toolkit destination: {path}");
+        }
+        foreach (var seed in seeds)
+            folders.Add(seed.Replace('\\', '/').Normalize());
+        foreach (var key in files.Concat(folders.ToArray()))
+        {
+            for (var slash = key.IndexOf('/'); slash >= 0; slash = key.IndexOf('/', slash + 1))
+                folders.Add(key[..slash]);
+        }
+        if (files.Overlaps(folders))
+            throw new InvalidDataException("A toolkit file conflicts with a required directory.");
+
         return new ToolkitManifest
         {
             Version = Text(root, "coreVersion"),
@@ -141,7 +158,7 @@ public sealed class ToolkitManifest
         element.ValueKind == JsonValueKind.Object &&
         element.TryGetProperty(name, out var value) &&
         value.ValueKind == JsonValueKind.String
-            ? value.GetString()!.Trim()
+            ? name == "dest" ? value.GetString()! : value.GetString()!.Trim()
             : string.Empty;
 
     private static bool Flag(JsonElement element, string name) =>

@@ -158,7 +158,8 @@ public sealed class UpdateToolkitAndSupportBundleTests
 
         var result = ToolkitMaintenance.CleanTemporaryFilesAndRotateLogs(drive.Path, keepLogs: 10);
 
-        Assert.Equal(4, result.TempItemsRemoved);
+        Assert.Equal(3, result.TempItemsRemoved);
+        Assert.Equal("half", File.ReadAllText(Path.Combine(drive.Path, "_downloads/staging-abc/part.bin")));
         Assert.Equal(5, result.OldLogsRemoved);
         Assert.False(File.Exists(Path.Combine(drive.Path, ".forgerems-drive-validator", "sample-0001.bin")));
         Assert.Equal(10, Directory.GetFiles(Path.Combine(drive.Path, "_forgerems", "logs"), "update_*.log").Length);

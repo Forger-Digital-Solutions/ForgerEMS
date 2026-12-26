@@ -273,14 +273,6 @@ public static partial class ToolkitRebuild
             yield return (name, _ => "Speed check temporary file", false);
         }
 
-        foreach (var staging in Subfolders(root, "_downloads", problems).Where(n => n.StartsWith("staging-", StringComparison.Ordinal)))
-        {
-            foreach (var name in Files(root, $"_downloads/{staging}", "*", problems))
-            {
-                yield return ($"_downloads/{staging}/{name}", _ => "Unfinished download", false);
-            }
-        }
-
         if (includeDownloads)
         {
             foreach (var recorded in ledger.Paths.ToList())

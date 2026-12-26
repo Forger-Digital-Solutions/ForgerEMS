@@ -113,6 +113,31 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
             }
         }
 
+        ExportProfileCommand = new AsyncCommand(async () =>
+        {
+            if (!CanRun || !ValidateSafeTargetRoot(Folder)) return;
+            var selected = SelectedCategories.ToArray();
+            var root = Folder;
+            var folder = Path.Combine(App.Services.Paths.DataDirectory, $"profile-{DateTime.UtcNow:yyyyMMdd-HHmmss}");
+            Directory.CreateDirectory(folder);
+            var path = Path.Combine(folder, "toolkit-profile.json");
+            await Task.Run(() => ToolkitProfile.Capture(App.Services.Manifest!, selected, root).Save(path));
+            App.Log.Success($"Saved selection and verified file list to {path}");
+            ProfileMessage = $"Saved {path}";
+        }, app.Report, () => CanRun);
+        ImportProfileCommand = new AsyncCommand(async () =>
+        {
+            if (IsBusy || App.Services.Manifest is not { } catalog) return;
+            var source = await App.Dialogs.PickFolderAsync("Folder containing toolkit-profile.json", App.Services.Paths.DataDirectory);
+            if (string.IsNullOrEmpty(source) || IsBusy) return;
+            var path = Path.Combine(source, "toolkit-profile.json");
+            var saved = ToolkitProfile.Read(path, catalog);
+            if (!await App.ConfirmAsync("Restore toolkit selection?",
+                $"Apply {saved.Categories.Length} categories from {path}? Run Full verify on the destination before downloading missing files.", "Restore selection") || IsBusy) return;
+            foreach (var category in Categories)
+                category.IsSelected = saved.Categories.Contains(category.Id);
+            ProfileMessage = "Selection restored. Choose the destination and run Full verify.";
+        }, app.Report);
         ChooseFolderCommand = new AsyncCommand(ChooseFolderAsync, app.Report, () => !IsBusy);
         OpenFolderCommand = new AsyncCommand(() => app.OpenAsync(app.ToolkitFolder), app.Report, () => HasFolder);
         CheckCommand = new AsyncCommand(() => InspectAsync(fullVerify: false), app.Report, () => CanRun);
@@ -128,6 +153,14 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
         RebuildRows();
     }
 
+    private string _profileMessage = string.Empty;
+    public string ProfileMessage
+    {
+        get => _profileMessage;
+        private set => SetProperty(ref _profileMessage, value);
+    }
+    public AsyncCommand ImportProfileCommand { get; }
+    public AsyncCommand ExportProfileCommand { get; }
     public AsyncCommand ChooseFolderCommand { get; }
     public AsyncCommand OpenFolderCommand { get; }
     public AsyncCommand CheckCommand { get; }
@@ -310,6 +343,7 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
 
     private void RefreshCommands()
     {
+        ExportProfileCommand.Refresh();
         ChooseFolderCommand.Refresh();
         OpenFolderCommand.Refresh();
         CheckCommand.Refresh();
@@ -426,27 +460,9 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
             return false;
         }
 
-        var live = scan.Volumes.FirstOrDefault(v =>
-            string.Equals(v.MountPoint, expected.MountPoint, StringComparison.Ordinal));
-        if (live is null)
-        {
-            App.Log.Error($"The USB drive at {root} is no longer mounted. Reconnect it, refresh drives, and select it again.");
-            return false;
-        }
-
-        var reason = UsbTargetSafety.GetChangedDriveReason(expected.ToTarget(), live.Label, live.SizeBytes, live.Uuid);
-        if (reason is not null ||
-            !string.Equals(live.DevicePath, expected.DevicePath, StringComparison.Ordinal) ||
-            (!string.IsNullOrWhiteSpace(expected.Serial) &&
-             !string.Equals(live.Serial, expected.Serial, StringComparison.OrdinalIgnoreCase)))
+        if (scan.ResolveForWrite(expected) is null)
         {
             App.Log.Error($"The USB drive mounted at {root} is not the one that was selected. Refresh the drive list and select it again.");
-            return false;
-        }
-
-        if (live.IsReadOnly)
-        {
-            App.Log.Error($"The USB drive at {root} is read-only and cannot be modified.");
             return false;
         }
 
@@ -596,9 +612,24 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
         }
     }
 
+    private Func<CancellationToken, Task<bool>> CaptureWriteCheck(string root)
+    {
+        var expected = App.ToolkitVolume;
+        return async token =>
+        {
+            if (expected is not null)
+            {
+                var scan = await App.Services.Drives.ScanAsync(token).ConfigureAwait(false);
+                if (scan.ResolveForWrite(expected) is null) return false;
+            }
+            return Folder == root && ReferenceEquals(expected, App.ToolkitVolume);
+        };
+    }
+
     private async Task DownloadAsync()
     {
         var root = Folder;
+        var checkTarget = CaptureWriteCheck(root);
         if (!ValidateSafeTargetRoot(root))
         {
             return;
@@ -641,7 +672,7 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
                 operation.Token.ThrowIfCancellationRequested();
                 Progress = 100.0 * done / missing.Count;
                 OperationText = $"Downloading {item.Name} ({done + 1} of {missing.Count})";
-                var report = await Task.Run(() => App.Services.Downloader!.DownloadAsync(item, root, operation.Token));
+                var report = await Task.Run(() => App.Services.Downloader!.DownloadAsync(item, root, false, operation.Token, checkTarget));
                 done++;
                 switch (report.Outcome)
                 {
@@ -681,6 +712,7 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
     private async Task UpdateToolkitAsync()
     {
         var root = Folder;
+        var checkTarget = CaptureWriteCheck(root);
         if (!ValidateSafeTargetRoot(root))
         {
             return;
@@ -736,7 +768,7 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
                 Progress = 100.0 * done / managedItems.Count;
                 OperationText = $"Checking {item.Name} ({done + 1} of {managedItems.Count})";
                 var report = await Task.Run(() =>
-                    App.Services.Downloader!.DownloadAsync(item, root, updateExisting: true, operation.Token));
+                    App.Services.Downloader!.DownloadAsync(item, root, true, operation.Token, checkTarget));
                 done++;
                 switch (report.Outcome)
                 {

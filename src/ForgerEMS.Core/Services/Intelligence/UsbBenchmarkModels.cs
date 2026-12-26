@@ -66,6 +66,18 @@ public enum UsbPortLabelValidity
 /// <summary>Persisted USB speed sample for Intelligence, diagnostics, and machine profile.</summary>
 public sealed class UsbIntelligenceBenchmarkResult
 {
+    public string ProfileName { get; init; } = string.Empty;
+    public int BlockKiB { get; init; }
+    public bool ReadBypassedCache { get; init; }
+    public double? ReadIops => Rate(ActualBytesRead, ReadElapsedMs);
+    public double? WriteIops => Rate(ActualBytesWritten, WriteElapsedMs);
+    public double? MeanWriteMilliseconds => 1000 / WriteIops;
+    public double? MeanReadMilliseconds => 1000 / ReadIops;
+
+    private double? Rate(long bytes, long milliseconds) =>
+        Succeeded && bytes > 0 && BlockKiB > 0 && milliseconds > 0
+            ? bytes * 1000.0 / (BlockKiB * 1024L) / milliseconds : null;
+
     public string VolumeIdentityHash { get; init; } = string.Empty;
 
     public bool MatchesVolume(string? identity) =>

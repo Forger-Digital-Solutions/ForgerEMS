@@ -258,14 +258,14 @@ public sealed class ChangedDriveTests
     [InlineData(null, 0L, true)] // nothing there any more
     public void AnotherDriveAtTheSameLetter_IsRefused(string? label, long size, bool refused)
     {
-        Assert.Equal(refused, UsbTargetSafety.GetChangedDriveReason(Listed, label, size) is not null);
+        Assert.Equal(refused, UsbTargetSafety.GetChangedDriveReason(Listed, label, size, Listed.VolumeSerialNumber) is not null);
     }
 
     [Theory]
     [InlineData("ABCD1234", false)]   // same serial without hyphen
     [InlineData("abcd-1234", false)]  // same serial lowercased
     [InlineData("9999-8888", true)]   // identical label + size, different stick
-    [InlineData(null, false)]         // serial unavailable falls back cleanly
+    [InlineData(null, true)]          // serial lost after discovery
     public void IdenticalLookingDriveWithDifferentVolumeSerial_IsRefused(string? liveSerial, bool refused)
     {
         Assert.Equal(refused, UsbTargetSafety.GetChangedDriveReason(Listed, "TECHBENCH", 32_000_000_000L, liveSerial) is not null);

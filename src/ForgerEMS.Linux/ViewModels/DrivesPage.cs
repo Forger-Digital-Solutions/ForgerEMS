@@ -15,6 +15,16 @@ public sealed record ValidationChoice(DriveValidationMode Mode, string Name, str
 
 public sealed class DrivesPage : PageViewModel, IDisposable
 {
+    public string[] SpeedProfiles { get; } = ["Sequential write / shuffled read", "Sequential", "Random"];
+    public int[] BlockSizes { get; } = [4096, 1024, 64];
+    private readonly Dictionary<(string Uuid, string Serial, string Device, string Profile, int Block, int Size, bool Direct), double> _writes = new();
+    private double _writeBar;
+    private double _readBar;
+    public double WriteBar { get => _writeBar; private set => SetProperty(ref _writeBar, value); }
+    public double ReadBar { get => _readBar; private set => SetProperty(ref _readBar, value); }
+    public bool HasChart => WriteBar > 0;
+    public int SpeedProfile { get; set; }
+    public int BlockSize { get; set; } = 4096;
     private readonly DriveValidationService _validation = new();
     private CancellationTokenSource? _operation;
     private bool _isBusy;
@@ -33,10 +43,25 @@ public sealed class DrivesPage : PageViewModel, IDisposable
         {
             new ValidationChoice(DriveValidationMode.QuickSafeCheck, "Quick check", "A few MB. Finds errors, not fake capacity."),
             new ValidationChoice(DriveValidationMode.SampledCapacityCheck, "Sampled check", "Tens of MB. Finds errors, not fake capacity."),
-            new ValidationChoice(DriveValidationMode.FullFreeSpaceValidation, "Full capacity test", "Fills all free space. Reveals fake capacity. Can take hours.")
+            new ValidationChoice(DriveValidationMode.FullFreeSpaceValidation, "Check free space", "Tests available space for corruption and aliasing. Back up first. Can take hours.")
         };
         _validationChoice = ValidationChoices[0];
 
+        ExportCommand = new AsyncCommand(async () =>
+        {
+            if (Volume is not { } selected) return;
+            var report = StorageReport.Capture(selected.ToTarget(), ReferenceEquals(selected, _checkedVolume) ? _check : null);
+            report.Fields["Read only"] = new("AVAILABLE", selected.IsReadOnly.ToString());
+            if (!selected.IsMounted) report.Fields["Free bytes"] = new("UNAVAILABLE");
+            var folder = App.Services.Paths.DataDirectory;
+            var path = System.IO.Path.Combine(folder, $"storage-{Guid.NewGuid():N}.json");
+            await Task.Run(() =>
+            {
+                System.IO.Directory.CreateDirectory(folder);
+                report.Export(path);
+            });
+            Finish("Storage report saved", path, StatusKind.Good);
+        }, app.Report);
         RefreshCommand = new AsyncCommand(app.RefreshDrivesAsync, app.Report);
         MountCommand = new AsyncCommand(MountAsync, app.Report, () => Volume is { IsMounted: false } && !IsBusy);
         OpenCommand = new AsyncCommand(() => app.OpenAsync(Volume!.MountPoint!), app.Report, () => Volume?.IsMounted == true);
@@ -49,6 +74,9 @@ public sealed class DrivesPage : PageViewModel, IDisposable
         app.VolumesChanged += (_, _) => OnSelectionChanged();
     }
 
+    private LinuxVolume? _checkedVolume;
+    private DriveValidationResult? _check;
+    public AsyncCommand ExportCommand { get; }
     public AsyncCommand RefreshCommand { get; }
     public AsyncCommand MountCommand { get; }
     public AsyncCommand OpenCommand { get; }
@@ -163,6 +191,9 @@ public sealed class DrivesPage : PageViewModel, IDisposable
 
     private void OnSelectionChanged()
     {
+        WriteBar = ReadBar = 0;
+        OnPropertyChanged(nameof(HasChart));
+        ResultTitle = string.Empty;
         Details.Clear();
         if (Volume is { } volume)
         {
@@ -184,6 +215,8 @@ public sealed class DrivesPage : PageViewModel, IDisposable
             Row("File system", volume.FileSystem);
             Row("Size", target.DisplayTotalBytes);
             Row("Free", volume.IsMounted ? target.DisplayFreeBytes : string.Empty);
+            Row("Access", volume.IsReadOnly ? "Read only" : "Writable mount reported");
+            Row("SMART", "Unavailable. A USB bridge may hide health data.");
             Row("Ventoy", volume.HasVentoyCompanion ? "Ventoy boot partition found" : "No Ventoy boot partition found");
         }
 
@@ -241,22 +274,7 @@ public sealed class DrivesPage : PageViewModel, IDisposable
             return false;
         }
 
-        var live = scan.Volumes.FirstOrDefault(v =>
-            string.Equals(v.MountPoint, expected.MountPoint, StringComparison.Ordinal));
-        if (live is null)
-        {
-            Finish("Drive changed or removed",
-                $"The drive at {expected.MountPoint} is no longer mounted. Refresh the drive list and select it again.",
-                StatusKind.Problem);
-            return false;
-        }
-
-        var reason = UsbTargetSafety.GetChangedDriveReason(expected.ToTarget(), live.Label, live.SizeBytes, live.Uuid);
-        if (reason is not null ||
-            !string.Equals(live.DevicePath, expected.DevicePath, StringComparison.Ordinal) ||
-            (!string.IsNullOrWhiteSpace(expected.Serial) &&
-             !string.IsNullOrWhiteSpace(live.Serial) &&
-             !string.Equals(live.Serial, expected.Serial, StringComparison.OrdinalIgnoreCase)))
+        if (scan.ResolveForWrite(expected) is null)
         {
             Finish("Drive changed",
                 $"The drive mounted at {expected.MountPoint} is not the one that was listed. Refresh the drive list and select it again.",
@@ -279,17 +297,37 @@ public sealed class DrivesPage : PageViewModel, IDisposable
                 return;
             }
 
-            var result = await Task.Run(() => UsbFileBenchmarkEngine.RunAsync(target, null, operation.Token));
+            var profile = (FileBenchmarkProfile)SpeedProfile;
+            var block = BlockSize;
+            var result = await Task.Run(() => UsbFileBenchmarkEngine.RunAsync(target, null, operation.Token, profile, block));
             if (!result.Succeeded)
             {
                 Finish("Speed check did not complete", result.SummaryLine, StatusKind.Problem);
                 return;
             }
 
-            var read = result.ReadLikelyCached || result.ReadIsEstimate
+            var read = !result.ReadBypassedCache || result.ReadLikelyCached || result.ReadIsEstimate
                 ? "Read not verified: the system cache probably served it."
-                : $"Read {result.ReadSpeedMBps:0.0} MB/s.";
-            Finish($"Write {result.WriteSpeedMBps:0.0} MB/s", $"{read} Test size {result.TestSizeMb} MB on {Volume?.DisplayName}.",
+                : $"Read {result.ReadSpeedMBps:0.0} MiB/s.";
+            if (!ReferenceEquals(volume, Volume) || !await IsStillTheListedVolumeAsync(volume, operation.Token))
+                return;
+            var key = (volume.Uuid, volume.Serial, volume.DevicePath, result.ProfileName, block,
+                result.TestSizeMb, result.ReadBypassedCache);
+            var comparison = _writes.TryGetValue(key, out var prior)
+                ? $" Previous matching write {prior:0.0} MiB/s." : string.Empty;
+            _writes[key] = result.WriteSpeedMBps;
+            var max = Math.Max(0.1, Math.Max(result.WriteSpeedMBps, result.ReadSpeedMBps));
+            WriteBar = result.WriteSpeedMBps * 100 / max;
+            ReadBar = result.ReadSpeedMBps * 100 / max;
+            OnPropertyChanged(nameof(HasChart));
+            var folder = System.IO.Path.Combine(App.Services.Paths.DataDirectory, "benchmarks");
+            System.IO.Directory.CreateDirectory(folder);
+            var path = System.IO.Path.Combine(folder, $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.json");
+            await using (var stream = new System.IO.FileStream(path, System.IO.FileMode.CreateNew, System.IO.FileAccess.Write))
+                await System.Text.Json.JsonSerializer.SerializeAsync(stream, result);
+            Finish($"Write {result.WriteSpeedMBps:0.0} MiB/s",
+                $"{read} {profile}, {block} KiB, {result.TestSizeMb} MiB, {result.DurationMs} ms. " +
+                $"Write {result.WriteIops:0.0} IOPS, mean {result.MeanWriteMilliseconds:0.00} ms including flush.{comparison} Saved {path}",
                 StatusKind.Good);
         }
         catch (OperationCanceledException)
@@ -341,6 +379,8 @@ public sealed class DrivesPage : PageViewModel, IDisposable
                 ((IProgress<DriveValidationProgress>)progress).Report,
                 operation.Token));
 
+            _checkedVolume = volume;
+            _check = result;
             var kind = result.IsSuccessfulForUsbBuilder ? StatusKind.Good
                 : result.Status == DriveValidationStatus.Cancelled ? StatusKind.Neutral
                 : result.ShouldWarnUsbBuilder ? StatusKind.Problem : StatusKind.Attention;
@@ -354,6 +394,7 @@ public sealed class DrivesPage : PageViewModel, IDisposable
 
             var warnings = lines.Where(l => !l.StartsWith(metrics, StringComparison.Ordinal));
             Finish(DriveValidationUiCopy.StatusDisplay(result.Status),
+                $"{result.Evidence.BytesVerified:N0} bytes verified in test files. " +
                 string.Join(" ", warnings.Prepend(result.Summary)), kind);
         }
         catch (OperationCanceledException)

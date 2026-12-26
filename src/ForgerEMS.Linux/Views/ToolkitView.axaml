@@ -64,6 +64,12 @@
         <WrapPanel>
           <Button Margin="0,0,8,8" Classes="primary" Content="Check drive" Command="{Binding CheckCommand}" />
           <Button Margin="0,0,8,8" Content="Full verify" Command="{Binding FullVerifyCommand}" />
+          <Button Margin="0,0,8,8" Content="Save profile" Command="{Binding ExportProfileCommand}" />
+          <Button Margin="0,0,8,8" Content="Restore profile…" Command="{Binding ImportProfileCommand}" />
+        </WrapPanel>
+        <SelectableTextBlock Text="{Binding ProfileMessage}" TextWrapping="Wrap" />
+        <TextBlock Classes="h2" Text="Change toolkit files" />
+        <WrapPanel>
           <Button Margin="0,0,8,8" Content="Add layout…" Command="{Binding BuildCommand}" />
           <Button Margin="0,0,8,8" Content="Download missing…" Command="{Binding DownloadCommand}" />
           <Button Margin="0,0,8,8" Content="Update toolkit…" Command="{Binding UpdateCommand}" />
