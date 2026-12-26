@@ -1,5 +1,61 @@
 # ForgerEMS — Current Engineering & Launch Handoff
 
+## Rebuild integration · 26 December 2026 UTC
+
+The separate rebuild worktree combines #12 (77d3669) with the safety changes in
+[#13](https://github.com/Forger-Digital-Solutions/ForgerEMS/pull/13) (b8437bd).
+Windows Release tests passed 1,824 with two small-volume skips. VERSION still
+reads 1.3.1 on the rebuild branch. Never distribute that branch as a safety
+package. Keep erase-and-rebuild disabled for physical QA without specific consent.
+
+The isolated J: toolkit-only test used the 1.4 development core before the
+integration. It rejected a pre-cancelled apply, removed 18 planned items without
+a failure, restored the core layout and shortcut, matched all six sentinels and
+verified cleanup. Repeat against the final integrated release. No physical erase.
+
+The independent 1.3.1 validation candidate uses test merge c75221e of 6a5872d
+and b8437bd. CI passed [Windows](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51868470407),
+[installer lifecycle](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51868470363)
+and [Linux](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51868470340).
+Both archive digests and the assembled package set passed verification.
+No attestation was returned for the ZIP or AppImage. In native 125% WPF
+the drive list started unselected and the keyboard-accessible opt-in was off.
+Startup and navigation produced no observed benchmark probes.
+Stable publication and unsigned distribution remain pending owner approval.
+
+## Follow-up to PR #13, 2026-12-26 UTC
+
+- The original WPF build selected D: during QA. A new 44 MiB temporary benchmark file appeared there during the session. We left both the new probe and the older one untouched. No erase or format was performed.
+- The previous commit 5140456 prevented automatic selection with multiple targets. The follow-up requires explicit consent per selection for automatic test writes, cancels scheduled probes on revocation and rejects unmatched cached health reports. Manual tests remain available.
+- Release configuration passed 1,808 Windows tests with two skips. Repeat the native multi-device test with this commit and confirm no automatic write before opt-in. Rebuild the validation set after CI. The older packages do not include these fixes.
+- Isolated J: backend setup (layout only), shortcut update and verification preserved six sentinels. Do not infer full installation, capacity, or rebuild certification.
+
+## Windows validation update, 2026-12-25 UTC
+
+Branch `codex/ems-release-validation-1225` builds on #11 (`6a5872d`).
+Keep #11 → #9 → #7 → main separate from #12 (`77d3669`) → #10 → #8.
+All six PRs were drafts at inspection. Main remains `e401e75`. All nine public
+v1.3.0-preview.1 downloads matched GitHub digests, including both checksum files.
+
+- [Windows packages and installer tests](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51860467077)
+  and [Linux packages and tests](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51860467052)
+  produced the **previous** validation set, based on PR #11 test merge `74b2648`.
+  Both artifact archives matched GitHub SHA-256. The assembled five packages,
+  metadata, notes file and checksums passed release_set.py verification for
+  v1.3.1-preview.0. ZIP attestation lookup returned HTTP 404. Do not publish this set.
+- Windows 1,801 tests passed and two skipped before these changes. Linux CI passed
+  164 and skipped five. Ubuntu WSL portable install, self-test and uninstall
+  passed, as did the AppImage self-test in extraction mode. No physical USB in WSL.
+- [Partial hardware results](../production/PHYSICAL_USB_TEST.md) cover an isolated
+  folder only. Startup and six WPF navigation buttons were checked at 125% scaling.
+  Automatic selection of an unrelated drive during QA prompted the selection fix.
+- Rebuild from this branch and rerun checks on each integrated head. Verify the
+  remaining physical rows, assisted navigation, additional DPI settings, Linux
+  desktop and live download recovery. Obtain explicit approval before destructive
+  testing or stable unsigned publication. No publication or owner agreements executed.
+
+## Previous engineering record
+
 **Updated (UTC):** 2026-12-25T22:55:00Z  
 **Agent / Model:** Antigravity + Neon  
 **Organization:** Forger Digital Solutions (FDS)  

@@ -29,7 +29,7 @@ public interface IFullRebuildOperations
     /// <summary>True when the drive holds nothing but what a fresh format or Ventoy leaves.</summary>
     bool LooksFreshlyFormatted(string root);
 
-    Task SetupToolkitAsync(string root);
+    Task SetupToolkitAsync(string root, UsbDisk? confirmedDisk = null);
     bool Confirm(string title, string message);
 
     /// <summary>Verifies that the Mode C1 target volume has not been swapped since it was selected.</summary>
@@ -108,6 +108,12 @@ public sealed class FullRebuildViewModel : ObservableObject
         get => _isEraseMode;
         set
         {
+            if (value != _isEraseMode)
+            {
+                ConfirmationText = string.Empty;
+                WaitingForVentoy = false;
+            }
+
             if (SetProperty(ref _isEraseMode, value) && value)
             {
                 IsToolkitMode = false;
@@ -137,7 +143,13 @@ public sealed class FullRebuildViewModel : ObservableObject
         get => _installVentoy;
         set
         {
-            SetProperty(ref _installVentoy, value);
+            if (!SetProperty(ref _installVentoy, value))
+            {
+                return;
+            }
+
+            ConfirmationText = string.Empty;
+            WaitingForVentoy = false;
             OnPropertyChanged(nameof(BlockReason));
             OnPropertyChanged(nameof(ConfirmationPrompt));
             Refresh();
@@ -306,6 +318,7 @@ public sealed class FullRebuildViewModel : ObservableObject
     {
         var confirmed = _selectedDisk!;
         var typed = ConfirmationText;
+        var installVentoy = InstallVentoy;
         await RunAsync(async () =>
         {
             // The list may be minutes old: look again before anything destructive.
@@ -317,6 +330,12 @@ public sealed class FullRebuildViewModel : ObservableObject
                 return;
             }
 
+            if (!IsEraseMode || _selectedDisk != confirmed || InstallVentoy != installVentoy || ConfirmationText != typed)
+            {
+                Status = "The selection changed. Check the drive and confirm again.";
+                return;
+            }
+
             var reason = Block(now);
             if (reason is not null)
             {
@@ -325,22 +344,31 @@ public sealed class FullRebuildViewModel : ObservableObject
             }
 
             ConfirmationText = string.Empty;
-            if (InstallVentoy)
-            {
-                var launch = await _operations.LaunchVentoyAsync();
-                Status = launch.Ok
-                    ? $"In Ventoy's window choose the drive that is {UsbDiskRow.Summary(now)}, install, close it, then press Continue."
-                    : $"{launch.Message} Nothing was erased.";
-                WaitingForVentoy = launch.Ok;
-                return;
-            }
-
             var newline = Environment.NewLine;
             if (!_operations.Confirm("Erase the whole drive",
                     $"ALL files on this drive will be erased:{newline}{newline}{UsbDiskRow.Describe(now)}{newline}{newline}" +
                     "This cannot be undone. Erase it?"))
             {
                 Status = "Nothing was erased.";
+                return;
+            }
+
+            if (installVentoy)
+            {
+                // The confirmation dialog can stay open while the connected disks change.
+                _allDisks = await _operations.ListDisksAsync();
+                var current = _allDisks.FirstOrDefault(d => d.Number == confirmed.Number);
+                if (current is null || !DiskErase.IsSameDisk(confirmed, current) || Block(current) is not null)
+                {
+                    Status = "The drive or its safety status changed. Find the drives again.";
+                    return;
+                }
+
+                var launch = await _operations.LaunchVentoyAsync();
+                Status = launch.Ok
+                    ? $"In Ventoy's window choose the drive that is {UsbDiskRow.Summary(now)}, install, close it, then press Continue."
+                    : $"{launch.Message} Nothing was erased.";
+                WaitingForVentoy = launch.Ok;
                 return;
             }
 
@@ -352,7 +380,7 @@ public sealed class FullRebuildViewModel : ObservableObject
                 return;
             }
 
-            await BuildOnAsync(erased.DriveLetter);
+            await BuildOnAsync(erased.DriveLetter, confirmed);
         });
     }
 
@@ -363,6 +391,7 @@ public sealed class FullRebuildViewModel : ObservableObject
         {
             var allDisks = await _operations.ListDisksAsync();
             var matches = allDisks.Where(d => IsUsb(d) && d.SizeBytes == confirmed.SizeBytes &&
+                d.Model.Equals(confirmed.Model, StringComparison.OrdinalIgnoreCase) &&
                 d.UniqueId.Equals(confirmed.UniqueId, StringComparison.OrdinalIgnoreCase) &&
                 d.SerialNumber.Equals(confirmed.SerialNumber, StringComparison.OrdinalIgnoreCase)).ToList();
             var matched = matches.Count == 1 ? matches[0] : null;
@@ -390,16 +419,23 @@ public sealed class FullRebuildViewModel : ObservableObject
             }
 
             WaitingForVentoy = false;
-            await BuildOnAsync(data.Letter);
+            await BuildOnAsync(data.Letter, matched!);
         });
     }
 
-    private async Task BuildOnAsync(string letter)
+    private async Task BuildOnAsync(string letter, UsbDisk confirmed)
     {
         Status = "Building the toolkit on the new drive…";
         SelectedDisk = null;
         Disks.Clear();
-        await _operations.SetupToolkitAsync($"{letter}:\\");
+        var disks = await _operations.ListDisksAsync();
+        if (!DiskErase.IsConfirmedVolume(confirmed, disks, letter, _operations.SystemDrive, _operations.ApplicationPath))
+        {
+            Status = "The drive was erased, but its new volume could not be verified. Toolkit setup stopped.";
+            return;
+        }
+
+        await _operations.SetupToolkitAsync($"{letter}:\\", confirmed);
         Status = $"The drive was erased and the toolkit is on {letter}:.";
     }
 

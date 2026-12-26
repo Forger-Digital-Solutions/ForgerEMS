@@ -94,9 +94,7 @@ function Get-EraseBlockReason {
 
     $others = @($AllDisks | Where-Object { $_.number -ne $Disk.number })
     if (-not $Disk.uniqueId) {
-        if (@($others | Where-Object { Test-UsbBus -Disk $_ }).Count -gt 0) {
-            return "This disk reports no identity, so it cannot be told from the other USB drive. Unplug the other one."
-        }
+        return "This disk reports no identity. Erasing it safely requires a unique disk identifier."
     }
     elseif (@($others | Where-Object { $_.uniqueId -eq $Disk.uniqueId }).Count -gt 0) {
         return "Two drives report the same identity. Unplug the one you do not want erased, then refresh."

@@ -283,6 +283,19 @@ public sealed class MainWindowXamlLoadTests
                     autoIntelligenceOrchestrator: new NoOpAutoIntelligenceOrchestrator());
 
                 var mainWindow = new VentoyToolkitSetup.Wpf.MainWindow(mainViewModel);
+                var selector = Assert.IsType<ComboBox>(mainWindow.FindName("UsbTargetSelector"));
+                Assert.Equal("USB target", System.Windows.Automation.AutomationProperties.GetName(selector));
+                var drive = new VentoyToolkitSetup.Wpf.Models.UsbTargetInfo { RootPath = @"J:\" };
+                var row = new ComboBoxItem { Style = selector.ItemContainerStyle, DataContext = drive };
+                row.ApplyTemplate();
+                row.Measure(new Size(600, 80));
+                row.Arrange(new Rect(0, 0, 600, 80));
+                row.UpdateLayout();
+                Assert.Equal(drive.DisplayName, System.Windows.Automation.AutomationProperties.GetName(row));
+                var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(row);
+                Assert.Equal(drive.DisplayName, peer.GetName());
+                Assert.Contains(@"J:\", peer.GetName());
+
                 var readableCombo = mainWindow.TryFindResource("ReadableComboBoxStyle") as Style;
                 Assert.NotNull(readableCombo);
                 Assert.Contains(

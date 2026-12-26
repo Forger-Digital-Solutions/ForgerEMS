@@ -66,6 +66,11 @@ public enum UsbPortLabelValidity
 /// <summary>Persisted USB speed sample for Intelligence, diagnostics, and machine profile.</summary>
 public sealed class UsbIntelligenceBenchmarkResult
 {
+    public string VolumeIdentityHash { get; init; } = string.Empty;
+
+    public bool MatchesVolume(string? identity) =>
+        !string.IsNullOrWhiteSpace(identity) && string.Equals(VolumeIdentityHash, identity, StringComparison.OrdinalIgnoreCase);
+
     public bool Succeeded { get; init; }
 
     /// <summary>Populated when <see cref="Succeeded"/> is false; distinguishes cancel from I/O errors.</summary>

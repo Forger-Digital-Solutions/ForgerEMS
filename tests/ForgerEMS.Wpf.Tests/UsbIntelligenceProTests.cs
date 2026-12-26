@@ -669,6 +669,7 @@ public sealed class UsbIntelligenceProTests
             profile.KnownPorts.Add(rec);
             profile.PendingBenchmarkByDriveLetter["P"] = new UsbIntelligenceBenchmarkResult
             {
+                VolumeIdentityHash = "volume-dev-d",
                 Succeeded = true,
                 WriteSpeedMBps = 120,
                 ReadSpeedMBps = 130,
@@ -713,6 +714,7 @@ public sealed class UsbIntelligenceProTests
             var profile = store.LoadOrCreate();
             profile.UnverifiedBenchmarkByDriveLetter["Q"] = new UsbIntelligenceBenchmarkResult
             {
+                VolumeIdentityHash = "volume-dev-e",
                 Succeeded = true,
                 WriteSpeedMBps = 90,
                 ReadSpeedMBps = 95,
@@ -895,6 +897,7 @@ public sealed class UsbIntelligenceProTests
             profile.KnownPorts.Add(rec);
             profile.PendingBenchmarkByDriveLetter["X"] = new UsbIntelligenceBenchmarkResult
             {
+                VolumeIdentityHash = "volume-dev-x",
                 Succeeded = true,
                 WriteSpeedMBps = 62,
                 ReadSpeedMBps = 4000,

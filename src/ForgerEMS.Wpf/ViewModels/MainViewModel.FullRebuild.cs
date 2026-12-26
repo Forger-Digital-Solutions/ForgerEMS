@@ -139,7 +139,7 @@ public sealed partial class MainViewModel
             Directory.EnumerateFileSystemEntries(root)
                 .All(entry => FreshEntries.Contains(Path.GetFileName(entry), StringComparer.OrdinalIgnoreCase));
 
-        public async Task SetupToolkitAsync(string root)
+        public async Task SetupToolkitAsync(string root, UsbDisk? confirmedDisk = null)
         {
             UsbTargetInfo? target = null;
             // A new volume can take a moment to appear in the list.
@@ -162,6 +162,18 @@ public sealed partial class MainViewModel
             if (UsbTargetSafety.GetExecutionBlockReason(target) is { } reason)
             {
                 throw new InvalidOperationException(reason);
+            }
+
+            // The target list may have changed while waiting for the new volume.
+            if (confirmedDisk is not null &&
+                !DiskErase.IsConfirmedVolume(confirmedDisk, await ListDisksAsync(), root[..1], SystemDrive, ApplicationPath))
+            {
+                throw new InvalidOperationException("The confirmed disk no longer owns the target volume. Setup stopped.");
+            }
+
+            if (!app.IsStillTheListedDrive("Rebuild toolkit", target))
+            {
+                throw new InvalidOperationException("The selected volume changed. Setup stopped.");
             }
 
             app.SelectedUsbTarget = target;
