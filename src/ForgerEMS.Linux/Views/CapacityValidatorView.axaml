@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ForgerEMS.Linux.ViewModels"
+             xmlns:views="using:ForgerEMS.Linux.Views"
+             x:Class="ForgerEMS.Linux.Views.CapacityValidatorView"
+             x:DataType="vm:CapacityValidatorPage">
+  <StackPanel Spacing="16">
+
+    <Border Classes="panel">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h2" Text="Counterfeit &amp; capacity validation" />
+        <TextBlock Classes="secondary" Text="{Binding TargetLabel}" />
+        <WrapPanel>
+          <ComboBox Margin="0,0,10,8" ItemsSource="{Binding DepthOptions}" SelectedItem="{Binding SelectedDepth, Mode=TwoWay}"
+                    MinWidth="240" AutomationProperties.Name="Capacity validation depth">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:CapacityDepthOption">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <Button Margin="0,0,8,8" Classes="primary" Content="Start capacity check" Command="{Binding RunCommand}" />
+          <Button Margin="0,0,8,8" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}" />
+          <Button Margin="0,0,8,8" Content="Export JSON report" Command="{Binding ExportCommand}" />
+        </WrapPanel>
+        <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}" Height="8"
+                     AutomationProperties.Name="Capacity validation progress" />
+        <TextBlock FontWeight="SemiBold" Text="{Binding VerdictText}"
+                   Foreground="{Binding VerdictKind, Converter={x:Static views:Converters.Status}}" />
+        <TextBlock Classes="secondary" Text="{Binding StatusMessage}" />
+      </StackPanel>
+    </Border>
+
+    <!-- Capacity KPI cards -->
+    <UniformGrid Columns="4">
+      <Border Classes="panel" Margin="0,0,6,0">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="muted" Text="ADVERTISED" />
+          <TextBlock FontSize="17" FontWeight="SemiBold" Text="{Binding AdvertisedText}" />
+        </StackPanel>
+      </Border>
+      <Border Classes="panel" Margin="3,0">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="muted" Text="AVAILABLE" />
+          <TextBlock FontSize="17" FontWeight="SemiBold" Text="{Binding AvailableText}" />
+        </StackPanel>
+      </Border>
+      <Border Classes="panel" Margin="3,0">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="muted" Text="TESTED" />
+          <TextBlock FontSize="17" FontWeight="SemiBold" Text="{Binding TestedText}" />
+        </StackPanel>
+      </Border>
+      <Border Classes="panel" Margin="6,0,0,0">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="muted" Text="VERIFIED" />
+          <TextBlock FontSize="17" FontWeight="SemiBold" Text="{Binding VerifiedText}" Foreground="{DynamicResource GoodBrush}" />
+        </StackPanel>
+      </Border>
+    </UniformGrid>
+
+    <!-- Honest test limitations callout -->
+    <Border Classes="callout">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="h2" Text="Scope and limitations" />
+        <TextBlock Classes="secondary" Text="{Binding LimitationsText}" />
+      </StackPanel>
+    </Border>
+
+    <!-- Verified chunks / region outcomes -->
+    <Border Classes="panel">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="h2" Text="Verified regions &amp; detected errors" />
+        <ItemsControl ItemsSource="{Binding Errors}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <TextBlock Foreground="{DynamicResource ProblemBrush}" Text="{Binding}" TextWrapping="Wrap" Margin="0,2" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ListBox ItemsSource="{Binding Regions}" MaxHeight="220" AutomationProperties.Name="Verified regions">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:CapacityRegionRow">
+              <Grid ColumnDefinitions="90,110,150,*">
+                <TextBlock Classes="mono" Text="{Binding RegionLabel}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Classes="muted" Text="{Binding OffsetText}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" FontWeight="SemiBold" Text="{Binding StatusText}"
+                           Foreground="{Binding Kind, Converter={x:Static views:Converters.Status}}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Classes="secondary" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </StackPanel>
+    </Border>
+
+  </StackPanel>
+</UserControl>

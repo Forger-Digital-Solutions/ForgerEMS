@@ -1,0 +1,1392 @@
+{
+  "scope": "Resolved NuGet packages only. Bundled scripts, native binaries, assets and their dependencies require separate review. License expressions are publisher metadata, not legal approval.",
+  "packages": [
+    {
+      "id": "Avalonia",
+      "version": "11.3.24",
+      "nuspec": {
+        "authors": {
+          "text": "Avalonia Team",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/AvaloniaUI/Avalonia/",
+            "commit": "33b76110c35c1e5843fecb309f56f995bd4b0c14"
+          }
+        }
+      },
+      "package_sha512_base64": "aBrj3gzRoCDPXtsja5XpHKeByoSFIAxl2YSFumbpBAkJzHfQjXO/leKV1FYlhnSJcM0M6d5/x/M/zc75JAjh8Q==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Avalonia.Angle.Windows.Natives",
+      "version": "2.1.25547.20250602",
+      "nuspec": {
+        "authors": {
+          "text": "Avalonia Team",
+          "attributes": {}
+        },
+        "license": {
+          "text": "LICENSE",
+          "attributes": {
+            "type": "file"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://aka.ms/deprecateLicenseUrl",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/AvaloniaUI/angle/",
+            "commit": "cb8b4e1307a9d8f5ff56b8c5973bea4158ffead8"
+          }
+        }
+      },
+      "package_sha512_base64": "XPS6c5xP4L+eNq0rTUgTOCOeqYIW5hiPjC969e+9y4kmzn1q8t+VEHH42SlNTSXOHlKDXyv0rAjD3Oul5QOuYA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Avalonia.BuildServices",
+      "version": "11.3.2",
+      "nuspec": {
+        "authors": {
+          "text": "Avalonia Team",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/AvaloniaUI/Avalonia.BuildServices",
+            "commit": "777f975b0a0cecf0311273711d56697212c558c0"
+          }
+        }
+      },
+      "package_sha512_base64": "Iz+GjnSrkeVoGABK0Kp9C7bpeARN3PAGHjc62gahhGsXqC6Ux3erkHukhMGHPSIStH01OdJpTomkFfGvBHwwRQ==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Avalonia.Desktop",
+      "version": "11.3.24",
+      "nuspec": {
+        "authors": {
+          "text": "Avalonia Team",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/AvaloniaUI/Avalonia/",
+            "commit": "33b76110c35c1e5843fecb309f56f995bd4b0c14"
+          }
+        }
+      },
+      "package_sha512_base64": "Tqp7V8ufS4Zr6P4aZJtBA2AWHNNPJLSL/0zV0++mGwiidTT9NzXHUD1Pn9Xt2Zdgg8xxzp9UKPgSJ9QUcmC2+w==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Avalonia.Fonts.Inter",
+      "version": "11.3.24",
+      "nuspec": {
+        "authors": {
+          "text": "Avalonia Team",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/AvaloniaUI/Avalonia/",
+            "commit": "33b76110c35c1e5843fecb309f56f995bd4b0c14"
+          }
+        }
+      },
+      "package_sha512_base64": "I1gpELPYwe7nyhodj0Kg/W/NC19srr8//CEggNyYXqfAhmJUfjUWBkpr8BSZgvzH9cJoF590paRWbEZ2hadyTg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Avalonia.FreeDesktop",
+      "version": "11.3.24",
+      "nuspec": {
+        "authors": {
+          "text": "Avalonia Team",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/AvaloniaUI/Avalonia/",
+            "commit": "33b76110c35c1e5843fecb309f56f995bd4b0c14"
+          }
+        }
+      },
+      "package_sha512_base64": "nvuraXTkd/iyh/VAVqfDACDZgGs88PYxEhJ1TGvrvwgHHOeDYTBoVC8b+6IYKNen3Unie4t608wRuG040LLl3w==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Avalonia.Native",
+      "version": "11.3.24",
+      "nuspec": {
+        "authors": {
+          "text": "Avalonia Team",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/AvaloniaUI/Avalonia/",
+            "commit": "33b76110c35c1e5843fecb309f56f995bd4b0c14"
+          }
+        }
+      },
+      "package_sha512_base64": "4mUTos9+M6Y7l1hXcIYuhLwnknyQfxaDK+nTXCQftyXYyx3AyZA8SpyUI17mBC7oUAg5nrjBxxZQMQelAYjDSg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Avalonia.Remote.Protocol",
+      "version": "11.3.24",
+      "nuspec": {
+        "authors": {
+          "text": "Avalonia Team",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/AvaloniaUI/Avalonia/",
+            "commit": "33b76110c35c1e5843fecb309f56f995bd4b0c14"
+          }
+        }
+      },
+      "package_sha512_base64": "1vNgK7Q9UAFfvfTuZJ2W4AuaOUjj9NcFvtG3TmRHK1Idjh/yQnGIcPFrYLNh4DnreBZSqsV9wh17Ee3qVb7tfg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Avalonia.Skia",
+      "version": "11.3.24",
+      "nuspec": {
+        "authors": {
+          "text": "Avalonia Team",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/AvaloniaUI/Avalonia/",
+            "commit": "33b76110c35c1e5843fecb309f56f995bd4b0c14"
+          }
+        }
+      },
+      "package_sha512_base64": "WOvXM69aIervm1LE4aEqMpblKjTnhgmyBBQXFRJzO35HNCGMUWMTVa7j9/8UGt4pVAdryILBi3+7OGI29D7gVg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Avalonia.Themes.Fluent",
+      "version": "11.3.24",
+      "nuspec": {
+        "authors": {
+          "text": "Avalonia Team",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/AvaloniaUI/Avalonia/",
+            "commit": "33b76110c35c1e5843fecb309f56f995bd4b0c14"
+          }
+        }
+      },
+      "package_sha512_base64": "sUxpLoUIKI5tcq8FkSCEJSDvCVUnCJvpXujG7V6cq20zaqxD/+xcH9MiPBl1pzf/T5B5Ank9zfYerx2lu/or8g==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Avalonia.Win32",
+      "version": "11.3.24",
+      "nuspec": {
+        "authors": {
+          "text": "Avalonia Team",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/AvaloniaUI/Avalonia/",
+            "commit": "33b76110c35c1e5843fecb309f56f995bd4b0c14"
+          }
+        }
+      },
+      "package_sha512_base64": "OEg8dNE23BqfZy4JVij0jRWaIToMz5PWWss0yyK61XeEZctWlLw8Dp7rn4c8kKWtU4WOEpy8LM28ARwo5mjfsA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Avalonia.X11",
+      "version": "11.3.24",
+      "nuspec": {
+        "authors": {
+          "text": "Avalonia Team",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/AvaloniaUI/Avalonia/",
+            "commit": "33b76110c35c1e5843fecb309f56f995bd4b0c14"
+          }
+        }
+      },
+      "package_sha512_base64": "1MEUYNbHJHuQWS02fxU+g8PCAxBhZrK70N1jTi4k8c47r51mxwOksnf2BSO2PuaFFyq2jkbZKgEjKP1P2pwdvg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "HarfBuzzSharp",
+      "version": "8.3.1.1",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+            "branch": "release/3.119.0",
+            "commit": "64f24b1cddb68d30ec0ac6b661964178fc21d5ec"
+          }
+        }
+      },
+      "package_sha512_base64": "7R2URHlW+llcSGf+PutKe2fJfgDg2lpydiNiISy/JeYr5ZNuWWF8lKHL1Oa70KyQKFTQ02hmvZIO1qha5mOsjA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "HarfBuzzSharp.NativeAssets.Linux",
+      "version": "8.3.1.1",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+            "branch": "release/3.119.0",
+            "commit": "64f24b1cddb68d30ec0ac6b661964178fc21d5ec"
+          }
+        }
+      },
+      "package_sha512_base64": "Tb/+tdB8N3tfbX1UpljG4nL6eGhpxOam/b+Lv4X4nQGmBt3+JAWS823dN4B0cPBUa7x96abrBQjaFekdFKlWFw==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "HarfBuzzSharp.NativeAssets.macOS",
+      "version": "8.3.1.1",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+            "branch": "release/3.119.0",
+            "commit": "64f24b1cddb68d30ec0ac6b661964178fc21d5ec"
+          }
+        }
+      },
+      "package_sha512_base64": "BjFVhiqZnQfAHk3zst8tI6oyDCXuYlCbC95lfsh5fgxv6V/ksp6fay6aASDcdt9DHFR/e6+fqhmTbFqet42i5g==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "HarfBuzzSharp.NativeAssets.WebAssembly",
+      "version": "8.3.1.1",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+            "branch": "release/3.119.0",
+            "commit": "64f24b1cddb68d30ec0ac6b661964178fc21d5ec"
+          }
+        }
+      },
+      "package_sha512_base64": "dG1Svxgg2JchGYK0ZtJ0R33C5pipeCfLbcUwOyNVrZ7HkpkC1IS+IFKCvsLrqtKCSVLXCWrjsDxKm+Xug4TZ2w==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "HarfBuzzSharp.NativeAssets.Win32",
+      "version": "8.3.1.1",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+            "branch": "release/3.119.0",
+            "commit": "64f24b1cddb68d30ec0ac6b661964178fc21d5ec"
+          }
+        }
+      },
+      "package_sha512_base64": "W/ZQTDT5BARF1viNl1iWsonLYitN4Ql2HnIcuD6NMwFobu3Wpnqd1eR0L+um1e0dEGkyNy9DFZkmcSrW8eAq8w==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "MicroCom.Runtime",
+      "version": "0.11.0",
+      "nuspec": {
+        "authors": {
+          "text": "MicroCom.Runtime",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/kekekeks/MicroCom"
+          }
+        }
+      },
+      "package_sha512_base64": "wAcxF2406nuTatWKOGOYQ8eQsCe3FO1dPqgouF6pSxSlAt7VLKf2C7EMCsDnRL1uYv3M4BCOuq+XMcQI7s4DHg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Microsoft.CodeCoverage",
+      "version": "17.14.1",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/microsoft/vstest",
+            "commit": "490850ae3fdc1b470e3804ceab4f6a41cf89ae51"
+          }
+        }
+      },
+      "package_sha512_base64": "J/ZZlEKHfgDMZSUtDbsaccoLC1rrETvotQMMf4n6TbfLxytdYTP3dbKxaE5x2D+bXuwoESZeSgyd24Ao3prhZg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Microsoft.NET.Test.Sdk",
+      "version": "17.14.1",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/microsoft/vstest",
+            "commit": "490850ae3fdc1b470e3804ceab4f6a41cf89ae51"
+          }
+        }
+      },
+      "package_sha512_base64": "StGq/XXxPRDVTuHokqg1QDNWNo/NCHBF+7EAQWIt1revlYeTM/zdTEp193L1Sqtd0wIUhuT/7AiIzJKQ3HNxsw==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Microsoft.TestPlatform.ObjectModel",
+      "version": "17.14.1",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/microsoft/vstest",
+            "commit": "490850ae3fdc1b470e3804ceab4f6a41cf89ae51"
+          }
+        }
+      },
+      "package_sha512_base64": "+jiozvIIOnkO3pnZf4QIuswoZBbj8e4+RTx11KkfDbrhnFLYwSfuXkI0p/7xQIBP6XWfZvEsmfCPrzy9zIo+3Q==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Microsoft.TestPlatform.TestHost",
+      "version": "17.14.1",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/microsoft/vstest",
+            "commit": "490850ae3fdc1b470e3804ceab4f6a41cf89ae51"
+          }
+        }
+      },
+      "package_sha512_base64": "/V3Acu/lqnYDInFcadS5g+1Pd19Qd+xrdQqQ4t08i4euP9qWH6XGoyz6YldTBa6EUf2b/8cAoD8cLjzoCGATBA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Newtonsoft.Json",
+      "version": "13.0.3",
+      "nuspec": {
+        "authors": {
+          "text": "James Newton-King",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/JamesNK/Newtonsoft.Json",
+            "commit": "0a2e291c0d9c0c7675d445703e51750363a549ef"
+          }
+        }
+      },
+      "package_sha512_base64": "mbJSvHfRxfX3tR/U6n1WU+mWHXswYc+SB/hkOpx8yZZe68hNZGfymJu0cjsaJEkVzCMqePiU6LdIyogqfIn7kg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "SkiaSharp",
+      "version": "2.88.9",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/mono/SkiaSharp",
+            "branch": "release/2.88.9",
+            "commit": "9699cdf046a989423a5e5eca68e7fd813486d81c"
+          }
+        }
+      },
+      "package_sha512_base64": "Oi/6XgX0XNuA5nNe6UfpHgj/FF/FDHiC511Etq4MLNczQg0VtqQnShhrOnnUY6EnPif/f9eaUdCTclHrtu92HQ==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "SkiaSharp.NativeAssets.Linux",
+      "version": "2.88.9",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/mono/SkiaSharp",
+            "branch": "release/2.88.9",
+            "commit": "9699cdf046a989423a5e5eca68e7fd813486d81c"
+          }
+        }
+      },
+      "package_sha512_base64": "XGo+k6GOcOatzVSL0vdvoxERQ0bOTYEuUg8lDTM0LVrY0F6ihUM70Vyxm7xI2bvy730fFyXdcXBazO+ro/Rokg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "SkiaSharp.NativeAssets.macOS",
+      "version": "2.88.9",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/mono/SkiaSharp",
+            "branch": "release/2.88.9",
+            "commit": "9699cdf046a989423a5e5eca68e7fd813486d81c"
+          }
+        }
+      },
+      "package_sha512_base64": "dM+4ZXRvKRGTUpC/uSRpszHlBBXVq+2odZjr20BJxSr4Sl2u2kHrywu67Gp967Qtg83GyfYc6lXUPHIKeMPrzg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "SkiaSharp.NativeAssets.WebAssembly",
+      "version": "2.88.9",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/mono/SkiaSharp",
+            "branch": "release/2.88.9",
+            "commit": "9699cdf046a989423a5e5eca68e7fd813486d81c"
+          }
+        }
+      },
+      "package_sha512_base64": "wYFdhpBMJeG8PkOyLMSy2w7JMcE91NlQWitssModJDKfclvOZQrxsNwSvHDYNSzBnyrEUqq0YuevR4fUYB4OCg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "SkiaSharp.NativeAssets.Win32",
+      "version": "2.88.9",
+      "nuspec": {
+        "authors": {
+          "text": "Microsoft",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/mono/SkiaSharp",
+            "branch": "release/2.88.9",
+            "commit": "9699cdf046a989423a5e5eca68e7fd813486d81c"
+          }
+        }
+      },
+      "package_sha512_base64": "0YvYGUBBx/+3kwLU8b5YTowCToixLLRmmnOMrlUdo9PjkkCHuwqkLTSpADz7NQN9c2N4lOZ9AiI9EAobQhXu7A==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "Tmds.DBus.Protocol",
+      "version": "0.21.3",
+      "nuspec": {
+        "authors": {
+          "text": "Tom Deseyn",
+          "attributes": {}
+        },
+        "license": {
+          "text": "MIT",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/MIT",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/tmds/Tmds.DBus.git",
+            "branch": "refs/heads/release/0.21",
+            "commit": "8cb04f66c330b64244e996ff68f685f27f7381a0"
+          }
+        }
+      },
+      "package_sha512_base64": "8O8Z3ZgiWliBRi+JEYPDlNiqiSWzpkCEpr3KFa+b+LvZjAF/0ibI+ZqpIvSIerutb5IKyQrGGXJEe5Lhtf/oNA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.csproj",
+          "framework": "net10.0"
+        },
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "xunit",
+      "version": "2.9.3",
+      "nuspec": {
+        "authors": {
+          "text": "jnewkirk,bradwilson",
+          "attributes": {}
+        },
+        "license": {
+          "text": "Apache-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/Apache-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/xunit/xunit",
+            "commit": "9712244020d385955d33136b3fe3e87de43539cd"
+          }
+        }
+      },
+      "package_sha512_base64": "3/ayVPC7NQWQENR5REbOgXYsbhoJsmpnxQa5pO4lxbjGbckOs62nsm4kLErzc8ng7V5Xz08uwVjMqaZGJiXCrg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "xunit.abstractions",
+      "version": "2.0.3",
+      "nuspec": {
+        "authors": {
+          "text": "James Newkirk,Brad Wilson",
+          "attributes": {}
+        },
+        "licenseUrl": {
+          "text": "https://raw.githubusercontent.com/xunit/xunit/master/license.txt",
+          "attributes": {}
+        }
+      },
+      "package_sha512_base64": "PKJri5f0qEQPFvgY6CZR9XG8JROlWSdC/ZYLkkDQuID++Egn+yWjB+Yf57AZ8U6GRlP7z33uDQ4/r5BZPer2JA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "xunit.analyzers",
+      "version": "1.18.0",
+      "nuspec": {
+        "authors": {
+          "text": "jnewkirk,bradwilson,marcind",
+          "attributes": {}
+        },
+        "license": {
+          "text": "Apache-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/Apache-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/xunit/xunit.analyzers",
+            "commit": "2620a4ddabcba16ceb64ea9ad19c566252015fe8"
+          }
+        }
+      },
+      "package_sha512_base64": "Yy9tOAzVncE1avA2GrOJoUxTmT6fQJOcqxsg9f53Ox7Y7V//BtQ4GV9zg7qnqMzyzymabriJ55SGKb1HKbPOOA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "xunit.assert",
+      "version": "2.9.3",
+      "nuspec": {
+        "authors": {
+          "text": "jnewkirk,bradwilson",
+          "attributes": {}
+        },
+        "license": {
+          "text": "Apache-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/Apache-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/xunit/xunit",
+            "commit": "9712244020d385955d33136b3fe3e87de43539cd"
+          }
+        }
+      },
+      "package_sha512_base64": "wfqwCKAhSWGy9P/dPqDGSIBnPW3sUJ49MEfcTqNF+5BgJwjwtHb9SE7ajYZuR8ymTd8dwxoEGnlJHiejbgDv9w==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "xunit.core",
+      "version": "2.9.3",
+      "nuspec": {
+        "authors": {
+          "text": "jnewkirk,bradwilson",
+          "attributes": {}
+        },
+        "license": {
+          "text": "Apache-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/Apache-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/xunit/xunit",
+            "commit": "9712244020d385955d33136b3fe3e87de43539cd"
+          }
+        }
+      },
+      "package_sha512_base64": "cv2sO37qJkIbBL3fXDIn3EPQ2zK8LQ6FkMJNnn1xc9n8mo3ik0URA4MfUNCmwDDCx83ZiJeRrJ0y1ykasojNJg==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "xunit.extensibility.core",
+      "version": "2.9.3",
+      "nuspec": {
+        "authors": {
+          "text": "jnewkirk,bradwilson",
+          "attributes": {}
+        },
+        "license": {
+          "text": "Apache-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/Apache-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/xunit/xunit",
+            "commit": "9712244020d385955d33136b3fe3e87de43539cd"
+          }
+        }
+      },
+      "package_sha512_base64": "S0a+jmIF/DraKuJ+FfWbqXMwvpcKxjP3GdrQzz5pr3GYtgII2XfDdAhkU/5VIWqWon2R6Q31X/9sTGaU+koDaQ==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "xunit.extensibility.execution",
+      "version": "2.9.3",
+      "nuspec": {
+        "authors": {
+          "text": "jnewkirk,bradwilson",
+          "attributes": {}
+        },
+        "license": {
+          "text": "Apache-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/Apache-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/xunit/xunit",
+            "commit": "9712244020d385955d33136b3fe3e87de43539cd"
+          }
+        }
+      },
+      "package_sha512_base64": "IidoBSrGw/KhWzZsKXIcStohj/oRFZizbWeUv+0hOFLeMJMegSW5QoGNzmjQuF8BuRtCyPQQukWSYdNnnfPAkA==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    },
+    {
+      "id": "xunit.runner.visualstudio",
+      "version": "3.1.4",
+      "nuspec": {
+        "authors": {
+          "text": "jnewkirk,bradwilson",
+          "attributes": {}
+        },
+        "license": {
+          "text": "Apache-2.0",
+          "attributes": {
+            "type": "expression"
+          }
+        },
+        "licenseUrl": {
+          "text": "https://licenses.nuget.org/Apache-2.0",
+          "attributes": {}
+        },
+        "repository": {
+          "text": null,
+          "attributes": {
+            "type": "git",
+            "url": "https://github.com/xunit/visualstudio.xunit",
+            "commit": "50e68bbb8b9ddd4b1bbb95d062b62010caf99909"
+          }
+        }
+      },
+      "package_sha512_base64": "kBchYhMXhe6mbAAkCuh2wrLbxDYdj3VzNOJ3m1Q9LoCEJ6ePsFC1S3vsjj/QlY6aaQ8HeRip816tlwP0lLtb3Q==",
+      "projects": [
+        {
+          "project": "ForgerEMS.Linux.Tests.csproj",
+          "framework": "net10.0"
+        }
+      ]
+    }
+  ]
+}

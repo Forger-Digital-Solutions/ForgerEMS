@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -42,6 +43,23 @@ public sealed class SupportBundleExporterTests
     }
 
     [Fact]
+    public void ExistingExportIsPreserved()
+    {
+        using var temp = new TempExport();
+        var runtime = new FakeRuntime { RuntimeRoot = temp.DirectoryPath };
+        var file = Path.Combine(temp.DirectoryPath, "existing.zip");
+        File.WriteAllText(file, "preserve");
+        Assert.False(SupportBundleExporter.TryCreateSupportBundle(file, runtime, null, "", "", out _));
+        Assert.Equal("preserve", File.ReadAllText(file));
+    }
+
+    private sealed class TempExport : IDisposable
+    {
+        public string DirectoryPath { get; } = Directory.CreateTempSubdirectory("ems-export-").FullName;
+        public void Dispose() => Directory.Delete(DirectoryPath, true);
+    }
+
+    [Fact]
     public void TryCreateSupportBundle_WritesReadmeAndMetadata()
     {
         var tmp = Path.Combine(Path.GetTempPath(), "forgerems-bundle-test-" + Guid.NewGuid().ToString("N"));
@@ -67,6 +85,8 @@ public sealed class SupportBundleExporterTests
 
         using var archive = ZipFile.OpenRead(zip);
         var names = archive.Entries.Select(e => e.FullName.Replace('\\', '/')).ToHashSet();
+        Assert.DoesNotContain("reports/system-intelligence-latest.json", names);
+        Assert.DoesNotContain(names, n => n.StartsWith("usb/", StringComparison.Ordinal) || n.StartsWith("cache/", StringComparison.Ordinal));
         Assert.Contains("README.txt", names);
         Assert.Contains("bundle-metadata.txt", names);
         var sessionEntry = archive.Entries.FirstOrDefault(e =>

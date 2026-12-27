@@ -56,6 +56,7 @@
           <WrapPanel>
             <Button Margin="0,0,8,8" Classes="primary" Content="Mount" Command="{Binding MountCommand}" IsVisible="{Binding NeedsMount}" />
             <Button Margin="0,0,8,8" Classes="primary" Content="Use for toolkit" Command="{Binding UseForToolkitCommand}" />
+            <Button Margin="0,0,8,8" Content="Export storage report" Command="{Binding ExportCommand}" />
             <Button Margin="0,0,8,8" Content="Open folder" Command="{Binding OpenCommand}" />
           </WrapPanel>
         </StackPanel>
@@ -65,9 +66,21 @@
         <StackPanel Spacing="10">
           <TextBlock Classes="h2" Text="Speed check" />
           <TextBlock Classes="secondary" Text="Writes a temporary file, times writing and reading it, then removes it." />
+          <TextBlock Classes="muted" Text="Access pattern and block size (KiB)" />
+          <WrapPanel>
+            <ComboBox AutomationProperties.Name="Access pattern" ItemsSource="{Binding SpeedProfiles}" SelectedIndex="{Binding SpeedProfile, Mode=TwoWay}" Margin="0,0,8,8" />
+            <ComboBox AutomationProperties.Name="Block size in KiB" ItemsSource="{Binding BlockSizes}" SelectedItem="{Binding BlockSize, Mode=TwoWay}" />
+          </WrapPanel>
           <Button Content="Run speed check" Command="{Binding BenchmarkCommand}" />
+          <StackPanel IsVisible="{Binding HasChart}" Spacing="4">
+            <TextBlock Classes="muted" Text="Relative throughput · read speed may include cache" />
+            <TextBlock Text="Write" />
+            <ProgressBar Value="{Binding WriteBar}" AutomationProperties.Name="Relative write speed" />
+            <TextBlock Text="Read" />
+            <ProgressBar Value="{Binding ReadBar}" AutomationProperties.Name="Relative read speed" />
+          </StackPanel>
           <TextBlock Classes="h2" Text="Capacity validation" Margin="0,8,0,0" />
-          <TextBlock Classes="secondary" Text="Writes test data into free space and reads it back. Only the full capacity test can reveal a counterfeit drive. Advisory, not a guarantee." />
+          <TextBlock Classes="secondary" Text="Writes test data into free space and reads it back. Coverage is limited to tested bytes. Back up your files before testing suspected counterfeit media." />
           <WrapPanel>
             <ComboBox Margin="0,0,8,8" ItemsSource="{Binding ValidationChoices}" SelectedItem="{Binding ValidationChoice}" MinWidth="200"
                       AutomationProperties.Name="Validation depth">

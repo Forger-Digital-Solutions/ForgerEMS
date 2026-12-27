@@ -1,0 +1,17 @@
+# Signing and distribution
+
+## Options
+
+- **Azure Artifact Signing** — [identity setup](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart), [pricing](https://azure.microsoft.com/en-us/pricing/details/artifact-signing/), [signing integration](https://learn.microsoft.com/en-us/azure/artifact-signing/how-to-signing-integrations). Public-trust eligibility depends on identity, geography and subscription validation. Individual validation and business validation differ. It is a paid service. No FDS entitlement or credits were verified. Check existing benefits and eligibility in the owner's account before spending. Use least-privilege workload identity, SHA-256 and timestamping. Validate signatures after signing.
+- **Commercial Authenticode certificate** — viable for proprietary EXE distribution with provider identity checks and key custody. Budget and eligibility remain unverified. Protect signing keys, timestamp and verify the complete installer and executable chain. No purchase made.
+- **Microsoft Store MSIX** — [packaging guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app) and [capabilities](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations). Microsoft signs certified Store packages. This does not sign standalone GitHub EXEs. Full-trust desktop execution does not grant administrator privileges. Elevation, external PowerShell helpers, raw disk access and packaged paths need separate proof. Restricted capabilities and Store policy require review. Do not assume Store approval.
+- **Open-source sponsorship** — [SignPath Foundation terms](https://signpath.org/terms) require open-source licensing. FDS proprietary licensing does not qualify on the evidence reviewed. No license change recommended. Other commercial sponsorships require explicit terms and owner approval.
+- **GitHub attestations** — [artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations) provide provenance. They do not provide Windows Authenticode publisher trust. Verify exact workflow identity and revision in CI and published-file checks.
+
+## Internal MSIX experiment
+
+The accompanying build-msix-poc.ps1 creates an unsigned x64 full-trust package with a separate internal identity. It publishes a framework-dependent build and uses Windows SDK MakeAppx. It does not install, sign, submit or accept agreements. MakeAppx successfully packed the corrected prototype with 98 entries and 12 PowerShell scripts, including the staged backend. The unsigned 14,733,867-byte package has SHA-256 1B36D15A350B38CB6FB7AA4070F6DC437731AC13D37C3A6FAFDB77B56DACF0A7. Packaging alone does not establish Store eligibility or functionality. In an isolated Windows environment, test installation with an approved signing identity, .NET runtime availability, UAC, helper launch, script paths, drive discovery, per-user settings, upgrade and removal. Verify whether restricted elevation capabilities are required and whether the Store permits the exact design. Keep the standalone distribution until those results are available.
+
+## Decision
+
+Signing remains unresolved. Seek owner selection only after checking existing entitlements and costs. The current zero-spend plan is to retain unsigned previews with clear warnings and verified hashes and attestations. Do not enable unattended installation of unsigned executables. No external submission or agreement acceptance occurred.

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ForgerEMS.Linux.ViewModels"
              xmlns:views="using:ForgerEMS.Linux.Views"
+             xmlns:tk="using:ForgerEMS.Core.Toolkit"
              x:Class="ForgerEMS.Linux.Views.ToolkitView"
              x:DataType="vm:ToolkitPage">
   <StackPanel Spacing="16">
@@ -26,7 +27,28 @@
 
     <Border Classes="panel">
       <StackPanel Spacing="8">
-        <TextBlock Classes="h2" Text="Include" />
+        <TextBlock Classes="h2" Text="Curated toolkit profiles (10 presets)" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Margin="10,0,0,0" Content="Apply profile" Command="{Binding ApplyCuratedProfileCommand}"
+                  AutomationProperties.Name="Apply selected curated toolkit profile" />
+          <ComboBox ItemsSource="{Binding CuratedProfiles}" SelectedItem="{Binding SelectedCuratedProfile, Mode=TwoWay}"
+                    HorizontalAlignment="Stretch" AutomationProperties.Name="Curated toolkit profile">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="tk:CuratedToolkitProfile">
+                <TextBlock Text="{Binding DisplayName}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </DockPanel>
+        <TextBlock Classes="muted" Text="{Binding CuratedProfileDescription}" TextWrapping="Wrap" />
+        <TextBlock Classes="muted" Text="{Binding StoragePlanText}" TextWrapping="Wrap" />
+        <TextBlock Classes="muted" Text="{Binding CacheSummaryText}" TextWrapping="Wrap" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="panel">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="h2" Text="Include categories" />
         <ItemsControl ItemsSource="{Binding Categories}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -64,9 +86,23 @@
         <WrapPanel>
           <Button Margin="0,0,8,8" Classes="primary" Content="Check drive" Command="{Binding CheckCommand}" />
           <Button Margin="0,0,8,8" Content="Full verify" Command="{Binding FullVerifyCommand}" />
+          <Button Margin="0,0,8,8" Content="Save profile" Command="{Binding ExportProfileCommand}"
+                  AutomationProperties.Name="Save toolkit selection profile" />
+          <Button Margin="0,0,8,8" Content="Restore profile…" Command="{Binding ImportProfileCommand}"
+                  AutomationProperties.Name="Restore toolkit selection profile" />
+        </WrapPanel>
+        <SelectableTextBlock Text="{Binding ProfileMessage}" TextWrapping="Wrap" />
+        <TextBlock Classes="h2" Text="Change toolkit files" />
+        <TextBlock Classes="muted" Text="{Binding FolderText, StringFormat='Target folder: {0}'}" TextWrapping="Wrap" />
+        <WrapPanel>
           <Button Margin="0,0,8,8" Content="Add layout…" Command="{Binding BuildCommand}" />
           <Button Margin="0,0,8,8" Content="Download missing…" Command="{Binding DownloadCommand}" />
+          <Button Margin="0,0,8,8" Content="Update toolkit…" Command="{Binding UpdateCommand}" />
+          <Button Margin="0,0,8,8" Content="Rebuild toolkit…" Command="{Binding RebuildCommand}" />
         </WrapPanel>
+
+        <CheckBox Content="Also remove ForgerEMS-downloaded tools and ISOs when rebuilding"
+                  IsChecked="{Binding IncludeDownloadsInRebuild}" />
 
         <StackPanel Spacing="6" IsVisible="{Binding IsBusy}">
           <ProgressBar Value="{Binding Progress}" />
@@ -107,7 +143,11 @@
 
         <Border Classes="callout" IsVisible="{Binding HasSelectedRow}">
           <DockPanel>
-            <Button DockPanel.Dock="Right" Content="Official page" Command="{Binding OpenVendorCommand}" VerticalAlignment="Center" />
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button Content="Verify item" Command="{Binding VerifyComponentCommand}" />
+              <Button Content="Remove owned…" Command="{Binding RemoveComponentCommand}" />
+              <Button Content="Official page" Command="{Binding OpenVendorCommand}" />
+            </StackPanel>
             <StackPanel Margin="0,0,12,0" Spacing="3">
               <TextBlock Text="{Binding SelectedRow.Name}" FontWeight="SemiBold" />
               <TextBlock Classes="secondary" Text="{Binding SelectedRow.Detail}" />

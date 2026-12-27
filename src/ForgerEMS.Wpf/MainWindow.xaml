@@ -584,7 +584,7 @@
                         <TextBlock FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap"
                                    Text="{Binding AppUpdateBannerTitle}" />
                         <TextBlock Margin="0,4,0,0" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
-                                   Text="{Binding AppUpdateBannerDetail}" />
+                                   AutomationProperties.LiveSetting="Polite" Text="{Binding AppUpdateBannerDetail}" />
                         <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap"
                                    Text="{Binding AppUpdateStateDisplay}" />
                         <WrapPanel Margin="0,8,0,0">
@@ -598,7 +598,7 @@
                                     Command="{Binding CopyUpdateZipLinkCommand}" Visibility="{Binding AppUpdateCopyZipLinkVisibility}" />
                             <Button Margin="0,0,8,6" Style="{StaticResource SecondaryButtonStyle}" Content="Copy checksum instructions"
                                     Command="{Binding CopyUpdateChecksumInstructionsCommand}" Visibility="{Binding AppUpdateCopyChecksumInstructionsVisibility}" />
-                            <Button Margin="0,0,8,6" Content="Download recommended (ZIP/EXE)"
+                            <Button Margin="0,0,8,6" Content="Download verified ZIP"
                                     Command="{Binding AppUpdateDownloadInstallerCommand}" Visibility="{Binding AppUpdateDownloadButtonVisibility}" />
                             <Button Margin="0,0,8,6" Style="{StaticResource SecondaryButtonStyle}" Content="Download installer (Advanced)"
                                     Command="{Binding AppUpdateDownloadAdvancedInstallerCommand}" Visibility="{Binding AppUpdateAdvancedDownloadButtonVisibility}" />
@@ -893,6 +893,29 @@
                                 <TextBlock Grid.Row="9" Grid.Column="1" Foreground="{DynamicResource PanelTextBrush}" Text="{Binding SelectedUsbTarget.DeviceIdentityDisplay, TargetNullValue=—}" TextWrapping="Wrap" />
 
                             </Grid>
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button Margin="0,0,8,6" Padding="12,6"
+                                        Content="Export live telemetry…" Click="ExportStorageReport"
+                                        AutomationProperties.Name="Export live Windows storage telemetry as JSON or CSV" />
+                                <Button Margin="0,0,8,6" Padding="12,6"
+                                        Content="Benchmark suite…" Click="RunPhaseThreeBenchmark"
+                                        AutomationProperties.Name="Run isolated file benchmark suite with P50 P95 P99 latency" />
+                                <Button Margin="0,0,8,6" Padding="12,6"
+                                        Content="Import fio / DiskSpd…" Click="ImportExternalBenchmark"
+                                        AutomationProperties.Name="Import external fio JSON or Microsoft DiskSpd XML benchmark report" />
+                                <Button Margin="0,0,8,6" Padding="12,6"
+                                        Content="Capacity check…" Click="RunPhaseThreeCapacityCheck"
+                                        AutomationProperties.Name="Run F3-style LBA-tagged capacity and counterfeit check" />
+                                <Button Margin="0,0,8,6" Padding="12,6"
+                                        Content="Backup toolkit…" Click="CreateToolkitBackup"
+                                        AutomationProperties.Name="Create verified toolkit configuration and owned-file backup" />
+                                <Button Margin="0,0,8,6" Padding="12,6"
+                                        Content="Restore backup…" Click="VerifyAndRestoreToolkitBackup"
+                                        AutomationProperties.Name="Verify SHA-256 and restore a ForgerEMS toolkit backup" />
+                                <Button Margin="0,0,8,6" Padding="12,6"
+                                        Content="Migrate USB…" Click="MigrateToolkitToAnotherUsb"
+                                        AutomationProperties.Name="Migrate verified ForgerEMS toolkit files and categories to another connected USB drive" />
+                            </WrapPanel>
                             </StackPanel>
 
                             <Border Padding="12"
@@ -948,6 +971,39 @@
                                        Foreground="{DynamicResource PanelTextBrush}"
                                        Text="Choose what this USB includes. Presets are editable starting points: click a category card or choose items to remove large ISOs, vendor shortcuts, and utilities before downloading or building."
                                        TextWrapping="Wrap" />
+                            <Border Margin="0,0,0,12"
+                                    Padding="10"
+                                    Background="{StaticResource RaisedBrush}"
+                                    BorderBrush="{DynamicResource PanelBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6">
+                                <StackPanel>
+                                    <WrapPanel VerticalAlignment="Center">
+                                        <TextBlock VerticalAlignment="Center"
+                                                   Margin="0,0,10,6"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource PanelLabelBrush}"
+                                                   Text="Curated technician profile (10 presets):" />
+                                        <ComboBox x:Name="CuratedProfileSelector"
+                                                  MinWidth="240"
+                                                  Margin="0,0,8,6"
+                                                  DisplayMemberPath="DisplayName"
+                                                  SelectionChanged="OnCuratedProfileSelectionChanged"
+                                                  AutomationProperties.Name="Curated technician toolkit profile preset" />
+                                        <Button Margin="0,0,0,6"
+                                                Padding="12,6"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Content="Apply preset"
+                                                Click="ApplyCuratedToolkitProfile"
+                                                AutomationProperties.Name="Apply selected curated toolkit profile preset" />
+                                    </WrapPanel>
+                                    <TextBlock x:Name="CuratedProfilePlanText"
+                                               Margin="0,4,0,0"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource PanelMutedTextBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
                             <ItemsControl ItemsSource="{Binding UsbBuilderProfileOptions}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -1217,6 +1273,12 @@
                                     <StackPanel>
                                         <TextBlock FontSize="13" FontWeight="SemiBold" Text="Setup USB" />
                                         <TextBlock Margin="0,5,0,0" FontSize="12" Text="Create toolkit layout" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="FullRebuildButton" AutomationProperties.Name="Full Rebuild USB" Style="{StaticResource DestructiveActionTileButtonStyle}" Command="{Binding FullRebuildCommand}">
+                                    <StackPanel>
+                                        <TextBlock FontSize="13" FontWeight="SemiBold" Text="Full Rebuild USB" />
+                                        <TextBlock Margin="0,5,0,0" FontSize="12" Text="Start a toolkit again" />
                                     </StackPanel>
                                 </Button>
                                 <Button Style="{StaticResource ActionTileButtonStyle}" Command="{Binding UpdateUsbCommand}">
@@ -3185,6 +3247,11 @@
                                                        FontSize="11"
                                                        Foreground="{DynamicResource PanelMutedTextBrush}"
                                                        Text="Copies a safe summary for support sharing."
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock x:Name="UpdateTrustStatusText"
+                                                       Margin="0,8,0,0"
+                                                       FontSize="11"
+                                                       Foreground="{DynamicResource PanelMutedTextBrush}"
                                                        TextWrapping="Wrap" />
                                         </StackPanel>
                                     </GroupBox>

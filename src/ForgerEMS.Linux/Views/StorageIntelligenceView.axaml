@@ -1,0 +1,110 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ForgerEMS.Linux.ViewModels"
+             xmlns:views="using:ForgerEMS.Linux.Views"
+             x:Class="ForgerEMS.Linux.Views.StorageIntelligenceView"
+             x:DataType="vm:StorageIntelligencePage">
+  <StackPanel Spacing="16">
+
+    <!-- Device selector & controls -->
+    <Border Classes="panel">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h2" Text="Inspected storage device" />
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
+            <Button Classes="primary" Content="Scan telemetry" Command="{Binding CollectCommand}"
+                    AutomationProperties.Name="Collect live storage telemetry" />
+            <Button Content="Refresh devices" Command="{Binding RefreshCommand}" />
+            <Button Content="Export JSON" Command="{Binding ExportJsonCommand}" />
+            <Button Content="Export CSV" Command="{Binding ExportCsvCommand}" />
+          </StackPanel>
+          <ComboBox ItemsSource="{Binding DeviceChoices}" SelectedItem="{Binding SelectedDevice, Mode=TwoWay}"
+                    HorizontalAlignment="Stretch" AutomationProperties.Name="Storage device to inspect" />
+        </DockPanel>
+        <TextBlock Classes="muted" Text="{Binding ProvidersDisplay}" />
+        <TextBlock Classes="secondary" Text="{Binding StatusMessage}" />
+      </StackPanel>
+    </Border>
+
+    <!-- Health & Thermal KPI strip -->
+    <UniformGrid Columns="3">
+      <Border Classes="panel" Margin="0,0,8,0">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="muted" Text="OVERALL HEALTH" />
+          <TextBlock FontSize="18" FontWeight="SemiBold" Text="{Binding OverallHealthText}"
+                     Foreground="{Binding OverallHealthKind, Converter={x:Static views:Converters.Status}}" />
+          <TextBlock Classes="muted" Text="{Binding SmartDisplay}" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+      <Border Classes="panel" Margin="4,0">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="muted" Text="TEMPERATURE (0–80 °C)" />
+          <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding TemperatureDisplay}" TextWrapping="Wrap" />
+          <ProgressBar Minimum="0" Maximum="80" Value="{Binding TemperatureBarValue}" Height="8"
+                       AutomationProperties.Name="Drive temperature gauge" />
+        </StackPanel>
+      </Border>
+      <Border Classes="panel" Margin="8,0,0,0">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="muted" Text="NEGOTIATED LINK SPEED" />
+          <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding SpeedDisplay}" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+    </UniformGrid>
+
+    <!-- Full telemetry readings matrix -->
+    <Border Classes="panel">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h2" Text="Hardware telemetry readings" />
+        <Grid ColumnDefinitions="210,120,*" Margin="8,0">
+          <TextBlock Classes="muted" Text="Metric" />
+          <TextBlock Classes="muted" Grid.Column="1" Text="State" />
+          <TextBlock Classes="muted" Grid.Column="2" Text="Observed value / diagnostic reason" />
+        </Grid>
+        <ItemsControl ItemsSource="{Binding Metrics}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:TelemetryMetricRow">
+              <Border Classes="row">
+                <Grid ColumnDefinitions="210,120,*" Margin="8,0">
+                  <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="{Binding StateLabel}" FontWeight="SemiBold"
+                             Foreground="{Binding Kind, Converter={x:Static views:Converters.Status}}"
+                             VerticalAlignment="Center" />
+                  <SelectableTextBlock Grid.Column="2" Text="{Binding ValueText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <!-- Diagnostic history -->
+    <Border Classes="panel">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="h2" Text="Diagnostic history (redacted)" />
+        <Grid ColumnDefinitions="130,*,100,140,160" Margin="8,0">
+          <TextBlock Classes="muted" Text="Observed UTC" />
+          <TextBlock Classes="muted" Grid.Column="1" Text="Device" />
+          <TextBlock Classes="muted" Grid.Column="2" Text="Health" />
+          <TextBlock Classes="muted" Grid.Column="3" Text="Temp" />
+          <TextBlock Classes="muted" Grid.Column="4" Text="SMART" />
+        </Grid>
+        <ListBox ItemsSource="{Binding History}" MaxHeight="200" AutomationProperties.Name="Telemetry history">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:TelemetryHistoryRow">
+              <Grid ColumnDefinitions="130,*,100,140,160">
+                <TextBlock Classes="mono" Text="{Binding Timestamp}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding Device}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Text="{Binding Health}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Text="{Binding Temperature}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="4" Text="{Binding Smart}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </StackPanel>
+    </Border>
+
+  </StackPanel>
+</UserControl>

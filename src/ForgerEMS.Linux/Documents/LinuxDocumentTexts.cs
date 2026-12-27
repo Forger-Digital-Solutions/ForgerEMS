@@ -28,16 +28,16 @@ public static class LinuxDocumentTexts
         {BetaSupportInfo.BetaIssueSupportLine}
 
         WHAT THIS BUILD DOES
-        • USB drives: detects removable and USB volumes, mounts them, measures write and read speed, and checks capacity by writing test files into free space.
-        • Toolkit: builds the folder layout and shortcuts on a drive you choose, checks what is present, verifies files, and downloads items that have a published SHA-256.
+        • USB drives: detects removable and USB volumes (including unlocked LUKS volumes), mounts them, measures write and read speed, and checks capacity by writing test files into free space.
+        • Toolkit: builds the folder layout and shortcuts (Mode A), checks and verifies files, downloads missing items or updates outdated ForgerEMS-owned downloads while preserving your files in _forgerems/kept-files (Mode B), and rebuilds ForgerEMS-owned toolkit files safely (Mode C1).
         • Driver Hub: official vendor driver pages, and shortcuts to them on your drive.
-        • System: hardware facts read from the Linux kernel.
+        • System & Settings: hardware facts read from the Linux kernel and local redacted support bundle export.
 
         WHAT IS ONLY IN THE WINDOWS APP
-        Ventoy installation help, port mapping, the Drive Validator wizard, Dr. Forge intake, the Windows maintenance scan and Deep Sensor Mode.
+        Full Rebuild drive erase/formatting (Mode C2), Ventoy installation help, port mapping, the Drive Validator wizard, Dr. Forge intake, the Windows maintenance scan and Deep Sensor Mode.
 
         SAFETY
-        ForgerEMS never formats or erases a drive, never needs root, and never lists the disk your system runs from.
+        ForgerEMS on Linux never formats or erases a drive, never needs root, refuses symbolic links, re-verifies drive identity before writing, and never lists the disk your system runs from.
 
         INDEPENDENCE / TRADEMARKS
         ForgerEMS is independent and is not affiliated with, sponsored by, or endorsed by Microsoft, Linux distributions, hardware vendors, driver vendors, or third-party tools referenced in the app. Names are used only to identify compatibility, official resources, or supported technician workflows.
@@ -52,7 +52,7 @@ public static class LinuxDocumentTexts
         {BetaSupportInfo.DoNotEmailSecretsWarning}
 
         My USB drive is not listed. Why?
-        Only removable and USB volumes with a filesystem are listed. A disk that holds your system, /home or swap is left out on purpose. Press F5 to rescan.
+        Only removable and USB volumes with a filesystem are listed (including unlocked LUKS volumes). A disk that holds your system, /home or swap is left out on purpose. Press F5 to rescan.
 
         The drive is listed but says it is not mounted.
         Select it and choose Mount. This uses udisksctl (package udisks2); your desktop may ask for permission.
@@ -72,10 +72,10 @@ public static class LinuxDocumentTexts
         Where is my data?
         Settings and accepted terms: ~/.config/forgerems
         Verification records: ~/.local/share/forgerems
-        Logs: ~/.local/state/forgerems
+        Logs and support bundles: ~/.local/state/forgerems
 
         How do I report a problem?
-        Email {BetaSupportInfo.SupportEmail} with the version, your distribution, the steps, and what you expected. Attach log excerpts only after reading them.
+        Use Export support bundle in Settings to create a redacted local ZIP archive, review its contents, and email {BetaSupportInfo.SupportEmail} with the version, your distribution, the steps, and what you expected.
 
         How do I remove ForgerEMS?
         Debian package: sudo apt remove forgerems. Portable archive: ./uninstall.sh. AppImage: delete the file.

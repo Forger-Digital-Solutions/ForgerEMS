@@ -42,8 +42,8 @@ public sealed class VerificationStore
     {
         lock (_gate)
         {
-            Records[Key(root, destination)] = record;
-            Persist();
+            var next = new Dictionary<string, VerificationRecord>(Records) { [Key(root, destination)] = record };
+            Persist(next);
         }
     }
 
@@ -51,9 +51,10 @@ public sealed class VerificationStore
     {
         lock (_gate)
         {
-            if (Records.Remove(Key(root, destination)))
+            var next = new Dictionary<string, VerificationRecord>(Records);
+            if (next.Remove(Key(root, destination)))
             {
-                Persist();
+                Persist(next);
             }
         }
     }
@@ -81,11 +82,26 @@ public sealed class VerificationStore
         return new Dictionary<string, VerificationRecord>();
     }
 
-    private void Persist()
+    private void Persist(Dictionary<string, VerificationRecord> next)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        var temporary = _path + ".tmp";
-        File.WriteAllText(temporary, JsonSerializer.Serialize(_records, Options));
-        File.Move(temporary, _path, overwrite: true);
+        var temporary = _path + $".{Guid.NewGuid():N}.tmp";
+        var staged = false;
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                staged = true;
+                JsonSerializer.Serialize(stream, next, Options);
+                stream.Flush(true);
+            }
+            File.Move(temporary, _path, overwrite: true);
+            staged = false;
+            _records = next;
+        }
+        finally
+        {
+            if (staged) File.Delete(temporary);
+        }
     }
 }

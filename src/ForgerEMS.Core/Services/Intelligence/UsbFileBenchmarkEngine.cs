@@ -8,18 +8,24 @@ using VentoyToolkitSetup.Wpf.Services.Storage;
 
 namespace VentoyToolkitSetup.Wpf.Services.Intelligence;
 
-/// <summary>Native safe sequential write/read benchmark on the USB volume (no PowerShell).</summary>
+public enum FileBenchmarkProfile { Standard, Sequential, Random }
+
+/// <summary>One outstanding file operation at a time, including final write flush.</summary>
 public static class UsbFileBenchmarkEngine
 {
     public static async Task<UsbIntelligenceBenchmarkResult> RunAsync(
         UsbTargetInfo target,
         UsbSpeedClassification? wmiHeuristic,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        FileBenchmarkProfile profile = FileBenchmarkProfile.Standard, int blockKiB = 4096)
     {
         if (!UsbTargetSafety.IsSafeForBenchmark(target, out var blockReason))
         {
             return UsbIntelligenceBenchmarkResult.Failed(blockReason, UsbNativeBenchmarkEndKind.ValidationBlocked);
         }
+
+        if (!Enum.IsDefined(profile) || blockKiB is not (64 or 1024 or 4096))
+            throw new ArgumentOutOfRangeException(nameof(blockKiB));
 
         var testSizeMb = UsbBenchmarkAccuracy.SelectTestSizeMb(target.FreeBytes);
         var marginMb = 128L;
@@ -30,7 +36,7 @@ public static class UsbFileBenchmarkEngine
                 UsbNativeBenchmarkEndKind.ValidationBlocked);
         }
 
-        var root = target.RootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var root = Path.TrimEndingDirectorySeparator(target.RootPath);
         if (UsbTargetSafety.IsLinkOrReparsePoint(target.RootPath))
         {
             return UsbIntelligenceBenchmarkResult.Failed(
@@ -41,7 +47,9 @@ public static class UsbFileBenchmarkEngine
         var fileName = ".forgerems-benchmark-" + Guid.NewGuid().ToString("N") + ".tmp";
         var path = Path.Combine(root, fileName);
         var targetBytes = (long)testSizeMb * 1024L * 1024L;
-        var buffer = new byte[4 * 1024 * 1024];
+        var buffer = new byte[blockKiB * 1024];
+        var offsets = BuildRandomReadOffsets(targetBytes, buffer.Length);
+        var bypassedCache = false;
         Random.Shared.NextBytes(buffer);
 
         double writeMbps;
@@ -61,12 +69,14 @@ public static class UsbFileBenchmarkEngine
                              FileAccess.Write,
                              FileShare.None,
                              buffer.Length,
-                             FileOptions.Asynchronous | FileOptions.SequentialScan | FileOptions.WriteThrough))
+                             FileOptions.Asynchronous | FileOptions.WriteThrough))
             {
                 var written = 0L;
                 while (written < targetBytes)
                 {
                     var count = (int)Math.Min(buffer.Length, targetBytes - written);
+                    if (profile == FileBenchmarkProfile.Random)
+                        stream.Position = offsets[(int)(written / buffer.Length)];
                     await stream.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
                     written += count;
                 }
@@ -82,16 +92,20 @@ public static class UsbFileBenchmarkEngine
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            var offsets = BuildRandomReadOffsets(targetBytes, buffer.Length);
+            if (profile == FileBenchmarkProfile.Sequential)
+                Array.Sort(offsets);
             var readBytes = 0L;
             var readWatch = Stopwatch.StartNew();
             await using (var reader = MediaReader.Open(path, buffer.Length))
             {
+                bypassedCache = reader.BypassesCache;
                 foreach (var offset in offsets)
                 {
                     reader.Seek(offset);
                     var wanted = (int)Math.Min(buffer.Length, targetBytes - offset);
-                    readBytes += await reader.ReadAsync(buffer, wanted, cancellationToken).ConfigureAwait(false);
+                    var received = await reader.ReadAsync(buffer, wanted, cancellationToken).ConfigureAwait(false);
+                    if (received != wanted) throw new EndOfStreamException("Incomplete benchmark read.");
+                    readBytes += received;
                 }
             }
 
@@ -131,6 +145,9 @@ public static class UsbFileBenchmarkEngine
         return new UsbIntelligenceBenchmarkResult
         {
             Succeeded = true,
+            ProfileName = profile.ToString(),
+            BlockKiB = blockKiB,
+            ReadBypassedCache = bypassedCache,
             EndKind = UsbNativeBenchmarkEndKind.Success,
             WriteSpeedMBps = writeMbps,
             ReadSpeedMBps = readMbps,
