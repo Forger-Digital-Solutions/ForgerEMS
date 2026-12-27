@@ -64,20 +64,49 @@
       </Border>
     </UniformGrid>
 
-    <!-- Visual comparative bar chart -->
+    <!-- Visual comparative throughput & latency charts -->
     <Border Classes="panel">
-      <StackPanel Spacing="8">
-        <TextBlock Classes="h2" Text="Relative throughput &amp; integrity" />
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h2" Text="Throughput, latency percentiles &amp; integrity" />
         <TextBlock Classes="muted" Text="{Binding IntegrityText}" />
-        <TextBlock Text="Latest write" />
+        <TextBlock Classes="muted" Text="{Binding HistoryTrendSummary}" TextWrapping="Wrap" />
+        <TextBlock Text="Latest write throughput" />
         <ProgressBar Minimum="0" Maximum="100" Value="{Binding WriteBarPercent}" Height="10"
                      AutomationProperties.Name="Latest write throughput bar" />
-        <TextBlock Text="Latest read" />
+        <TextBlock Text="Latest read throughput" />
         <ProgressBar Minimum="0" Maximum="100" Value="{Binding ReadBarPercent}" Height="10"
                      AutomationProperties.Name="Latest read throughput bar" />
         <TextBlock Text="Selected baseline write" />
         <ProgressBar Minimum="0" Maximum="100" Value="{Binding BaselineWriteBarPercent}" Height="8"
                      AutomationProperties.Name="Baseline write throughput bar" />
+
+        <UniformGrid Columns="2" Margin="0,6,0,0">
+          <StackPanel Margin="0,0,10,0" Spacing="4">
+            <TextBlock Classes="muted" Text="WRITE LATENCY DISTRIBUTION" />
+            <TextBlock Classes="mono" FontSize="12" Text="{Binding WriteP50Label}" />
+            <ProgressBar Minimum="0" Maximum="100" Value="{Binding WriteP50BarPercent}" Height="6"
+                         AutomationProperties.Name="Write P50 latency bar" />
+            <TextBlock Classes="mono" FontSize="12" Text="{Binding WriteP95Label}" />
+            <ProgressBar Minimum="0" Maximum="100" Value="{Binding WriteP95BarPercent}" Height="6"
+                         AutomationProperties.Name="Write P95 latency bar" />
+            <TextBlock Classes="mono" FontSize="12" Text="{Binding WriteP99Label}" />
+            <ProgressBar Minimum="0" Maximum="100" Value="{Binding WriteP99BarPercent}" Height="6"
+                         AutomationProperties.Name="Write P99 latency bar" />
+          </StackPanel>
+          <StackPanel Margin="10,0,0,0" Spacing="4">
+            <TextBlock Classes="muted" Text="READ LATENCY DISTRIBUTION" />
+            <TextBlock Classes="mono" FontSize="12" Text="{Binding ReadP50Label}" />
+            <ProgressBar Minimum="0" Maximum="100" Value="{Binding ReadP50BarPercent}" Height="6"
+                         AutomationProperties.Name="Read P50 latency bar" />
+            <TextBlock Classes="mono" FontSize="12" Text="{Binding ReadP95Label}" />
+            <ProgressBar Minimum="0" Maximum="100" Value="{Binding ReadP95BarPercent}" Height="6"
+                         AutomationProperties.Name="Read P95 latency bar" />
+            <TextBlock Classes="mono" FontSize="12" Text="{Binding ReadP99Label}" />
+            <ProgressBar Minimum="0" Maximum="100" Value="{Binding ReadP99BarPercent}" Height="6"
+                         AutomationProperties.Name="Read P99 latency bar" />
+          </StackPanel>
+        </UniformGrid>
+
         <Border Classes="callout" Margin="0,6,0,0">
           <TextBlock Classes="secondary" Text="{Binding ComparisonSummary}" />
         </Border>

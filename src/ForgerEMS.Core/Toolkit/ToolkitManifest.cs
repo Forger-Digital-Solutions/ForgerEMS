@@ -66,6 +66,23 @@ public sealed class ToolkitManifest
                 throw new InvalidDataException($"Manifest item '{name}' is missing name, dest or url.");
             }
 
+            if (!ToolkitPaths.TryValidateRelativePath(destination, out var destError))
+            {
+                throw new InvalidDataException(destError);
+            }
+
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var parsedUri) ||
+                !string.Equals(parsedUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException($"Manifest item '{name}' must use an https URL: '{url}'.");
+            }
+
+            var pinnedSha = Text(element, "sha256").ToLowerInvariant();
+            if (pinnedSha.Length > 0 && (pinnedSha.Length != 64 || !pinnedSha.All(Uri.IsHexDigit)))
+            {
+                throw new InvalidDataException($"Manifest item '{name}' has an invalid SHA-256 digest.");
+            }
+
             var type = Text(element, "type");
             var kind = type.Equals("page", StringComparison.OrdinalIgnoreCase)
                 ? ToolkitItemKind.VendorShortcut
@@ -79,7 +96,7 @@ public sealed class ToolkitManifest
                 url,
                 ToolkitCategories.Resolve(Text(element, "categoryId"), destination, name, family),
                 Text(element, "resourceId"),
-                Text(element, "sha256").ToLowerInvariant(),
+                pinnedSha,
                 family,
                 Text(element, "recommendedUse"),
                 Text(element, "licenseNote")));
@@ -98,10 +115,18 @@ public sealed class ToolkitManifest
         var readmes = new List<ToolkitReadme>();
         if (root.TryGetProperty("extras", out var extras) && extras.ValueKind == JsonValueKind.Object)
         {
-            seeds.AddRange(Array(extras, "seedDirectories")
+            foreach (var seed in Array(extras, "seedDirectories")
                 .Where(e => e.ValueKind == JsonValueKind.String)
                 .Select(e => e.GetString()!)
-                .Where(value => !string.IsNullOrWhiteSpace(value)));
+                .Where(value => !string.IsNullOrWhiteSpace(value)))
+            {
+                if (!ToolkitPaths.TryValidateRelativePath(seed, out var seedError))
+                {
+                    throw new InvalidDataException(seedError);
+                }
+
+                seeds.Add(seed);
+            }
 
             foreach (var element in Array(extras, "readmes"))
             {
@@ -109,6 +134,11 @@ public sealed class ToolkitManifest
                 if (destination.Length == 0)
                 {
                     continue;
+                }
+
+                if (!ToolkitPaths.TryValidateRelativePath(destination, out var readmeError))
+                {
+                    throw new InvalidDataException(readmeError);
                 }
 
                 var body = element.TryGetProperty("body", out var bodyElement) && bodyElement.ValueKind == JsonValueKind.Array

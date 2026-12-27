@@ -142,6 +142,28 @@ public sealed class BenchmarkCenterPage : PageViewModel, IDisposable
     public double ReadBarPercent { get => _readBarPercent; private set => SetProperty(ref _readBarPercent, value); }
     public double BaselineWriteBarPercent { get => _baselineWriteBarPercent; private set => SetProperty(ref _baselineWriteBarPercent, value); }
 
+    private double _writeP50BarPercent;
+    private double _writeP95BarPercent;
+    private double _writeP99BarPercent;
+    private double _readP50BarPercent;
+    private double _readP95BarPercent;
+    private double _readP99BarPercent;
+    private string _historyTrendSummary = "Run or import benchmarks to build a latency and throughput history.";
+
+    public double WriteP50BarPercent { get => _writeP50BarPercent; private set => SetProperty(ref _writeP50BarPercent, value); }
+    public double WriteP95BarPercent { get => _writeP95BarPercent; private set => SetProperty(ref _writeP95BarPercent, value); }
+    public double WriteP99BarPercent { get => _writeP99BarPercent; private set => SetProperty(ref _writeP99BarPercent, value); }
+    public double ReadP50BarPercent { get => _readP50BarPercent; private set => SetProperty(ref _readP50BarPercent, value); }
+    public double ReadP95BarPercent { get => _readP95BarPercent; private set => SetProperty(ref _readP95BarPercent, value); }
+    public double ReadP99BarPercent { get => _readP99BarPercent; private set => SetProperty(ref _readP99BarPercent, value); }
+    public string HistoryTrendSummary { get => _historyTrendSummary; private set => SetProperty(ref _historyTrendSummary, value); }
+    public string WriteP50Label => _latest?.Write is { } w ? $"P50 {w.Latency.P50Ms:0.00} ms" : "P50 —";
+    public string WriteP95Label => _latest?.Write is { } w ? $"P95 {w.Latency.P95Ms:0.00} ms" : "P95 —";
+    public string WriteP99Label => _latest?.Write is { } w ? $"P99 {w.Latency.P99Ms:0.00} ms" : "P99 —";
+    public string ReadP50Label => _latest?.Read is { } r ? $"P50 {r.Latency.P50Ms:0.00} ms" : "P50 —";
+    public string ReadP95Label => _latest?.Read is { } r ? $"P95 {r.Latency.P95Ms:0.00} ms" : "P95 —";
+    public string ReadP99Label => _latest?.Read is { } r ? $"P99 {r.Latency.P99Ms:0.00} ms" : "P99 —";
+
     private void OnTargetChanged()
     {
         OnPropertyChanged(nameof(HasTarget));
@@ -311,6 +333,12 @@ public sealed class BenchmarkCenterPage : PageViewModel, IDisposable
         OnPropertyChanged(nameof(ReadIopsText));
         OnPropertyChanged(nameof(ReadLatencyText));
         OnPropertyChanged(nameof(IntegrityText));
+        OnPropertyChanged(nameof(WriteP50Label));
+        OnPropertyChanged(nameof(WriteP95Label));
+        OnPropertyChanged(nameof(WriteP99Label));
+        OnPropertyChanged(nameof(ReadP50Label));
+        OnPropertyChanged(nameof(ReadP95Label));
+        OnPropertyChanged(nameof(ReadP99Label));
 
         var w = _latest?.Write?.ThroughputMBps ?? 0;
         var r = _latest?.Read?.ThroughputMBps ?? 0;
@@ -319,6 +347,29 @@ public sealed class BenchmarkCenterPage : PageViewModel, IDisposable
         WriteBarPercent = Math.Round(100.0 * w / max, 1);
         ReadBarPercent = Math.Round(100.0 * r / max, 1);
         BaselineWriteBarPercent = Math.Round(100.0 * bw / max, 1);
+
+        var maxLatency = Math.Max(
+            Math.Max(_latest?.Write?.Latency.P99Ms ?? 0, _latest?.Read?.Latency.P99Ms ?? 0),
+            0.01);
+        WriteP50BarPercent = _latest?.Write is { } wl ? Math.Round(100.0 * wl.Latency.P50Ms / maxLatency, 1) : 0;
+        WriteP95BarPercent = _latest?.Write is { } wl95 ? Math.Round(100.0 * wl95.Latency.P95Ms / maxLatency, 1) : 0;
+        WriteP99BarPercent = _latest?.Write is { } wl99 ? Math.Round(100.0 * wl99.Latency.P99Ms / maxLatency, 1) : 0;
+        ReadP50BarPercent = _latest?.Read is { } rl ? Math.Round(100.0 * rl.Latency.P50Ms / maxLatency, 1) : 0;
+        ReadP95BarPercent = _latest?.Read is { } rl95 ? Math.Round(100.0 * rl95.Latency.P95Ms / maxLatency, 1) : 0;
+        ReadP99BarPercent = _latest?.Read is { } rl99 ? Math.Round(100.0 * rl99.Latency.P99Ms / maxLatency, 1) : 0;
+
+        if (History.Count == 0)
+        {
+            HistoryTrendSummary = "Run or import benchmarks to build a latency and throughput history.";
+        }
+        else
+        {
+            var writes = History.Select(h => h.Record.Write?.ThroughputMBps).Where(v => v.HasValue).Select(v => v!.Value).ToArray();
+            var reads = History.Select(h => h.Record.Read?.ThroughputMBps).Where(v => v.HasValue).Select(v => v!.Value).ToArray();
+            var wPeak = writes.Length > 0 ? $"peak write {writes.Max():0.0} MB/s" : "no writes";
+            var rPeak = reads.Length > 0 ? $"peak read {reads.Max():0.0} MB/s" : "no reads";
+            HistoryTrendSummary = $"{History.Count} saved run(s) · {wPeak} · {rPeak}";
+        }
     }
 
     private void RefreshComparison()

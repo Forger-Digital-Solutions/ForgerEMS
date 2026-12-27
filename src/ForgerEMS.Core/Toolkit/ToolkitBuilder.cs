@@ -300,6 +300,7 @@ public sealed class ManagedToolkitDownloader
                 }
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (!ToolkitPaths.TryResolve(root, item.Destination, out _, out changed))
                 throw new IOException(changed);
             File.Move(result.FinalPath!, destination, overwrite: replaceOwned);
@@ -318,20 +319,14 @@ public sealed class ManagedToolkitDownloader
 
             return new ManagedDownloadReport(item, ManagedDownloadOutcome.Downloaded, detail);
         }
+        catch (OperationCanceledException)
+        {
+            TryRestoreKeptFile(replacedDestination, keptFullPath, destination);
+            throw;
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UriFormatException)
         {
-            if (!replacedDestination && !string.IsNullOrEmpty(keptFullPath) && File.Exists(keptFullPath) && !File.Exists(destination))
-            {
-                try
-                {
-                    File.Move(keptFullPath, destination, overwrite: false);
-                }
-                catch (Exception rollbackEx) when (rollbackEx is IOException or UnauthorizedAccessException)
-                {
-                    // Kept copy remains safely in _forgerems/kept-files if rollback cannot complete.
-                }
-            }
-
+            TryRestoreKeptFile(replacedDestination, keptFullPath, destination);
             return new ManagedDownloadReport(item, ManagedDownloadOutcome.Failed, ex.Message);
         }
         finally
@@ -339,6 +334,21 @@ public sealed class ManagedToolkitDownloader
             if (ToolkitPaths.TryResolve(root, stagingRelative, out _, out _) &&
                 (verifyTarget is null || await verifyTarget(CancellationToken.None).ConfigureAwait(false)))
                 TryDelete(staging);
+        }
+    }
+
+    private static void TryRestoreKeptFile(bool replacedDestination, string? keptFullPath, string destination)
+    {
+        if (!replacedDestination && !string.IsNullOrEmpty(keptFullPath) && File.Exists(keptFullPath) && !File.Exists(destination))
+        {
+            try
+            {
+                File.Move(keptFullPath, destination, overwrite: false);
+            }
+            catch (Exception rollbackEx) when (rollbackEx is IOException or UnauthorizedAccessException)
+            {
+                // Kept copy remains safely in _forgerems/kept-files if rollback cannot complete.
+            }
         }
     }
 

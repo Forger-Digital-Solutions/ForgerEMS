@@ -281,4 +281,50 @@ public sealed class PhaseThreeCoreTests : IDisposable
         var unidentifiable = SmartctlJsonParser.Parse("""{"smartctl":{"exit_status":1,"messages":[{"string":"Unable to detect device type"}]}}""");
         Assert.False(unidentifiable.DeviceOpened);
     }
+
+    [Fact]
+    public void ManifestValidationAndRebuildCancellationFaultInjection_WorkOnWindows()
+    {
+        Assert.Throws<InvalidDataException>(() => ToolkitManifest.Parse(
+            """{"items":[{"name":"Bad","dest":"Tools\\CON.exe","url":"https://example.com/a"}]}"""));
+        Assert.Throws<InvalidDataException>(() => ToolkitManifest.Parse(
+            """{"items":[{"name":"Bad","dest":"Tools/a.bin","url":"http://insecure.example/a"}]}"""));
+        Assert.Throws<InvalidDataException>(() => ToolkitManifest.Parse(
+            """{"items":[{"name":"Bad","dest":"Tools/a.bin","url":"https://example.com/a","sha256":"bad"}]}"""));
+
+        var drive = Directory.CreateDirectory(Path.Combine(_work, "win-rebuild-fault")).FullName;
+        var manifest = ToolkitManifest.Parse("""
+            {
+              "coreVersion": "test",
+              "items": [
+                { "name": "Alpha", "type": "file", "dest": "Tools/alpha.bin", "url": "https://example.com/alpha.bin" },
+                { "name": "Beta", "type": "file", "dest": "Tools/beta.bin", "url": "https://example.com/beta.bin" }
+              ]
+            }
+            """);
+        var tools = Directory.CreateDirectory(Path.Combine(drive, "Tools")).FullName;
+        var a = Path.Combine(tools, "alpha.bin");
+        var b = Path.Combine(tools, "beta.bin");
+        var keep = Path.Combine(drive, "keep.txt");
+        File.WriteAllText(a, "alpha");
+        File.WriteAllText(b, "beta");
+        File.WriteAllText(keep, "private");
+        var ledger = OwnedFileLedger.Load(drive);
+        ledger.Record("Tools/alpha.bin", a, OwnedFileLedger.Hash(a));
+        ledger.Record("Tools/beta.bin", b, OwnedFileLedger.Hash(b));
+        ledger.Save();
+
+        var plan = ToolkitRebuild.Plan(drive, manifest, includeDownloads: true);
+        using var cts = new CancellationTokenSource();
+        var count = 0;
+        Assert.Throws<OperationCanceledException>(() =>
+            ToolkitRebuild.Apply(drive, plan, beforeDelete: _ => { if (++count == 2) cts.Cancel(); }, cts.Token));
+
+        Assert.False(File.Exists(a));
+        Assert.True(File.Exists(b));
+        Assert.Equal("private", File.ReadAllText(keep));
+        var reloaded = OwnedFileLedger.Load(drive);
+        Assert.Throws<KeyNotFoundException>(() => reloaded.RecordedDigest("Tools/alpha.bin"));
+        Assert.Equal(OwnedFileLedger.Hash(b), reloaded.RecordedDigest("Tools/beta.bin"));
+    }
 }

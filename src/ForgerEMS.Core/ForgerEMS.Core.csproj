@@ -24,6 +24,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="ForgerEMS" />
     <InternalsVisibleTo Include="ForgerEMS.Wpf.Tests" />
+    <InternalsVisibleTo Include="ForgerEMS.Linux.Tests" />
   </ItemGroup>
 
 </Project>

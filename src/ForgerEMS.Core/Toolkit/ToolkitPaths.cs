@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.IO;
 using System.Linq;
 
@@ -11,6 +12,31 @@ namespace ForgerEMS.Core.Toolkit;
 public static class ToolkitPaths
 {
     private static readonly char[] Separators = { '\\', '/' };
+    private static readonly SearchValues<char> InvalidSegmentChars = SearchValues.Create(":<>\"|?*");
+
+    /// <summary>
+    /// Validates a manifest relative path across Windows and Linux portability rules
+    /// (no traversal, no empty segments, no reserved Windows device names, no colons/ADS,
+    /// no trailing dots or spaces, and no control characters).
+    /// </summary>
+    public static bool TryValidateRelativePath(string? relative, out string error)
+    {
+        error = string.Empty;
+        if (string.IsNullOrWhiteSpace(relative))
+        {
+            error = $"Unsafe destination in manifest: '{relative}'.";
+            return false;
+        }
+
+        var segments = relative.Split(Separators, StringSplitOptions.None);
+        if (segments.Any(IsUnsafeSegment))
+        {
+            error = $"Unsafe destination in manifest: '{relative}'.";
+            return false;
+        }
+
+        return true;
+    }
 
     public static bool TryResolve(string root, string relative, out string fullPath, out string error)
     {
@@ -23,13 +49,12 @@ public static class ToolkitPaths
             return false;
         }
 
-        var segments = (relative ?? string.Empty).Split(Separators, StringSplitOptions.None);
-        if (string.IsNullOrWhiteSpace(relative) || segments.Any(IsUnsafeSegment))
+        if (!TryValidateRelativePath(relative, out error))
         {
-            error = $"Unsafe destination in manifest: '{relative}'.";
             return false;
         }
 
+        var segments = relative.Split(Separators, StringSplitOptions.None);
         var current = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         var rootFull = current;
         for (var ancestor = new DirectoryInfo(rootFull); ancestor is not null; ancestor = ancestor.Parent)
@@ -66,8 +91,8 @@ public static class ToolkitPaths
 
     private static bool IsUnsafeSegment(string segment)
     {
-        if (segment.Length == 0 || segment.EndsWith('.') || segment.EndsWith(' ') ||
-            segment.IndexOfAny(new[] { ':', '<', '>', '"', '|', '?', '*' }) >= 0 ||
+        if (segment.Length == 0 || segment is "." or ".." || segment.EndsWith('.') || segment.EndsWith(' ') ||
+            segment.AsSpan().IndexOfAny(InvalidSegmentChars) >= 0 ||
             segment.Any(char.IsControl))
         {
             return true;

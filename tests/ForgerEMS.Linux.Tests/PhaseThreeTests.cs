@@ -1077,4 +1077,125 @@ public sealed class PhaseThreeTests : IDisposable
         Assert.Equal(8, ForgerEMS.Linux.Views.MainWindow.MapPageShortcutIndex(Avalonia.Input.Key.D9, 10));
         Assert.Equal(9, ForgerEMS.Linux.Views.MainWindow.MapPageShortcutIndex(Avalonia.Input.Key.D0, 10));
     }
+
+    [Fact]
+    public void ToolkitManifest_RejectsReservedNamesTraversalNonHttpsAndBadSha256()
+    {
+        var invalidManifests = new[]
+        {
+            """{"items":[{"name":"Bad","dest":"Tools\\CON.exe","url":"https://example.com/a"}]}""",
+            """{"items":[{"name":"Bad","dest":"..\\escape.bin","url":"https://example.com/a"}]}""",
+            """{"items":[{"name":"Bad","dest":"Tools/file:ads","url":"https://example.com/a"}]}""",
+            """{"items":[{"name":"Bad","dest":"Tools/ok.bin","url":"http://insecure.example/a"}]}""",
+            """{"items":[{"name":"Bad","dest":"Tools/ok.bin","url":"https://example.com/a","sha256":"not-a-valid-sha"}]}""",
+            """{"extras":{"seedDirectories":["ISO/../../escape"]}}""",
+            """{"extras":{"readmes":[{"dest":"Drivers/NUL.txt","body":["hi"]}]}}"""
+        };
+
+        foreach (var bad in invalidManifests)
+        {
+            Assert.Throws<InvalidDataException>(() => ToolkitManifest.Parse(bad));
+        }
+
+        // Production repository manifest MUST continue to pass strict validation.
+        var prod = ToolkitManifest.Load(Repo.File("manifests/ForgerEMS.updates.json"));
+        Assert.True(prod.Items.Count > 150);
+    }
+
+    [Fact]
+    public void ToolkitRebuild_MidDeleteCancellationPersistsLedgerAndPreservesUserFiles()
+    {
+        var drive = Directory.CreateDirectory(Path.Combine(_work, "rebuild-fault")).FullName;
+        var manifest = ToolkitManifest.Parse("""
+            {
+              "coreVersion": "test",
+              "items": [
+                { "name": "Alpha", "type": "file", "dest": "Tools/alpha.bin", "url": "https://example.com/alpha.bin" },
+                { "name": "Beta", "type": "file", "dest": "Tools/beta.bin", "url": "https://example.com/beta.bin" }
+              ]
+            }
+            """);
+
+        var toolsDir = Directory.CreateDirectory(Path.Combine(drive, "Tools")).FullName;
+        var alpha = Path.Combine(toolsDir, "alpha.bin");
+        var beta = Path.Combine(toolsDir, "beta.bin");
+        var userPrivate = Path.Combine(drive, "my-taxes.pdf");
+        File.WriteAllText(alpha, "managed-alpha");
+        File.WriteAllText(beta, "managed-beta");
+        File.WriteAllText(userPrivate, "do-not-touch");
+
+        var ledger = OwnedFileLedger.Load(drive);
+        ledger.Record("Tools/alpha.bin", alpha, OwnedFileLedger.Hash(alpha));
+        ledger.Record("Tools/beta.bin", beta, OwnedFileLedger.Hash(beta));
+        ledger.Save();
+
+        var plan = ToolkitRebuild.Plan(drive, manifest, includeDownloads: true);
+        Assert.Equal(2, plan.Items.Count);
+
+        using var cts = new CancellationTokenSource();
+        var seen = 0;
+        Assert.Throws<OperationCanceledException>(() =>
+            ToolkitRebuild.Apply(drive, plan, beforeDelete: _ =>
+            {
+                if (++seen == 2) cts.Cancel();
+            }, cts.Token));
+
+        // First item deleted AND persisted as forgotten in ledger; second item and user file preserved.
+        Assert.False(File.Exists(alpha));
+        Assert.True(File.Exists(beta));
+        Assert.Equal("do-not-touch", File.ReadAllText(userPrivate));
+
+        var reloaded = OwnedFileLedger.Load(drive);
+        Assert.Throws<KeyNotFoundException>(() => reloaded.RecordedDigest("Tools/alpha.bin"));
+        Assert.Equal(OwnedFileLedger.Hash(beta), reloaded.RecordedDigest("Tools/beta.bin"));
+    }
+
+    [LinuxFact]
+    public void ToolkitRebuild_RefusesSymlinkInRootAncestor()
+    {
+        var realDir = Directory.CreateDirectory(Path.Combine(_work, "real-usb", "nested")).FullName;
+        var linkParent = Path.Combine(_work, "link-usb");
+        Directory.CreateSymbolicLink(linkParent, Path.Combine(_work, "real-usb"));
+        var linkedNested = Path.Combine(linkParent, "nested");
+        var manifest = ToolkitManifest.Parse("""{"coreVersion":"test","items":[]}""");
+
+        var plan = ToolkitRebuild.Plan(linkedNested, manifest);
+        Assert.Empty(plan.Items);
+        Assert.Contains(plan.Problems, p => p.Contains("symbolic link", StringComparison.OrdinalIgnoreCase));
+        Assert.True(Directory.Exists(realDir));
+    }
+
+    [Fact]
+    public void BenchmarkCenterPage_PopulatesLatencyPercentileBarsAndHistoryTrend()
+    {
+        var paths = new LinuxPaths(environment: _ => null, home: _work);
+        var repoRoot = Path.GetDirectoryName(Repo.File("VERSION"))!;
+        var services = new AppServices(paths, new StubRunner(), new StubDriveService(), new StubShell(), new SystemInfoReader(), repoRoot);
+        var imported = ExternalBenchmarkParser.ParseDiskSpdXml("""
+            <Results>
+              <TimeSpan>
+                <TestTimeSeconds>10.0</TestTimeSeconds>
+                <Thread><Target><ReadBytes>1048576000</ReadBytes><ReadCount>16000</ReadCount><WriteBytes>524288000</WriteBytes><WriteCount>8000</WriteCount></Target></Thread>
+                <Latency>
+                  <AverageReadMilliseconds>0.40</AverageReadMilliseconds>
+                  <AverageWriteMilliseconds>0.80</AverageWriteMilliseconds>
+                  <Bucket><Percentile>50</Percentile><ReadMilliseconds>0.30</ReadMilliseconds><WriteMilliseconds>0.70</WriteMilliseconds></Bucket>
+                  <Bucket><Percentile>95</Percentile><ReadMilliseconds>1.20</ReadMilliseconds><WriteMilliseconds>2.40</WriteMilliseconds></Bucket>
+                  <Bucket><Percentile>99</Percentile><ReadMilliseconds>2.00</ReadMilliseconds><WriteMilliseconds>4.00</WriteMilliseconds></Bucket>
+                </Latency>
+              </TimeSpan>
+            </Results>
+            """, "Latency Chart Drive", "hash-chart");
+        services.BenchmarkHistory.Append(imported);
+
+        using var main = new MainViewModel(services);
+        var page = main.Pages.OfType<BenchmarkCenterPage>().Single();
+
+        Assert.Equal(100.0, page.WriteP99BarPercent);
+        Assert.Equal(60.0, page.WriteP95BarPercent);
+        Assert.Equal(17.5, page.WriteP50BarPercent);
+        Assert.Equal(50.0, page.ReadP99BarPercent);
+        Assert.Contains("1 saved run(s)", page.HistoryTrendSummary, StringComparison.Ordinal);
+        Assert.Contains("P99 4.00 ms", page.WriteP99Label, StringComparison.Ordinal);
+    }
 }

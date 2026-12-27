@@ -901,6 +901,9 @@
                                         Content="Benchmark suite…" Click="RunPhaseThreeBenchmark"
                                         AutomationProperties.Name="Run isolated file benchmark suite with P50 P95 P99 latency" />
                                 <Button Margin="0,0,8,6" Padding="12,6"
+                                        Content="Import fio / DiskSpd…" Click="ImportExternalBenchmark"
+                                        AutomationProperties.Name="Import external fio JSON or Microsoft DiskSpd XML benchmark report" />
+                                <Button Margin="0,0,8,6" Padding="12,6"
                                         Content="Capacity check…" Click="RunPhaseThreeCapacityCheck"
                                         AutomationProperties.Name="Run F3-style LBA-tagged capacity and counterfeit check" />
                                 <Button Margin="0,0,8,6" Padding="12,6"
@@ -909,6 +912,9 @@
                                 <Button Margin="0,0,8,6" Padding="12,6"
                                         Content="Restore backup…" Click="VerifyAndRestoreToolkitBackup"
                                         AutomationProperties.Name="Verify SHA-256 and restore a ForgerEMS toolkit backup" />
+                                <Button Margin="0,0,8,6" Padding="12,6"
+                                        Content="Migrate USB…" Click="MigrateToolkitToAnotherUsb"
+                                        AutomationProperties.Name="Migrate verified ForgerEMS toolkit files and categories to another connected USB drive" />
                             </WrapPanel>
                             </StackPanel>
 
