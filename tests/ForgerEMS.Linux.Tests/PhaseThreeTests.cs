@@ -793,11 +793,12 @@ public sealed class PhaseThreeTests : IDisposable
         var services = new AppServices(paths, new StubRunner(), drives, new StubShell(), new SystemInfoReader(), repoRoot);
         using var main = new MainViewModel(services);
 
-        Assert.Equal(10, main.Pages.Count);
+        Assert.Equal(11, main.Pages.Count);
         Assert.Contains(main.Pages, p => p.Title == "Storage Intelligence");
         Assert.Contains(main.Pages, p => p.Title == "Benchmark Center");
         Assert.Contains(main.Pages, p => p.Title == "Capacity Validator");
         Assert.Contains(main.Pages, p => p.Title == "Backup & Recovery");
+        Assert.Contains(main.Pages, p => p.Title == "Image Lab (Exp.)");
 
         var toolkit = main.Pages.OfType<ToolkitPage>().Single();
         Assert.Equal(10, toolkit.CuratedProfiles.Count);

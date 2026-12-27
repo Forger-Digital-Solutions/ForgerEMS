@@ -33,6 +33,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             new CapacityValidatorPage(App),
             new ToolkitPage(App),
             new BackupRecoveryPage(App),
+            new ImageInspectorPage(App),
             new DriverHubPage(App),
             new SystemPage(App),
             new SettingsPage(App)
