@@ -66,8 +66,8 @@ public static class DiskErase
             return "ForgerEMS is running from this disk. Start it from the computer to erase this drive.";
         }
 
-        if (disk.ProtectedLayout || Holds(disk, "K") || Holds(disk, "Z"))
-            return "This disk has a protected or unreadable partition layout or reserved drive letter.";
+        if (disk.ProtectedLayout)
+            return "This disk has a protected or unreadable partition layout.";
 
         if (disk.IsOffline)
         {

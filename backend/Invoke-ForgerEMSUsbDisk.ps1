@@ -106,7 +106,6 @@ function Get-EraseBlockReason {
 
     $letters = @($Disk.volumes | ForEach-Object { $_.letter } | Where-Object { $_ })
     if ($Disk.protectedLayout) { return "Recovery, boot or unreadable partition layout. Choose another disk." }
-    if ($letters -contains 'K' -or $letters -contains 'Z') { return "This disk contains a reserved drive letter." }
     $system = ([string]$env:SystemDrive).TrimEnd(':')
     if ($letters -contains 'C' -or ($system -and $letters -contains $system)) {
         return "This disk holds the drive Windows runs from."

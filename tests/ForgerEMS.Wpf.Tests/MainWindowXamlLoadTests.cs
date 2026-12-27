@@ -796,4 +796,34 @@ public sealed class MainWindowXamlLoadTests
         Assert.NotNull(projectDir);
         Assert.False(File.Exists(Path.Combine(projectDir, "KyraAdvancedSettingsWindow.xaml")));
     }
+
+    [Fact]
+    public void MainWindow_StandaloneImageLabAndExternalBenchmarkImport_StayVisibleWithoutSelectedUsb()
+    {
+        var builder = ExtractTab(LoadMainWindowXaml(), "USB Builder");
+        var collapseTriggerIdx = builder.IndexOf("Binding=\"{Binding SelectedUsbTarget}\" Value=\"{x:Null}\"", StringComparison.Ordinal);
+        Assert.True(collapseTriggerIdx >= 0);
+
+        var collapsePanelCloseIdx = builder.IndexOf("</StackPanel>", collapseTriggerIdx, StringComparison.Ordinal);
+        Assert.True(collapsePanelCloseIdx > collapseTriggerIdx);
+
+        // Move past the nested Drive Details StackPanel close to the standalone tools WrapPanel.
+        var afterCollapsedPanel = builder[collapsePanelCloseIdx..];
+        Assert.Contains("Click=\"OpenExperimentalImageInspector\"", afterCollapsedPanel, StringComparison.Ordinal);
+        Assert.Contains("Click=\"ImportExternalBenchmark\"", afterCollapsedPanel, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MainViewModel_AppUpdateSettingsVersionSummary_DoesNotDuplicateIdenticalDisplayVersion()
+    {
+        var expectedBase = $"ForgerEMS v{VentoyToolkitSetup.Wpf.Infrastructure.AppReleaseInfo.Version}";
+        if (string.Equals(VentoyToolkitSetup.Wpf.Infrastructure.AppReleaseInfo.DisplayVersion, expectedBase, StringComparison.OrdinalIgnoreCase))
+        {
+            var xaml = LoadMainWindowXaml();
+            Assert.Contains("AppUpdateSettingsVersionSummary", xaml, StringComparison.Ordinal);
+            var vmSource = File.ReadAllText(FindRepoFile("src", "ForgerEMS.Wpf", "ViewModels", "MainViewModel.cs"));
+            Assert.Contains("string.Equals(AppReleaseInfo.DisplayVersion, baseLabel, StringComparison.OrdinalIgnoreCase)", vmSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("$\"Installed version: ForgerEMS v{AppReleaseInfo.Version} ({AppReleaseInfo.DisplayVersion})\"", vmSource, StringComparison.Ordinal);
+        }
+    }
 }

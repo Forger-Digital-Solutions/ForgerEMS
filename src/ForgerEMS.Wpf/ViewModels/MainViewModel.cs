@@ -2297,8 +2297,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public string SupportEmailDoNotSecretsText => BetaSupportInfo.DoNotEmailSecretsWarning;
 
-    public string AppUpdateSettingsVersionSummary =>
-        $"Installed version: ForgerEMS v{AppReleaseInfo.Version} ({AppReleaseInfo.DisplayVersion})";
+    public string AppUpdateSettingsVersionSummary
+    {
+        get
+        {
+            var baseLabel = $"ForgerEMS v{AppReleaseInfo.Version}";
+            return string.Equals(AppReleaseInfo.DisplayVersion, baseLabel, StringComparison.OrdinalIgnoreCase)
+                ? $"Installed version: {baseLabel}"
+                : $"Installed version: {baseLabel} ({AppReleaseInfo.DisplayVersion})";
+        }
+    }
 
     public string AppUpdateSettingsSourceLine =>
         "Update source: GitHub Releases on Forger-Digital-Solutions/ForgerEMS. Latest release is chosen by highest semantic version tag, then assets are inspected.";
@@ -11665,10 +11673,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             // best effort
         }
 
-        OnPropertyChanged(nameof(LastUpdateCheckDisplayText));
-        OnPropertyChanged(nameof(AppUpdateSettingsIgnoredSummary));
-        OnPropertyChanged(nameof(AppUpdateSettingsIgnoredVisibility));
-        ClearIgnoredAppUpdateVersionCommand?.RaiseCanExecuteChanged();
+        RunOnUi(() =>
+        {
+            OnPropertyChanged(nameof(LastUpdateCheckDisplayText));
+            OnPropertyChanged(nameof(AppUpdateSettingsIgnoredSummary));
+            OnPropertyChanged(nameof(AppUpdateSettingsIgnoredVisibility));
+            ClearIgnoredAppUpdateVersionCommand?.RaiseCanExecuteChanged();
+        });
     }
 
     private void LoadUsbBuilderProfileSettings()
@@ -12317,12 +12328,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            _appUpdateSettings.LastCheckedUtc = DateTimeOffset.UtcNow;
-            SaveUpdateSettings();
-
             _updateCheckInProgress = false;
             _updateCheckCancellation?.Dispose();
             _updateCheckCancellation = null;
+            _appUpdateSettings.LastCheckedUtc = DateTimeOffset.UtcNow;
+            SaveUpdateSettings();
+
             var applyResult = result;
             RunOnUi(() => ApplyUpdateCheckResultToUi(applyResult, manual));
             RunOnUi(() =>

@@ -6,13 +6,13 @@ namespace ForgerEMS.Wpf.Tests;
 public sealed class UsbTargetInfoTests
 {
     [Theory]
-    [InlineData("K", "K:\\", "USB")]
-    [InlineData("Z", "Z:\\", "USB")]
     [InlineData("J", "C:\\", "USB")]
     [InlineData("J", "F:\\", "USB")]
     [InlineData("J", "J:\\", "NVMe")]
     [InlineData("J", "J:\\", "SATA")]
     [InlineData("J", "J:\\", "RAID")]
+    [InlineData("J", "J:\\", "Virtual")]
+    [InlineData("J", "J:\\", "File Backed Virtual")]
     [InlineData("J", "\\\\cloud\\share", "USB")]
     public void PreferredClassificationCannotOverrideUnsafeStorage(string letter, string path, string bus)
     {
@@ -21,6 +21,18 @@ public sealed class UsbTargetInfoTests
             TotalBytes = 32L << 30, FreeBytes = 16L << 30 };
         Assert.NotNull(UsbTargetSafety.GetExecutionBlockReason(disk));
         Assert.False(UsbTargetSafety.IsSafeForBenchmark(disk, out _));
+    }
+
+    [Theory]
+    [InlineData("K", "K:\\")]
+    [InlineData("Z", "Z:\\")]
+    public void VerifiedPhysicalUsbOnAnyNonSystemDriveLetterIsAllowed(string letter, string path)
+    {
+        var disk = new UsbTargetInfo { DriveLetter = letter, RootPath = path, BusType = "USB",
+            DriveType = "Fixed", IsPreferredUsbTarget = true, IsSelectable = true, IsLikelyUsb = true,
+            IsLargeDataPartition = true, TotalBytes = 128L << 30, FreeBytes = 120L << 30 };
+        Assert.Null(UsbTargetSafety.GetExecutionBlockReason(disk));
+        Assert.True(UsbTargetSafety.IsSafeForBenchmark(disk, out _));
     }
 
     [Theory]

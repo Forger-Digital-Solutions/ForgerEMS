@@ -29,10 +29,11 @@ public sealed class DiskEraseTests
     }
 
     [Fact]
-    public void ReservedLetterAndProtectedLayoutsAreNeverEraseTargets()
+    public void ProtectedLayoutsAreNeverEraseTargets_WhileNonSystemUsbLettersAreAllowed()
     {
-        Assert.NotNull(Reason(Disk(letters: "K")));
         Assert.NotNull(Reason(Disk() with { ProtectedLayout = true }));
+        Assert.Null(Reason(Disk(letters: "K")));
+        Assert.Null(Reason(Disk(letters: "Z")));
     }
 
     [Fact]

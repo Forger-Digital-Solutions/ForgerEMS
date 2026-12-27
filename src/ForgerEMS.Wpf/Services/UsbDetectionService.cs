@@ -141,7 +141,7 @@ public sealed class UsbDetectionService : IUsbDetectionService
                         $normalizedFileSystem = if ([string]::IsNullOrWhiteSpace($FileSystem)) { '' } else { $FileSystem.ToUpperInvariant() }
                         $isUndersized = $SizeBytes -gt 0 -and $SizeBytes -lt 1GB
                         $hasVentoyEfiLabel = $normalizedLabel.Contains('VTOYEFI')
-                        $matchesEfiType = $normalizedType -match 'EFI SYSTEM PARTITION|\bEFI\b|\bESP\b|C12A7328-F81F-11D2-BA4B-00A0C93EC93B'
+                        $matchesEfiType = ($null -ne $Partition -and $Partition.MbrType -eq 239) -or ($normalizedType -match 'EFI SYSTEM PARTITION|\bEFI\b|\bESP\b|C12A7328-F81F-11D2-BA4B-00A0C93EC93B')
                         $isFatLike = $normalizedFileSystem -match '^FAT'
                         $isEfiSystemPartition = $hasVentoyEfiLabel -or $matchesEfiType -or ($isUndersized -and $isFatLike)
 
@@ -321,7 +321,7 @@ public sealed class UsbDetectionService : IUsbDetectionService
                             $isSelectable = $false
                             $warning = 'Blocked EFI/boot partition excluded from targeting.'
                         }
-                        elseif (!$verifiedStorage -or $driveLetter -in 'K','Z') {
+                        elseif (!$verifiedStorage) {
                             $isSelectable = $false
                             $warning = 'Protected, read-only or unverified USB storage. Reconnect the device and refresh before writing.'
                         }

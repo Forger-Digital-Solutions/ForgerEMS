@@ -20,7 +20,7 @@ public static class UsbTargetSafety
             return WindowsOsDriveBlockedExplanation;
         }
 
-        if (target.BusType.Trim().ToUpperInvariant() is "NVME" or "SATA" or "ATA" or "RAID" or "SAS" or "ISCSI" or "SPACES" or "VIRTUAL" ||
+        if (target.BusType.Trim().ToUpperInvariant() is "NVME" or "SATA" or "ATA" or "RAID" or "SAS" or "ISCSI" or "SPACES" or "VIRTUAL" or "FILE BACKED VIRTUAL" ||
             target.RootPath.StartsWith(@"\\", StringComparison.Ordinal) ||
             target.DriveType.Equals("Network", StringComparison.OrdinalIgnoreCase))
             return "Internal, virtual and network storage cannot be used as a USB target.";
@@ -30,10 +30,10 @@ public static class UsbTargetSafety
             (target.RootPath.TrimEnd('\\', '/').Length == 2 || target.DriveLetter.TrimEnd(':').Length == 1))
         {
             var root = char.ToUpperInvariant(target.RootPath[0]);
-            if (root is 'K' or 'Z' || !char.IsAsciiLetter(root) ||
+            if (!char.IsAsciiLetter(root) ||
                 (!string.IsNullOrWhiteSpace(target.DriveLetter) &&
                  !target.DriveLetter.Trim().TrimEnd(':').Equals(root.ToString(), StringComparison.OrdinalIgnoreCase)))
-                return "Reserved drive or inconsistent USB drive letter. Refresh the device list.";
+                return "Inconsistent USB drive letter. Refresh the device list.";
         }
 
         var hasVentoyEfiLabel = target.Label.Contains("VTOYEFI", StringComparison.OrdinalIgnoreCase);
