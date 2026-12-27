@@ -64,11 +64,14 @@
         <WrapPanel>
           <Button Margin="0,0,8,8" Classes="primary" Content="Check drive" Command="{Binding CheckCommand}" />
           <Button Margin="0,0,8,8" Content="Full verify" Command="{Binding FullVerifyCommand}" />
-          <Button Margin="0,0,8,8" Content="Save profile" Command="{Binding ExportProfileCommand}" />
-          <Button Margin="0,0,8,8" Content="Restore profile…" Command="{Binding ImportProfileCommand}" />
+          <Button Margin="0,0,8,8" Content="Save profile" Command="{Binding ExportProfileCommand}"
+                  AutomationProperties.Name="Save toolkit selection profile" />
+          <Button Margin="0,0,8,8" Content="Restore profile…" Command="{Binding ImportProfileCommand}"
+                  AutomationProperties.Name="Restore toolkit selection profile" />
         </WrapPanel>
         <SelectableTextBlock Text="{Binding ProfileMessage}" TextWrapping="Wrap" />
         <TextBlock Classes="h2" Text="Change toolkit files" />
+        <TextBlock Classes="muted" Text="{Binding FolderText, StringFormat='Target folder: {0}'}" TextWrapping="Wrap" />
         <WrapPanel>
           <Button Margin="0,0,8,8" Content="Add layout…" Command="{Binding BuildCommand}" />
           <Button Margin="0,0,8,8" Content="Download missing…" Command="{Binding DownloadCommand}" />

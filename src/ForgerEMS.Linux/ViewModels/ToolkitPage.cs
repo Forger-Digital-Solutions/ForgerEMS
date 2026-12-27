@@ -127,7 +127,7 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
         }, app.Report, () => CanRun);
         ImportProfileCommand = new AsyncCommand(async () =>
         {
-            if (IsBusy || App.Services.Manifest is not { } catalog) return;
+            if (IsBusy || App.Dialogs is null || App.Services.Manifest is not { } catalog) return;
             var source = await App.Dialogs.PickFolderAsync("Folder containing toolkit-profile.json", App.Services.Paths.DataDirectory);
             if (string.IsNullOrEmpty(source) || IsBusy) return;
             var path = Path.Combine(source, "toolkit-profile.json");

@@ -1,11 +1,24 @@
-ForgerEMS for Linux includes these third-party components:
+ForgerEMS for Linux includes these third-party components (reconciled against
+docs/audits/next-generation/nuget-inventory-linux.json):
 
-Avalonia UI and Avalonia.Fonts.Inter   MIT           https://github.com/AvaloniaUI/Avalonia
+Avalonia UI packages 11.3.24           MIT           https://github.com/AvaloniaUI/Avalonia
+  (Avalonia, Avalonia.Desktop, Avalonia.Fonts.Inter, Avalonia.Themes.Fluent,
+   Avalonia.FreeDesktop, Avalonia.Native, Avalonia.Remote.Protocol,
+   Avalonia.Skia, Avalonia.Win32, Avalonia.X11)
+Avalonia.BuildServices 11.3.2          MIT           https://github.com/AvaloniaUI/Avalonia.BuildServices
 Inter typeface                         SIL OFL 1.1   https://github.com/rsms/inter
-SkiaSharp / Skia                       MIT / BSD-3   https://github.com/mono/SkiaSharp
-HarfBuzzSharp / HarfBuzz               MIT           https://github.com/harfbuzz/harfbuzz
-MicroCom.Runtime                       MIT           https://github.com/kekekeks/MicroCom
-Tmds.DBus.Protocol                     MIT           https://github.com/tmds/Tmds.DBus
-.NET runtime                           MIT           https://github.com/dotnet/runtime
+SkiaSharp 2.88.9 / Skia                MIT / BSD-3   https://github.com/mono/SkiaSharp
+  (SkiaSharp, SkiaSharp.NativeAssets.Linux)
+HarfBuzzSharp 8.3.1.1 / HarfBuzz       MIT           https://github.com/harfbuzz/harfbuzz
+  (HarfBuzzSharp, HarfBuzzSharp.NativeAssets.Linux)
+MicroCom.Runtime 0.11.0                MIT           https://github.com/kekekeks/MicroCom
+Tmds.DBus.Protocol 0.21.3              MIT           https://github.com/tmds/Tmds.DBus
+.NET 10 runtime                        MIT           https://github.com/dotnet/runtime
+
+Transitive non-Linux native asset packages present only in the cross-platform
+NuGet restore graph (Avalonia.Angle.Windows.Natives, *.NativeAssets.Win32,
+*.NativeAssets.macOS, *.NativeAssets.WebAssembly) are not deployed in linux-x64
+or linux-arm64 packages.
 
 The AppImage additionally embeds the AppImage type-2 runtime (MIT).
+

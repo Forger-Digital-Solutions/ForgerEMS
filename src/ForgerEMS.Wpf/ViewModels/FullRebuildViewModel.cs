@@ -210,7 +210,11 @@ public sealed class FullRebuildViewModel : ObservableObject
         }
     }
 
-    public string SelectedDetails => _selectedDisk is null ? string.Empty : UsbDiskRow.Describe(_selectedDisk);
+    public string SelectedDetails => _selectedDisk is null
+        ? (Disks.Count == 0
+            ? "No removable USB drives listed. Press Find USB drives with administrator rights."
+            : "No drive selected. Pick one drive above to inspect its model, capacity, connection and serial.")
+        : UsbDiskRow.Describe(_selectedDisk);
 
     public string BlockReason => _selectedDisk is null ? string.Empty : Block(_selectedDisk) ?? string.Empty;
 
@@ -318,6 +322,7 @@ public sealed class FullRebuildViewModel : ObservableObject
             }
 
             Status = Disks.Count == 0 ? "No USB drive was found." : "Choose the drive to erase. None is selected for you.";
+            OnPropertyChanged(nameof(SelectedDetails));
         });
     }
 
@@ -513,7 +518,7 @@ public sealed class UsbDiskRow(UsbDisk disk)
     }
 
     public static string Describe(UsbDisk disk) =>
-        $"{Summary(disk)}{Environment.NewLine}Serial number: {(disk.SerialNumber.Length > 0 ? disk.SerialNumber : "not reported")}" +
+        $"{Summary(disk)}{Environment.NewLine}Connection: {(disk.BusType.Length > 0 ? disk.BusType : "not reported")} · Serial number: {(disk.SerialNumber.Length > 0 ? disk.SerialNumber : "not reported")}" +
         string.Concat(disk.Volumes.Select(v =>
             $"{Environment.NewLine}  {(v.Letter.Length > 0 ? v.Letter + ":" : "—")}  {(v.Label.Length > 0 ? v.Label : "no name")}, " +
             $"{(v.FileSystem.Length > 0 ? v.FileSystem : "not formatted")}, {Size(v.SizeBytes)}"));

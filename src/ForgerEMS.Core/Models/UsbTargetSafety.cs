@@ -163,6 +163,39 @@ public static class UsbTargetSafety
               "Refresh the USB targets and select the drive again.";
     }
 
+    /// <summary>
+    /// Refuses operations when multiple mounted volumes report the same normalized volume serial/UUID
+    /// or when the target has no verifiable volume identifier.
+    /// </summary>
+    public static string? GetDuplicateVolumeIdentityReason(
+        UsbTargetInfo target,
+        System.Collections.Generic.IEnumerable<UsbTargetInfo> targets)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(targets);
+
+        var expectedSerial = NormalizeSerial(target.VolumeSerialNumber);
+        if (expectedSerial.Length == 0)
+        {
+            return $"The drive at {target.RootPath} has no verifiable volume identifier. Refresh USB targets and select a verified drive.";
+        }
+
+        foreach (var other in targets)
+        {
+            if (other is null || string.Equals(other.RootPath, target.RootPath, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (string.Equals(NormalizeSerial(other.VolumeSerialNumber), expectedSerial, StringComparison.OrdinalIgnoreCase))
+            {
+                return "Multiple volumes have this identifier. Disconnect the duplicate and refresh USB targets.";
+            }
+        }
+
+        return null;
+    }
+
     private static string NormalizeSerial(string? serial) =>
         string.IsNullOrWhiteSpace(serial)
             ? string.Empty

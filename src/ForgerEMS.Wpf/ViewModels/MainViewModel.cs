@@ -9885,11 +9885,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             // Unreadable is as good as gone.
         }
 
-        var reason = UsbTargetSafety.GetChangedDriveReason(target, label, totalBytes, volumeSerial);
-        if (reason is null && UsbTargets.Any(other =>
-                !string.Equals(other.RootPath, target.RootPath, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(other.VolumeSerialNumber, target.VolumeSerialNumber, StringComparison.OrdinalIgnoreCase)))
-            reason = "Multiple volumes have this identifier. Disconnect the duplicate and refresh USB targets.";
+        var reason = UsbTargetSafety.GetChangedDriveReason(target, label, totalBytes, volumeSerial)
+                     ?? UsbTargetSafety.GetDuplicateVolumeIdentityReason(target, UsbTargets);
         if (reason is null)
         {
             return true;
