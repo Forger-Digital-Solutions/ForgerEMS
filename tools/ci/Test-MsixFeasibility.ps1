@@ -297,6 +297,7 @@ try {
             '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
             '-File', "`"$sysScanScriptPath`"", '-OutputDirectory', "`"$scanDir`""
         ) -NoNewWindow -PassThru
+        $null = $scanProc.Handle
         $scanExited = $scanProc.WaitForExit(180000)
         if (-not $scanExited) { $scanProc.Kill() }
         $scanFiles = @(Get-ChildItem -LiteralPath $scanDir -File -ErrorAction SilentlyContinue)
