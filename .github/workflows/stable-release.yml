@@ -149,7 +149,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n forgerems-release-candidate -D out/download
+          for attempt in 1 2 3 4 5; do
+            rm -rf out/download
+            if gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n forgerems-release-candidate -D out/download; then
+              break
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              exit 1
+            fi
+            sleep 5
+          done
           version=$(tr -d '[:space:]' < VERSION)
           python3 tools/release/release_set.py verify out/download --tag "v$version" --commit "$GITHUB_SHA"
           diff -qr out/set out/download
@@ -175,7 +184,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n forgerems-release-candidate -D out/set
+          for attempt in 1 2 3 4 5; do
+            rm -rf out/set
+            if gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n forgerems-release-candidate -D out/set; then
+              break
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              exit 1
+            fi
+            sleep 5
+          done
           version=$(tr -d '[:space:]' < VERSION)
           python3 tools/release/release_set.py verify out/set --tag "v$version" --commit "$GITHUB_SHA"
           for file in out/set/*; do
