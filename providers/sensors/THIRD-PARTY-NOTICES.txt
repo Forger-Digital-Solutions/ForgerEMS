@@ -43,11 +43,11 @@ annotated tag ceb5e5b9fcbda1d3bb33705d0036fba1c3214532 -> commit
 
 NuGet runtime dependency packages resolved with the bundled provider:
 
-- BlackSharp 1.0.7 — MPL-2.0 —
+- BlackSharp.Core (BlackSharp) 1.0.7 — MPL-2.0 —
   https://github.com/Blacktempel/BlackSharp tree c70b735c6cec123ee8a046ac4a0bc6c606f52cf0
 - DiskInfoToolkit 1.1.2 — MPL-2.0 —
   https://github.com/Blacktempel/DiskInfoToolkit tree 25319eae5781e75bcf141e844ceab2afe94d40ea
-- RAMSPDToolkit(-NDD) 1.4.2 — MPL-2.0 —
+- RAMSPDToolkit-NDD 1.4.2 — MPL-2.0 —
   https://github.com/Blacktempel/RAMSPDToolkit tree 3b47b960e0830fef344624ad5e389675d5f0a1ce
 - HidSharp 2.6.4 — Apache-2.0 —
   license text: providers/sensors/LICENSES/HidSharp-Apache-2.0.txt
@@ -70,25 +70,23 @@ upstream repositories listed here and in docs/THIRD-PARTY-SENSOR-NOTICES.md.
 Microsoft packages actually resolved in this build (the first three are
 pinned above the NuGet dependency minimums of System.Management 10.0.2 /
 System.IO.Ports 10.0.3 / System.Threading.AccessControl 10.0.3 declared by
-LibreHardwareMonitorLib; System.CodeDom is transitively resolved and is not a
-direct project pin):
+LibreHardwareMonitorLib; System.CodeDom and System.IO.FileSystem.AccessControl
+are transitively resolved and are not direct project pins):
 
-- System.Management 10.0.12
-- System.IO.Ports 10.0.12
-- System.Threading.AccessControl 10.0.12
-- System.CodeDom 10.0.12
+- System.Management 10.0.12 (MIT)
+- System.IO.Ports 10.0.12 (MIT)
+- System.Threading.AccessControl 10.0.12 (MIT)
+- System.CodeDom 10.0.12 (MIT)
+- System.IO.FileSystem.AccessControl 5.0.0 (MIT)
 
 .NET runtime:
 
-Self-contained builds include Microsoft .NET 8 runtime components (captured
-runtime 8.0.31 / SDK 8.0.425, LTS maintenance, EOL 2026-11-10). License files:
+Self-contained Windows builds target Microsoft .NET 10 (net10.0-windows10.0.19041.0,
+MIT license). License files shipped in this folder:
 
 - providers/sensors/LICENSES/dotnet-runtime-LICENSE.txt (Microsoft.NETCore.App runtime pack)
 - providers/sensors/LICENSES/dotnet-runtime-THIRD-PARTY-NOTICES.txt (NETCore third-party notices)
 - providers/sensors/LICENSES/dotnet-windowsdesktop-runtime-LICENSE.txt (Microsoft.WindowsDesktop.App runtime pack; that pack ships no separate third-party notices file)
-
-.NET 8 remains supported today; the upcoming migration deadline is tracked and
-is not presented as indefinite platform support.
 
 Windows SDK / WinRT:
 
