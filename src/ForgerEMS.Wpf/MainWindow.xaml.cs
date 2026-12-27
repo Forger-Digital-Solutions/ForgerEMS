@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Collections.Specialized;
 using System.Diagnostics;
+using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Navigation;
 using System.Windows.Controls;
@@ -8,32 +10,157 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using ForgerEMS.Core.Backup;
+using ForgerEMS.Core.Services.Intelligence;
+using ForgerEMS.Core.Services.StorageIntelligence;
+using ForgerEMS.Core.Toolkit;
 using VentoyToolkitSetup.Wpf.Models;
 using VentoyToolkitSetup.Wpf.Services;
+using VentoyToolkitSetup.Wpf.Services.StorageIntelligence;
 using VentoyToolkitSetup.Wpf.ViewModels;
 
 namespace VentoyToolkitSetup.Wpf;
 
 public partial class MainWindow : Window
 {
-    private void ExportStorageReport(object sender, RoutedEventArgs args)
+    private readonly WindowsStorageTelemetryProvider _telemetryProvider = new();
+
+    private static string PhaseThreeDataDir =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ForgerEMS", "Phase3");
+
+    private async void ExportStorageReport(object sender, RoutedEventArgs args)
     {
         if (DataContext is not MainViewModel { SelectedUsbTarget: { } device })
         {
-            MessageBox.Show(this, "Select a USB volume first.", "Storage report");
+            MessageBox.Show(this, "Select a USB volume first.", "Storage Intelligence");
             return;
         }
-        var report = StorageReport.Capture(device);
+
+        StorageTelemetrySnapshot snapshot;
+        try
+        {
+            snapshot = await _telemetryProvider.CollectAsync(device);
+            var history = new StorageTelemetryHistoryStore(Path.Combine(PhaseThreeDataDir, "storage-telemetry-history.json"));
+            history.Append(snapshot);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            MessageBox.Show(this, $"Could not collect live telemetry: {ex.Message}", "Storage Intelligence");
+            return;
+        }
+
         var save = new Microsoft.Win32.SaveFileDialog
         {
-            FileName = $"ForgerEMS-storage-{DateTime.Now:yyyyMMdd-HHmmss}.json",
-            Filter = "JSON report|*.json"
+            FileName = $"ForgerEMS-telemetry-{DateTime.Now:yyyyMMdd-HHmmss}.json",
+            Filter = "JSON report|*.json|CSV table|*.csv"
         };
         if (save.ShowDialog(this) != true) return;
-        try { report.Export(save.FileName); }
-        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        try
         {
-            MessageBox.Show(this, $"Choose a new writable filename. {ex.Message}", "Storage report");
+            if (save.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+            {
+                StorageTelemetryHistoryStore.ExportCsv([snapshot], save.FileName);
+            }
+            else
+            {
+                snapshot.ToStorageReport(device).Export(save.FileName);
+            }
+
+            MessageBox.Show(
+                this,
+                $"Health: {snapshot.OverallHealth}\nSMART: {snapshot.SmartStatus.SummaryText}\nTemperature: {snapshot.TemperatureCelsius.SummaryText}\nProviders: {string.Join(", ", snapshot.ActiveProviders)}\n\nSaved to {save.FileName}",
+                "Storage Intelligence");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"Choose a new writable filename. {ex.Message}", "Storage Intelligence");
+        }
+    }
+
+    private async void RunPhaseThreeBenchmark(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is not MainViewModel { SelectedUsbTarget: { } device })
+        {
+            MessageBox.Show(this, "Select a USB volume first.", "Benchmark Center");
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            this,
+            $"Run an isolated 32 MiB sequential read/write benchmark (1024 KiB blocks) on {device.RootPath} ({device.DisplayName})?\n\nExisting user files are preserved and the temporary file is removed on completion.",
+            "Benchmark Center",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        var config = new BenchmarkRunConfig(BenchmarkWorkload.SequentialReadWrite, BlockSizeKiB: 1024, TestSizeMiB: 32, MaxDurationSeconds: 20);
+        var result = await BenchmarkSuiteEngine.RunOnUsbAsync(device, config);
+        if (!result.Succeeded)
+        {
+            MessageBox.Show(this, $"Benchmark did not complete: {result.Summary}", "Benchmark Center");
+            return;
+        }
+
+        var historyStore = new BenchmarkHistoryStore(Path.Combine(PhaseThreeDataDir, "benchmark-history.json"));
+        var allRuns = historyStore.Append(result);
+        var exportChoice = MessageBox.Show(
+            this,
+            $"{result.Summary}\nIntegrity: {(result.Integrity.Passed ? "PASSED" : "WARNING")}\n\nExport benchmark history as CSV or JSON?",
+            "Benchmark Center",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Information);
+        if (exportChoice != MessageBoxResult.Yes) return;
+
+        var save = new Microsoft.Win32.SaveFileDialog
+        {
+            FileName = $"ForgerEMS-benchmarks-{DateTime.Now:yyyyMMdd-HHmmss}.csv",
+            Filter = "CSV report|*.csv|JSON report|*.json"
+        };
+        if (save.ShowDialog(this) != true) return;
+        try
+        {
+            if (save.FileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                BenchmarkHistoryStore.ExportJson(allRuns, save.FileName);
+            else
+                BenchmarkHistoryStore.ExportCsv(allRuns, save.FileName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"Choose a new writable filename. {ex.Message}", "Benchmark Center");
+        }
+    }
+
+    private async void CreateToolkitBackup(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is not MainViewModel { SelectedUsbTarget: { } device })
+        {
+            MessageBox.Show(this, "Select a USB volume first.", "Backup & Recovery");
+            return;
+        }
+
+        try
+        {
+            var manifestPath = Path.Combine(AppContext.BaseDirectory, "manifests", "ForgerEMS.updates.json");
+            if (!File.Exists(manifestPath))
+            {
+                MessageBox.Show(this, "Toolkit catalog manifest was not found next to the application.", "Backup & Recovery");
+                return;
+            }
+
+            var catalog = ToolkitManifest.Load(manifestPath);
+            var categories = catalog.Categories.Where(c => c.DefaultIncluded || c.Required).Select(c => c.Id).ToArray();
+            var center = new ToolkitBackupCenter(Path.Combine(PhaseThreeDataDir, "backups"));
+            var backup = await center.CreateBackupAsync(device.RootPath, catalog, "windows-active", categories,
+                includeOwnedFiles: true, preferZstdCompression: true);
+            var verify = ToolkitBackupCenter.VerifyBackup(Path.Combine(center.BackupsRoot, backup.BackupId));
+            MessageBox.Show(
+                this,
+                $"Created verified backup {backup.BackupId}.\n{verify.Summary}\nStored under {center.BackupsRoot}",
+                "Backup & Recovery");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            MessageBox.Show(this, $"Backup stopped: {ex.Message}", "Backup & Recovery");
         }
     }
 

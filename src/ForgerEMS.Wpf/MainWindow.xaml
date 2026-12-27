@@ -893,9 +893,17 @@
                                 <TextBlock Grid.Row="9" Grid.Column="1" Foreground="{DynamicResource PanelTextBrush}" Text="{Binding SelectedUsbTarget.DeviceIdentityDisplay, TargetNullValue=—}" TextWrapping="Wrap" />
 
                             </Grid>
-                            <Button HorizontalAlignment="Left" Margin="0,8,0,0" Padding="12,6"
-                                    Content="Export storage report…" Click="ExportStorageReport"
-                                    AutomationProperties.Name="Export selected volume health as JSON" />
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button Margin="0,0,8,6" Padding="12,6"
+                                        Content="Export live telemetry…" Click="ExportStorageReport"
+                                        AutomationProperties.Name="Export live Windows storage telemetry as JSON or CSV" />
+                                <Button Margin="0,0,8,6" Padding="12,6"
+                                        Content="Benchmark suite…" Click="RunPhaseThreeBenchmark"
+                                        AutomationProperties.Name="Run isolated file benchmark suite with P50 P95 P99 latency" />
+                                <Button Margin="0,0,8,6" Padding="12,6"
+                                        Content="Backup toolkit…" Click="CreateToolkitBackup"
+                                        AutomationProperties.Name="Create verified toolkit configuration and owned-file backup" />
+                            </WrapPanel>
                             </StackPanel>
 
                             <Border Padding="12"

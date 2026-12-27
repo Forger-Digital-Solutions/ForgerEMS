@@ -138,6 +138,10 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
                 category.IsSelected = saved.Categories.Contains(category.Id);
             ProfileMessage = "Selection restored. Choose the destination and run Full verify.";
         }, app.Report);
+        SelectedCuratedProfile = CuratedToolkitProfiles.All[0];
+        ApplyCuratedProfileCommand = new Command(ApplyCuratedProfile, () => !IsBusy && App.Services.Manifest is not null);
+        VerifyComponentCommand = new AsyncCommand(VerifySelectedComponentAsync, app.Report, () => CanRun && SelectedRow is not null);
+        RemoveComponentCommand = new AsyncCommand(RemoveSelectedComponentAsync, app.Report, () => CanRun && SelectedRow is not null);
         ChooseFolderCommand = new AsyncCommand(ChooseFolderAsync, app.Report, () => !IsBusy);
         OpenFolderCommand = new AsyncCommand(() => app.OpenAsync(app.ToolkitFolder), app.Report, () => HasFolder);
         CheckCommand = new AsyncCommand(() => InspectAsync(fullVerify: false), app.Report, () => CanRun);
@@ -153,12 +157,55 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
         RebuildRows();
     }
 
+    private CuratedToolkitProfile _selectedCuratedProfile = CuratedToolkitProfiles.All[0];
     private string _profileMessage = string.Empty;
     public string ProfileMessage
     {
         get => _profileMessage;
         private set => SetProperty(ref _profileMessage, value);
     }
+
+    public IReadOnlyList<CuratedToolkitProfile> CuratedProfiles => CuratedToolkitProfiles.All;
+    public CuratedToolkitProfile SelectedCuratedProfile
+    {
+        get => _selectedCuratedProfile;
+        set
+        {
+            if (SetProperty(ref _selectedCuratedProfile, value))
+            {
+                OnPropertyChanged(nameof(CuratedProfileDescription));
+            }
+        }
+    }
+    public string CuratedProfileDescription => _selectedCuratedProfile?.Description ?? string.Empty;
+
+    public string StoragePlanText
+    {
+        get
+        {
+            if (App.Services.Manifest is null) return "Catalog unavailable.";
+            var items = Rows.Select(r => r.Item).ToArray();
+            long? free = App.ToolkitVolume is { IsMounted: true } v ? v.FreeBytes : null;
+            var plan = ToolkitComponentManager.CalculateStoragePlan(items, HasFolder ? Folder : null, free);
+            var fitNote = free is null
+                ? "Select a mounted drive for free-space fit check."
+                : plan.FitsWithMargin ? "Fits with 256 MiB margin." : "Insufficient free space for full selection.";
+            return $"{plan.SelectedItemCount} items ({plan.ManagedDownloadCount} downloads, {plan.AlreadyVerifiedCount} verified) · Est. {UsbTargetInfo.FormatBytes(plan.AdditionalNeededBytes)} additional · {fitNote}";
+        }
+    }
+
+    public string CacheSummaryText
+    {
+        get
+        {
+            var (files, bytes) = App.Services.DownloadCache.GetCacheSummary();
+            return $"Local verified download cache: {files} file(s) ({UsbTargetInfo.FormatBytes(bytes)})";
+        }
+    }
+
+    public Command ApplyCuratedProfileCommand { get; }
+    public AsyncCommand VerifyComponentCommand { get; }
+    public AsyncCommand RemoveComponentCommand { get; }
     public AsyncCommand ImportProfileCommand { get; }
     public AsyncCommand ExportProfileCommand { get; }
     public AsyncCommand ChooseFolderCommand { get; }
@@ -203,6 +250,8 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
             {
                 OnPropertyChanged(nameof(HasSelectedRow));
                 OpenVendorCommand.Refresh();
+                VerifyComponentCommand.Refresh();
+                RemoveComponentCommand.Refresh();
             }
         }
     }
@@ -339,10 +388,62 @@ public sealed class ToolkitPage : PageViewModel, IDisposable
         OnPropertyChanged(nameof(VerdictKind));
         OnPropertyChanged(nameof(CountsText));
         OnPropertyChanged(nameof(LastCheckedText));
+        OnPropertyChanged(nameof(StoragePlanText));
+        OnPropertyChanged(nameof(CacheSummaryText));
+    }
+
+    private void ApplyCuratedProfile()
+    {
+        if (App.Services.Manifest is null || SelectedCuratedProfile is null) return;
+        var targetCategories = new HashSet<string>(SelectedCuratedProfile.CategoryIds, StringComparer.OrdinalIgnoreCase);
+        foreach (var category in Categories)
+        {
+            category.IsSelected = category.Required || targetCategories.Contains(category.Id);
+        }
+
+        var matched = CuratedToolkitProfiles.ResolveItems(App.Services.Manifest, SelectedCuratedProfile);
+        ProfileMessage = $"Applied curated profile '{SelectedCuratedProfile.DisplayName}' ({matched.Count} catalog components).";
+        App.Log.Info(ProfileMessage);
+    }
+
+    private async Task VerifySelectedComponentAsync()
+    {
+        if (!CanRun || SelectedRow is null || !ValidateSafeTargetRoot(Folder)) return;
+        var item = SelectedRow.Item;
+        var root = Folder;
+        var detail = await Task.Run(() =>
+            ToolkitComponentManager.InspectComponent(root, item, App.Services.Verification, App.Services.DownloadCache));
+        ProfileMessage = $"{item.Name}: {detail.State} — {detail.StatusNote}";
+        App.Log.Info(ProfileMessage);
+    }
+
+    private async Task RemoveSelectedComponentAsync()
+    {
+        if (!CanRun || SelectedRow is null || !ValidateSafeTargetRoot(Folder)) return;
+        var item = SelectedRow.Item;
+        var root = Folder;
+        if (!await App.ConfirmAsync(
+            $"Remove {item.Name}?",
+            $"Remove {item.Destination} from {root}? Only files verified byte-for-byte in ForgerEMS's ownership ledger can be removed; user files are never deleted.",
+            "Remove owned file"))
+        {
+            return;
+        }
+
+        if (!await VerifyTargetReadyForWriteAsync(root, default)) return;
+        var result = await Task.Run(() =>
+            ToolkitComponentManager.RemoveOwnedComponent(root, item, App.Services.Verification));
+        ProfileMessage = result.Message;
+        if (result.Removed) App.Log.Success(result.Message);
+        else App.Log.Warning(result.Message);
+        await InspectAsync(fullVerify: false);
     }
 
     private void RefreshCommands()
     {
+        ApplyCuratedProfileCommand.Refresh();
+        VerifyComponentCommand.Refresh();
+        RemoveComponentCommand.Refresh();
         ExportProfileCommand.Refresh();
         ChooseFolderCommand.Refresh();
         OpenFolderCommand.Refresh();

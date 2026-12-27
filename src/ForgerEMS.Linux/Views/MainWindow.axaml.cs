@@ -151,7 +151,7 @@ public partial class MainWindow : Window, IDialogs
             return;
         }
 
-        // Ctrl+1..6 switch pages; Ctrl+L shows the activity log; F5 rescans drives.
+        // Ctrl+1..9 switch pages; Ctrl+L shows the activity log; F5 rescans drives.
         if (e.KeyModifiers == KeyModifiers.Control && model.IsReady)
         {
             var index = e.Key - Key.D1;

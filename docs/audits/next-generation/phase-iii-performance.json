@@ -1,0 +1,52 @@
+{
+  "measured_utc": "2026-12-27T00:57:53Z",
+  "host": {
+    "os": "Linux-6.18.65-x86_64-with-glibc2.39",
+    "cpu_model": "INTEL(R) XEON(R) PLATINUM 8581C CPU @ 2.10GHz",
+    "logical_cores": 4,
+    "memory_gib": 15.63,
+    "reference_note": "Measured on cloud Linux workstation; Dell Precision 5540 physical desktop reference remains hardware-dependent."
+  },
+  "self_test_startup": {
+    "cold_first_run_ms": 129.26,
+    "warm_runs_ms": [
+      112.86,
+      134.34,
+      132.95,
+      123.73,
+      123.71,
+      122.4
+    ],
+    "warm_median_ms": 123.72,
+    "warm_min_ms": 112.86,
+    "warm_max_ms": 134.34,
+    "all_runs_ms": [
+      129.26,
+      112.86,
+      134.34,
+      132.95,
+      123.73,
+      123.71,
+      122.4
+    ]
+  },
+  "idle_desktop": {
+    "idle_rss_start_mib": 161.23,
+    "idle_rss_end_mib": 161.34,
+    "idle_cpu_percent": 0.6,
+    "window_seconds": 5.0
+  },
+  "device_enumeration": {
+    "block_devices_seen": 4,
+    "median_ms": 3.27,
+    "min_ms": 3.16,
+    "max_ms": 3.78
+  },
+  "manifest_loading": {
+    "catalog_items": 206,
+    "catalog_bytes": 327242,
+    "catalog_parse_median_ms": 1.186,
+    "large_2000_items_bytes": 2746654,
+    "large_2000_parse_median_ms": 10.935
+  }
+}
