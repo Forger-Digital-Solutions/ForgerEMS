@@ -102,6 +102,17 @@ public sealed class LinuxStorageTelemetryProvider : IStorageTelemetryProvider
                 if (!string.IsNullOrWhiteSpace(smartProc.Output) && smartProc.Output.TrimStart().StartsWith('{'))
                 {
                     smart = SmartctlJsonParser.Parse(smartProc.Output);
+                    if (!smart.DeviceOpened && string.Equals(target.BusType, "USB", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var satProc = await _runner.RunAsync("smartctl", new[] { "-d", "sat", "-j", "-i", "-H", "-A", blockDev }, timeoutCts.Token)
+                            .ConfigureAwait(false);
+                        if (!string.IsNullOrWhiteSpace(satProc.Output) && satProc.Output.TrimStart().StartsWith('{'))
+                        {
+                            var satParsed = SmartctlJsonParser.Parse(satProc.Output);
+                            if (satParsed.DeviceOpened) smart = satParsed;
+                        }
+                    }
+
                     if (smart.DeviceOpened)
                     {
                         providers.Add("smartctl");
@@ -204,17 +215,23 @@ public sealed class LinuxStorageTelemetryProvider : IStorageTelemetryProvider
         };
     }
 
-    private static string ExtractDiskName(string? path)
+    internal static string ExtractDiskName(string? path)
     {
         if (string.IsNullOrWhiteSpace(path)) return string.Empty;
         var trimmed = path.Trim();
         if (trimmed.StartsWith("/dev/", StringComparison.Ordinal))
         {
             var leaf = trimmed["/dev/".Length..];
-            if (leaf.StartsWith("nvme", StringComparison.OrdinalIgnoreCase))
+            if (leaf.StartsWith("nvme", StringComparison.OrdinalIgnoreCase) ||
+                leaf.StartsWith("mmcblk", StringComparison.OrdinalIgnoreCase))
             {
-                var p = leaf.IndexOf('p');
-                return p > 0 ? leaf[..p] : leaf;
+                var p = leaf.LastIndexOf('p');
+                if (p > 0 && p < leaf.Length - 1 && leaf[(p + 1)..].All(char.IsAsciiDigit))
+                {
+                    return leaf[..p];
+                }
+
+                return leaf;
             }
 
             return leaf.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');

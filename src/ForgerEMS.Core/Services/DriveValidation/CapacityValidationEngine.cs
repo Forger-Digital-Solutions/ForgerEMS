@@ -96,12 +96,13 @@ public sealed class FileSystemCapacityMedium : ICapacityChunkMedium
 
     public FileSystemCapacityMedium(string rootPath, long advertisedCapacityBytes, long availableCapacityBytes)
     {
-        if (UsbTargetSafety.IsLinkOrReparsePoint(rootPath))
-            throw new IOException("Refused to validate capacity through a symbolic link.");
+        var workFolderName = ".forgerems-capacity-validator-" + Guid.NewGuid().ToString("N")[..8];
+        if (!ForgerEMS.Core.Toolkit.ToolkitPaths.TryResolve(rootPath, workFolderName, out var workDir, out var error))
+            throw new IOException(string.IsNullOrWhiteSpace(error) ? "Refused to validate capacity through an unsafe or linked path." : error);
 
         AdvertisedCapacityBytes = advertisedCapacityBytes;
         AvailableCapacityBytes = availableCapacityBytes;
-        _workDir = Path.Combine(Path.TrimEndingDirectorySeparator(rootPath), ".forgerems-capacity-validator-" + Guid.NewGuid().ToString("N")[..8]);
+        _workDir = workDir;
         Directory.CreateDirectory(_workDir);
     }
 
@@ -112,25 +113,26 @@ public sealed class FileSystemCapacityMedium : ICapacityChunkMedium
     public async Task WriteChunkAsync(int chunkIndex, ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
     {
         var path = ChunkPath(chunkIndex);
+        // Track before opening so partial files left by mid-write cancellation or disk-full IOException are always cleaned up.
+        _files.Add(path);
         await using var fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
             Math.Min(data.Length, 1024 * 1024), FileOptions.Asynchronous | FileOptions.WriteThrough);
         await fs.WriteAsync(data, cancellationToken).ConfigureAwait(false);
         await fs.FlushAsync(cancellationToken).ConfigureAwait(false);
         fs.Flush(flushToDisk: true);
-        _files.Add(path);
     }
 
     public async Task<int> ReadChunkAsync(int chunkIndex, Memory<byte> destination, CancellationToken cancellationToken)
     {
         var path = ChunkPath(chunkIndex);
-        var buf = new byte[destination.Length];
         await using var reader = MediaReader.Open(path, Math.Min(destination.Length, 1024 * 1024));
         _bypassedCache &= reader.BypassesCache;
         var total = 0;
+        var chunkBuf = new byte[Math.Min(destination.Length, 1024 * 1024)];
         while (total < destination.Length)
         {
-            var chunkBuf = new byte[Math.Min(destination.Length - total, 1024 * 1024)];
-            var got = await reader.ReadAsync(chunkBuf, chunkBuf.Length, cancellationToken).ConfigureAwait(false);
+            var toRead = Math.Min(destination.Length - total, chunkBuf.Length);
+            var got = await reader.ReadAsync(chunkBuf, toRead, cancellationToken).ConfigureAwait(false);
             if (got <= 0) break;
             chunkBuf.AsMemory(0, got).CopyTo(destination.Slice(total, got));
             total += got;
@@ -143,19 +145,33 @@ public sealed class FileSystemCapacityMedium : ICapacityChunkMedium
 
     public void Dispose()
     {
+        var deleted = new HashSet<string>(StringComparer.Ordinal);
         foreach (var file in _files)
         {
-            try
-            {
-                if (File.Exists(file) && !UsbTargetSafety.IsLinkOrReparsePoint(file)) File.Delete(file);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            deleted.Add(file);
+            TryDeleteChunk(file);
         }
 
         try
         {
             if (Directory.Exists(_workDir) && !UsbTargetSafety.IsLinkOrReparsePoint(_workDir))
+            {
+                foreach (var leftover in Directory.EnumerateFiles(_workDir, "chunk-*.bin"))
+                {
+                    if (deleted.Add(leftover)) TryDeleteChunk(leftover);
+                }
+
                 Directory.Delete(_workDir, recursive: false);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    private static void TryDeleteChunk(string file)
+    {
+        try
+        {
+            if (File.Exists(file) && !UsbTargetSafety.IsLinkOrReparsePoint(file)) File.Delete(file);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
@@ -181,7 +197,8 @@ public static class CapacityValidationEngine
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(medium);
-        if (chunkSizeBytes < 4096) throw new ArgumentOutOfRangeException(nameof(chunkSizeBytes), "Chunk size must be at least 4 KiB.");
+        if (chunkSizeBytes < 4096 || (chunkSizeBytes % 8) != 0)
+            throw new ArgumentOutOfRangeException(nameof(chunkSizeBytes), "Chunk size must be at least 4 KiB and a multiple of 8 bytes.");
         if (bytesToTest < chunkSizeBytes) throw new ArgumentOutOfRangeException(nameof(bytesToTest), "Bytes to test must be at least one chunk.");
 
         var runId = Guid.NewGuid().ToString("N")[..12];
@@ -196,6 +213,7 @@ public static class CapacityValidationEngine
 
         var writtenChunks = 0;
         long bytesWritten = 0;
+        long bytesRead = 0;
         long bytesVerified = 0;
         long? firstErrorOffset = null;
         long? aliasingStride = null;
@@ -218,7 +236,7 @@ public static class CapacityValidationEngine
             }
             catch (IOException ex)
             {
-                var kind = ex.Message.Contains("space", StringComparison.OrdinalIgnoreCase)
+                var kind = IsDiskFullError(ex)
                     ? CapacityFailureKind.InconsistentCapacity
                     : CapacityFailureKind.ReadWriteError;
                 if (primaryFailure == CapacityFailureKind.None) primaryFailure = kind;
@@ -238,6 +256,7 @@ public static class CapacityValidationEngine
             try
             {
                 var got = await medium.ReadChunkAsync(i, readBuf, cancellationToken).ConfigureAwait(false);
+                if (got > 0) bytesRead += got;
                 if (got != chunkSizeBytes)
                 {
                     RecordFailure(CapacityFailureKind.FakeReportedCapacity, offset, null,
@@ -303,7 +322,7 @@ public static class CapacityValidationEngine
 
         var passed = primaryFailure == CapacityFailureKind.None && bytesVerified == plannedBytes;
         var writeMBps = Math.Round((bytesWritten / (1024.0 * 1024.0)) / Math.Max(writeWatch.Elapsed.TotalSeconds, 0.0005), 2);
-        var readMBps = Math.Round((bytesVerified / (1024.0 * 1024.0)) / Math.Max(readWatch.Elapsed.TotalSeconds, 0.0005), 2);
+        var readMBps = Math.Round((bytesRead / (1024.0 * 1024.0)) / Math.Max(readWatch.Elapsed.TotalSeconds, 0.0005), 2);
 
         var limitations = coverageScope == CapacityCoverageScope.PartialFreeSpace
             ? "Partial free-space test only: verifies the tested bytes written into free space and does NOT certify full raw-device capacity."
@@ -349,6 +368,18 @@ public static class CapacityValidationEngine
             LimitationsNotice: limitations,
             DetectedErrors: errors,
             Regions: regions);
+    }
+
+    private static bool IsDiskFullError(IOException ex)
+    {
+        const int errorHandleDiskFull = unchecked((int)0x80070027);
+        const int errorDiskFull = unchecked((int)0x80070070);
+        var hr = ex.HResult;
+        if (hr is errorHandleDiskFull or errorDiskFull or 28) // 28 == POSIX ENOSPC
+            return true;
+        if ((hr & 0xFFFF) is 0x27 or 0x70)
+            return true;
+        return ex.Message.Contains("space", StringComparison.OrdinalIgnoreCase);
     }
 
     private static long GreatestCommonDivisor(long a, long b)

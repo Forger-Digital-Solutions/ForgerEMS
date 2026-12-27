@@ -16,6 +16,7 @@
                   IsVisible="{Binding UpdateAvailable}" />
         </StackPanel>
         <TextBlock Classes="secondary" Text="{Binding UpdateText}" />
+        <TextBlock Classes="muted" Text="{Binding UpdateTrustPolicyText}" TextWrapping="Wrap" />
       </StackPanel>
     </Border>
 

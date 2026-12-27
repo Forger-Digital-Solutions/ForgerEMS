@@ -119,128 +119,145 @@ public sealed class ToolkitBackupCenter
         ArgumentNullException.ThrowIfNull(catalog);
         if (string.IsNullOrWhiteSpace(sourceToolkitRoot) || !Directory.Exists(sourceToolkitRoot))
             throw new IOException("Source toolkit folder does not exist.");
-        if (UsbTargetSafety.IsLinkOrReparsePoint(sourceToolkitRoot))
+        if (HasSymlinkAncestor(sourceToolkitRoot))
             throw new IOException("Refused to back up from a symbolic link.");
 
         var backupId = $"bkp-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}";
         var backupDir = Path.Combine(_backupsRoot, backupId);
         var filesDir = Path.Combine(backupDir, "files");
+        var committed = false;
         Directory.CreateDirectory(filesDir);
 
-        // Capture portable profile and ownership ledger metadata.
-        var profile = ToolkitProfile.Capture(catalog, selectedCategories, sourceToolkitRoot);
-        var profilePath = Path.Combine(backupDir, "toolkit-profile.json");
-        profile.Save(profilePath);
-
-        var entries = new List<BackupFileEntry>
+        try
         {
-            new("toolkit-profile.json", new FileInfo(profilePath).Length, OwnedFileLedger.Hash(profilePath), "config")
-        };
+            // Capture portable profile and ownership ledger metadata.
+            var profile = ToolkitProfile.Capture(catalog, selectedCategories, sourceToolkitRoot);
+            var profilePath = Path.Combine(backupDir, "toolkit-profile.json");
+            profile.Save(profilePath);
 
-        // Snapshot owned-files ledger if present and safe.
-        if (ToolkitPaths.TryResolve(sourceToolkitRoot, OwnedFileLedger.RelativePath, out var ledgerSource, out _) &&
-            File.Exists(ledgerSource))
-        {
-            var ledgerDest = Path.Combine(backupDir, "owned-files-ledger.json");
-            File.Copy(ledgerSource, ledgerDest, overwrite: false);
-            entries.Add(new("owned-files-ledger.json", new FileInfo(ledgerDest).Length, OwnedFileLedger.Hash(ledgerDest), "ledger"));
-        }
-
-        // Copy ONLY verified ForgerEMS-owned files (never private user files).
-        var selectedDestinations = new List<string>();
-        if (includeOwnedFiles)
-        {
-            var ledger = OwnedFileLedger.Load(sourceToolkitRoot);
-            foreach (var item in catalog.Items.Where(i => selectedCategories.Contains(i.CategoryId)))
+            var entries = new List<BackupFileEntry>
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!ToolkitPaths.TryResolve(sourceToolkitRoot, item.Destination, out var srcFile, out _) ||
-                    !File.Exists(srcFile))
-                {
-                    continue;
-                }
+                new("toolkit-profile.json", new FileInfo(profilePath).Length, OwnedFileLedger.Hash(profilePath), "config")
+            };
 
-                var info = new FileInfo(srcFile);
-                if (!ledger.Owns(item.Destination, info))
-                {
-                    continue; // Strictly skip unowned / user-modified files!
-                }
+            // Snapshot owned-files ledger if present and safe.
+            if (ToolkitPaths.TryResolve(sourceToolkitRoot, OwnedFileLedger.RelativePath, out var ledgerSource, out _) &&
+                File.Exists(ledgerSource))
+            {
+                var ledgerDest = Path.Combine(backupDir, "owned-files-ledger.json");
+                File.Copy(ledgerSource, ledgerDest, overwrite: false);
+                entries.Add(new("owned-files-ledger.json", new FileInfo(ledgerDest).Length, OwnedFileLedger.Hash(ledgerDest), "ledger"));
+            }
 
-                var normalizedRel = item.Destination.Replace('\\', '/').Trim('/');
-                if (!ToolkitPaths.TryResolve(filesDir, normalizedRel, out var destFile, out _))
+            // Copy ONLY verified ForgerEMS-owned files (never private user files).
+            var selectedDestinations = new List<string>();
+            if (includeOwnedFiles)
+            {
+                var ledger = OwnedFileLedger.Load(sourceToolkitRoot);
+                foreach (var item in catalog.Items.Where(i => selectedCategories.Contains(i.CategoryId)))
                 {
-                    continue;
-                }
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!ToolkitPaths.TryResolve(sourceToolkitRoot, item.Destination, out var srcFile, out _) ||
+                        !File.Exists(srcFile))
+                    {
+                        continue;
+                    }
 
-                Directory.CreateDirectory(Path.GetDirectoryName(destFile)!);
-                File.Copy(srcFile, destFile, overwrite: false);
-                var sha = OwnedFileLedger.Hash(destFile);
-                entries.Add(new($"files/{normalizedRel}", info.Length, sha, "owned-file"));
-                selectedDestinations.Add(item.Destination);
+                    var info = new FileInfo(srcFile);
+                    if (!ledger.Owns(item.Destination, info))
+                    {
+                        continue; // Strictly skip unowned / user-modified files!
+                    }
+
+                    var normalizedRel = item.Destination.Replace('\\', '/').Trim('/');
+                    if (!ToolkitPaths.TryResolve(filesDir, normalizedRel, out var destFile, out _))
+                    {
+                        continue;
+                    }
+
+                    Directory.CreateDirectory(Path.GetDirectoryName(destFile)!);
+                    File.Copy(srcFile, destFile, overwrite: false);
+                    var sha = OwnedFileLedger.Hash(destFile);
+                    entries.Add(new($"files/{normalizedRel}", info.Length, sha, "owned-file"));
+                    selectedDestinations.Add(item.Destination);
+                }
+            }
+
+            // Optional compressed payload bundle (zstd via external CLI if requested & available, else lossless zip).
+            var compression = "none";
+            string? archiveFile = null;
+            string? archiveSha = null;
+
+            if (preferZstdCompression)
+            {
+                var zipStaging = Path.Combine(backupDir, "payload.zip");
+                ZipFile.CreateFromDirectory(filesDir, zipStaging, CompressionLevel.NoCompression, includeBaseDirectory: false);
+                var zstPath = Path.Combine(backupDir, "payload.zip.zst");
+                if (await TryCompressWithZstdAsync(zipStaging, zstPath, cancellationToken).ConfigureAwait(false))
+                {
+                    File.Delete(zipStaging);
+                    compression = "zstd";
+                    archiveFile = "payload.zip.zst";
+                    archiveSha = OwnedFileLedger.Hash(zstPath);
+                }
+                else
+                {
+                    // Fall back to standard compressed ZIP archive when zstd CLI is absent.
+                    File.Delete(zipStaging);
+                    ZipFile.CreateFromDirectory(filesDir, zipStaging, CompressionLevel.Optimal, includeBaseDirectory: false);
+                    compression = "zip";
+                    archiveFile = "payload.zip";
+                    archiveSha = OwnedFileLedger.Hash(zipStaging);
+                }
+            }
+
+            var manifest = new ToolkitBackupManifest(
+                Schema: 1,
+                BackupId: backupId,
+                CreatedUtc: DateTimeOffset.UtcNow,
+                SourceVolumeHash: StorageTelemetrySnapshot.ComputeIdentityHash(sourceToolkitRoot),
+                CatalogVersion: catalog.Version,
+                CuratedProfileId: curatedProfileId,
+                SelectedCategories: selectedCategories,
+                SelectedDestinations: selectedDestinations.ToArray(),
+                CompressionMethod: compression,
+                CompressedArchiveFile: archiveFile,
+                CompressedArchiveSha256: archiveSha,
+                Entries: entries.ToArray(),
+                SafetyNote: "Contains ForgerEMS configuration, ownership ledger, and verified ForgerEMS-owned files only. No raw sectors or private user files.");
+
+            var manifestPath = Path.Combine(backupDir, "backup-manifest.json");
+            var manifestJson = JsonSerializer.Serialize(manifest, WriteOptions);
+            StorageTelemetryHistoryStore.SaveAtomic(manifestPath, manifestJson, overwrite: false);
+            committed = true;
+
+            var history = LoadHistory().ToList();
+            history.Insert(0, new BackupHistoryEntry(
+                BackupId: backupId,
+                CreatedUtc: manifest.CreatedUtc,
+                BackupDirectory: backupDir,
+                CuratedProfileId: curatedProfileId,
+                FileCount: entries.Count,
+                TotalBytes: entries.Sum(e => e.SizeBytes),
+                CompressionMethod: compression,
+                ManifestSha256: OwnedFileLedger.Hash(manifestPath)));
+            if (history.Count > 100) history.RemoveRange(100, history.Count - 100);
+            StorageTelemetryHistoryStore.SaveAtomic(_historyPath, JsonSerializer.Serialize(history, WriteOptions), overwrite: true);
+
+            return manifest;
+        }
+        finally
+        {
+            if (!committed)
+            {
+                try
+                {
+                    if (Directory.Exists(backupDir) && !UsbTargetSafety.IsLinkOrReparsePoint(backupDir))
+                        Directory.Delete(backupDir, recursive: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
         }
-
-        // Optional compressed payload bundle (zstd via external CLI if requested & available, else lossless zip).
-        var compression = "none";
-        string? archiveFile = null;
-        string? archiveSha = null;
-
-        if (preferZstdCompression)
-        {
-            var zipStaging = Path.Combine(backupDir, "payload.zip");
-            ZipFile.CreateFromDirectory(filesDir, zipStaging, CompressionLevel.NoCompression, includeBaseDirectory: false);
-            var zstPath = Path.Combine(backupDir, "payload.zip.zst");
-            if (await TryCompressWithZstdAsync(zipStaging, zstPath, cancellationToken).ConfigureAwait(false))
-            {
-                File.Delete(zipStaging);
-                compression = "zstd";
-                archiveFile = "payload.zip.zst";
-                archiveSha = OwnedFileLedger.Hash(zstPath);
-            }
-            else
-            {
-                // Fall back to standard compressed ZIP archive when zstd CLI is absent.
-                File.Delete(zipStaging);
-                ZipFile.CreateFromDirectory(filesDir, zipStaging, CompressionLevel.Optimal, includeBaseDirectory: false);
-                compression = "zip";
-                archiveFile = "payload.zip";
-                archiveSha = OwnedFileLedger.Hash(zipStaging);
-            }
-        }
-
-        var manifest = new ToolkitBackupManifest(
-            Schema: 1,
-            BackupId: backupId,
-            CreatedUtc: DateTimeOffset.UtcNow,
-            SourceVolumeHash: StorageTelemetrySnapshot.ComputeIdentityHash(sourceToolkitRoot),
-            CatalogVersion: catalog.Version,
-            CuratedProfileId: curatedProfileId,
-            SelectedCategories: selectedCategories,
-            SelectedDestinations: selectedDestinations.ToArray(),
-            CompressionMethod: compression,
-            CompressedArchiveFile: archiveFile,
-            CompressedArchiveSha256: archiveSha,
-            Entries: entries.ToArray(),
-            SafetyNote: "Contains ForgerEMS configuration, ownership ledger, and verified ForgerEMS-owned files only. No raw sectors or private user files.");
-
-        var manifestPath = Path.Combine(backupDir, "backup-manifest.json");
-        var manifestJson = JsonSerializer.Serialize(manifest, WriteOptions);
-        StorageTelemetryHistoryStore.SaveAtomic(manifestPath, manifestJson, overwrite: false);
-
-        var history = LoadHistory().ToList();
-        history.Insert(0, new BackupHistoryEntry(
-            BackupId: backupId,
-            CreatedUtc: manifest.CreatedUtc,
-            BackupDirectory: backupDir,
-            CuratedProfileId: curatedProfileId,
-            FileCount: entries.Count,
-            TotalBytes: entries.Sum(e => e.SizeBytes),
-            CompressionMethod: compression,
-            ManifestSha256: OwnedFileLedger.Hash(manifestPath)));
-        if (history.Count > 100) history.RemoveRange(100, history.Count - 100);
-        StorageTelemetryHistoryStore.SaveAtomic(_historyPath, JsonSerializer.Serialize(history, WriteOptions), overwrite: true);
-
-        return manifest;
     }
 
     public static ToolkitBackupManifest LoadManifest(string backupDirectory)
@@ -271,6 +288,11 @@ public sealed class ToolkitBackupCenter
         var corrupt = new List<string>();
         var checkedCount = 0;
 
+        if (!manifest.Entries.Any(e => string.Equals(e.RelativePath, "toolkit-profile.json", StringComparison.Ordinal)))
+        {
+            corrupt.Add("toolkit-profile.json is missing from manifest entries.");
+        }
+
         foreach (var entry in manifest.Entries)
         {
             if (!ToolkitPaths.TryResolve(backupDirectory, entry.RelativePath, out var fullPath, out var error))
@@ -287,7 +309,7 @@ public sealed class ToolkitBackupCenter
 
             checkedCount++;
             var actual = OwnedFileLedger.Hash(fullPath);
-            if (!string.Equals(actual, entry.Sha256, StringComparison.OrdinalIgnoreCase))
+            if (!FixedTimeHashEquals(actual, entry.Sha256))
             {
                 corrupt.Add($"{entry.RelativePath} (SHA-256 mismatch)");
             }
@@ -304,7 +326,7 @@ public sealed class ToolkitBackupCenter
             {
                 checkedCount++;
                 var actual = OwnedFileLedger.Hash(archivePath);
-                if (!string.Equals(actual, manifest.CompressedArchiveSha256, StringComparison.OrdinalIgnoreCase))
+                if (!FixedTimeHashEquals(actual, manifest.CompressedArchiveSha256 ?? string.Empty))
                 {
                     corrupt.Add($"{manifest.CompressedArchiveFile} (archive SHA-256 mismatch)");
                 }
@@ -333,14 +355,24 @@ public sealed class ToolkitBackupCenter
         }
 
         if (string.IsNullOrWhiteSpace(targetToolkitRoot) || !Directory.Exists(targetToolkitRoot) ||
-            UsbTargetSafety.IsLinkOrReparsePoint(targetToolkitRoot))
+            HasSymlinkAncestor(targetToolkitRoot))
         {
             return new BackupRestoreResult(false, 0, 0, Array.Empty<string>(),
-                "Target folder does not exist or is a symbolic link.");
+                "Target folder does not exist or traverses a symbolic link.");
+        }
+
+        if (IsProtectedRestoreRoot(targetToolkitRoot))
+        {
+            return new BackupRestoreResult(false, 0, 0, Array.Empty<string>(),
+                $"Refused to restore toolkit into protected system folder '{targetToolkitRoot}'.");
         }
 
         var manifest = LoadManifest(backupDirectory);
-        var profilePath = Path.Combine(backupDirectory, "toolkit-profile.json");
+        if (!ToolkitPaths.TryResolve(backupDirectory, "toolkit-profile.json", out var profilePath, out var profileErr))
+        {
+            return new BackupRestoreResult(false, 0, 0, Array.Empty<string>(), $"Restore refused: {profileErr}");
+        }
+
         var profile = ToolkitProfile.Read(profilePath, catalog);
 
         var restored = 0;
@@ -407,6 +439,12 @@ public sealed class ToolkitBackupCenter
         bool preferZstd = false,
         CancellationToken cancellationToken = default)
     {
+        if (IsProtectedRestoreRoot(destinationRoot))
+        {
+            return new ToolkitMigrationResult(false, string.Empty, 0, 0,
+                $"Refused to migrate toolkit into protected system folder '{destinationRoot}'.");
+        }
+
         var fullSrc = Path.GetFullPath(sourceRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var fullDst = Path.GetFullPath(destinationRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         if (string.Equals(fullSrc, fullDst, StringComparison.OrdinalIgnoreCase))
@@ -432,6 +470,8 @@ public sealed class ToolkitBackupCenter
     {
         try
         {
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(3));
             var start = new ProcessStartInfo("zstd")
             {
                 RedirectStandardOutput = true,
@@ -442,8 +482,19 @@ public sealed class ToolkitBackupCenter
             start.ArgumentList.Add("--version");
             using var proc = Process.Start(start);
             if (proc is null) return false;
-            await proc.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-            return proc.ExitCode == 0;
+            var outTask = proc.StandardOutput.ReadToEndAsync(timeoutCts.Token);
+            var errTask = proc.StandardError.ReadToEndAsync(timeoutCts.Token);
+            try
+            {
+                await proc.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+                await Task.WhenAll(outTask, errTask).ConfigureAwait(false);
+                return proc.ExitCode == 0;
+            }
+            catch (OperationCanceledException)
+            {
+                try { proc.Kill(entireProcessTree: true); } catch { }
+                return false;
+            }
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
@@ -455,6 +506,8 @@ public sealed class ToolkitBackupCenter
     {
         try
         {
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(TimeSpan.FromMinutes(2));
             var start = new ProcessStartInfo("zstd")
             {
                 RedirectStandardOutput = true,
@@ -471,12 +524,74 @@ public sealed class ToolkitBackupCenter
 
             using var proc = Process.Start(start);
             if (proc is null) return false;
-            await proc.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-            return proc.ExitCode == 0 && File.Exists(destZst);
+            var outTask = proc.StandardOutput.ReadToEndAsync(timeoutCts.Token);
+            var errTask = proc.StandardError.ReadToEndAsync(timeoutCts.Token);
+            try
+            {
+                await proc.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+                await Task.WhenAll(outTask, errTask).ConfigureAwait(false);
+                return proc.ExitCode == 0 && File.Exists(destZst);
+            }
+            catch (OperationCanceledException)
+            {
+                try { proc.Kill(entireProcessTree: true); } catch { }
+                if (cancellationToken.IsCancellationRequested) throw;
+                return false;
+            }
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             return false;
         }
+    }
+
+    private static bool HasSymlinkAncestor(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return true;
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        for (var dir = new DirectoryInfo(full); dir is not null; dir = dir.Parent)
+        {
+            if (UsbTargetSafety.IsLinkOrReparsePoint(dir.FullName)) return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsProtectedRestoreRoot(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return true;
+        var trimmed = path.Trim();
+        if (trimmed.StartsWith('/'))
+        {
+            return UsbTargetSafety.IsProtectedUnixMountPoint(trimmed);
+        }
+
+        var full = Path.GetFullPath(trimmed).TrimEnd('\\', '/');
+        var systemDrive = (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:").TrimEnd('\\', '/');
+        if (full.Length == 2 && full[1] == ':' &&
+            (full.Equals("C:", StringComparison.OrdinalIgnoreCase) ||
+             full.Equals(systemDrive, StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        if (!string.IsNullOrWhiteSpace(winDir) &&
+            (full.Equals(winDir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ||
+             full.StartsWith(winDir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool FixedTimeHashEquals(string actual, string expected)
+    {
+        var a = (actual ?? string.Empty).Trim();
+        var b = (expected ?? string.Empty).Trim();
+        if (a.Length != 64 || b.Length != 64 || !a.All(Uri.IsHexDigit) || !b.All(Uri.IsHexDigit))
+            return false;
+        return CryptographicOperations.FixedTimeEquals(Convert.FromHexString(a), Convert.FromHexString(b));
     }
 }

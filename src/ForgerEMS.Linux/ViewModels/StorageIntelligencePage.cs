@@ -95,7 +95,19 @@ public sealed class StorageIntelligencePage : PageViewModel
         PopulateDeviceChoices();
         if (_snapshot is null && DeviceChoices.Count > 0 && !IsBusy)
         {
-            _ = CollectSelectedAsync();
+            _ = CollectSafeAsync();
+        }
+    }
+
+    private async Task CollectSafeAsync()
+    {
+        try
+        {
+            await CollectSelectedAsync();
+        }
+        catch (Exception ex)
+        {
+            App.Report(ex);
         }
     }
 
@@ -111,7 +123,8 @@ public sealed class StorageIntelligencePage : PageViewModel
         foreach (var disk in App.Services.Telemetry.EnumerateSysfsBlockDevices())
         {
             var entry = $"Read-only local block: /dev/{disk}";
-            if (!DeviceChoices.Any(c => c.Contains($"/dev/{disk}", StringComparison.Ordinal)))
+            if (!DeviceChoices.Any(c => c.StartsWith($"USB: /dev/{disk}", StringComparison.Ordinal) ||
+                                        c.Equals(entry, StringComparison.Ordinal)))
             {
                 DeviceChoices.Add(entry);
             }
@@ -138,7 +151,8 @@ public sealed class StorageIntelligencePage : PageViewModel
         try
         {
             StorageTelemetrySnapshot snap;
-            var matchedVol = App.Volumes.FirstOrDefault(v => SelectedDevice.Contains(v.DevicePath, StringComparison.Ordinal));
+            var matchedVol = App.Volumes.FirstOrDefault(v =>
+                SelectedDevice.StartsWith($"USB: {v.DevicePath} — ", StringComparison.Ordinal));
             if (matchedVol is not null)
             {
                 snap = await App.Services.Telemetry.CollectForVolumeAsync(matchedVol);

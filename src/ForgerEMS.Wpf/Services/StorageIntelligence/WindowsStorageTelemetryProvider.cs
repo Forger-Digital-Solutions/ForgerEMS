@@ -222,12 +222,18 @@ public sealed class WindowsStorageTelemetryProvider : IStorageTelemetryProvider
 
         using var partSearcher = new ManagementObjectSearcher(scope,
             new ObjectQuery($"SELECT DiskNumber FROM MSFT_Partition WHERE DriveLetter='{char.ToUpperInvariant(driveLetter[0])}'"));
-        foreach (ManagementObject part in partSearcher.Get())
+        using (var parts = partSearcher.Get())
         {
-            if (part["DiskNumber"] is not null && int.TryParse(part["DiskNumber"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var num))
+            foreach (ManagementObject part in parts)
             {
-                diskNumber = num;
-                break;
+                using (part)
+                {
+                    if (part["DiskNumber"] is not null && int.TryParse(part["DiskNumber"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var num))
+                    {
+                        diskNumber = num;
+                        break;
+                    }
+                }
             }
         }
 
@@ -235,50 +241,59 @@ public sealed class WindowsStorageTelemetryProvider : IStorageTelemetryProvider
 
         using var diskSearcher = new ManagementObjectSearcher(scope,
             new ObjectQuery($"SELECT DeviceId, FriendlyName, Manufacturer, Model, FirmwareVersion, HealthStatus, BusType FROM MSFT_PhysicalDisk WHERE DeviceId='{diskNumber.Value}'"));
-        foreach (ManagementObject disk in diskSearcher.Get())
+        using (var disks = diskSearcher.Get())
         {
-            providers.Add("MSFT_PhysicalDisk");
-            model = disk["Model"]?.ToString()?.Trim() ?? disk["FriendlyName"]?.ToString()?.Trim() ?? model;
-            manufacturer = disk["Manufacturer"]?.ToString()?.Trim() ?? manufacturer;
-            firmware = disk["FirmwareVersion"]?.ToString()?.Trim() ?? firmware;
-
-            if (disk["HealthStatus"] is not null && int.TryParse(disk["HealthStatus"].ToString(), out var hs))
+            foreach (ManagementObject disk in disks)
             {
-                healthStatus = hs switch { 0 => "Healthy", 1 => "Warning", 2 => "Unhealthy", _ => null };
-            }
-
-            if (disk["BusType"] is not null && int.TryParse(disk["BusType"].ToString(), out var bt) && bt == 17)
-            {
-                isNvme = true;
-            }
-
-            try
-            {
-                using var relCollection = disk.GetRelated("MSFT_StorageReliabilityCounter");
-                foreach (ManagementObject counter in relCollection)
+                using (disk)
                 {
-                    providers.Add("MSFT_StorageReliabilityCounter");
-                    if (TryReadPositiveDouble(counter["Temperature"], out var tc) && tc is > 0 and < 150)
-                        tempC = tc;
-                    if (TryReadNonNegativeLong(counter["PowerOnHours"], out var poh) && poh > 0)
-                        powerOnHours = poh;
-                    if (TryReadNonNegativeDouble(counter["Wear"], out var wear) && wear <= 100)
-                        wearPercent = wear;
+                    providers.Add("MSFT_PhysicalDisk");
+                    model = disk["Model"]?.ToString()?.Trim() ?? disk["FriendlyName"]?.ToString()?.Trim() ?? model;
+                    manufacturer = disk["Manufacturer"]?.ToString()?.Trim() ?? manufacturer;
+                    firmware = disk["FirmwareVersion"]?.ToString()?.Trim() ?? firmware;
 
-                    long errs = 0;
-                    var hasErrField = false;
-                    if (TryReadNonNegativeLong(counter["ReadErrorsUncorrected"], out var re)) { errs += re; hasErrField = true; }
-                    if (TryReadNonNegativeLong(counter["WriteErrorsUncorrected"], out var we)) { errs += we; hasErrField = true; }
-                    if (hasErrField) mediaErrors = errs;
+                    if (disk["HealthStatus"] is not null && int.TryParse(disk["HealthStatus"].ToString(), out var hs))
+                    {
+                        healthStatus = hs switch { 0 => "Healthy", 1 => "Warning", 2 => "Unhealthy", _ => null };
+                    }
+
+                    if (disk["BusType"] is not null && int.TryParse(disk["BusType"].ToString(), out var bt) && bt == 17)
+                    {
+                        isNvme = true;
+                    }
+
+                    try
+                    {
+                        using var relCollection = disk.GetRelated("MSFT_StorageReliabilityCounter");
+                        foreach (ManagementObject counter in relCollection)
+                        {
+                            using (counter)
+                            {
+                                providers.Add("MSFT_StorageReliabilityCounter");
+                                if (TryReadPositiveDouble(counter["Temperature"], out var tc) && tc is > 0 and < 150)
+                                    tempC = tc;
+                                if (TryReadNonNegativeLong(counter["PowerOnHours"], out var poh) && poh > 0)
+                                    powerOnHours = poh;
+                                if (TryReadNonNegativeDouble(counter["Wear"], out var wear) && wear <= 100)
+                                    wearPercent = wear;
+
+                                long errs = 0;
+                                var hasErrField = false;
+                                if (TryReadNonNegativeLong(counter["ReadErrorsUncorrected"], out var re)) { errs += re; hasErrField = true; }
+                                if (TryReadNonNegativeLong(counter["WriteErrorsUncorrected"], out var we)) { errs += we; hasErrField = true; }
+                                if (hasErrField) mediaErrors = errs;
+                                break;
+                            }
+                        }
+                    }
+                    catch (ManagementException ex)
+                    {
+                        notes.Add($"MSFT_StorageReliabilityCounter unavailable for disk {diskNumber.Value}: {ex.Message}");
+                    }
+
                     break;
                 }
             }
-            catch (ManagementException ex)
-            {
-                notes.Add($"MSFT_StorageReliabilityCounter unavailable for disk {diskNumber.Value}: {ex.Message}");
-            }
-
-            break;
         }
     }
 
@@ -288,11 +303,15 @@ public sealed class WindowsStorageTelemetryProvider : IStorageTelemetryProvider
         try
         {
             using var searcher = new ManagementObjectSearcher("SELECT Name FROM Win32_USBController");
+            using var results = searcher.Get();
             var names = new List<string>();
-            foreach (ManagementObject obj in searcher.Get())
+            foreach (ManagementObject obj in results)
             {
-                var name = obj["Name"]?.ToString()?.Trim();
-                if (!string.IsNullOrWhiteSpace(name)) names.Add(name);
+                using (obj)
+                {
+                    var name = obj["Name"]?.ToString()?.Trim();
+                    if (!string.IsNullOrWhiteSpace(name)) names.Add(name);
+                }
             }
 
             return names.Count > 0 ? string.Join(" / ", names.Distinct(StringComparer.Ordinal).Take(2)) : null;
@@ -305,6 +324,20 @@ public sealed class WindowsStorageTelemetryProvider : IStorageTelemetryProvider
 
     private static SmartctlParseResult? TryRunSmartctl(int diskNumber, List<string> notes)
     {
+        var primary = RunSmartctlOnce(diskNumber, satFallback: false, notes, out var binaryMissing);
+        if (binaryMissing || primary is { DeviceOpened: true })
+        {
+            return primary;
+        }
+
+        // Many USB-SATA enclosures require explicit `-d sat` pass-through.
+        var sat = RunSmartctlOnce(diskNumber, satFallback: true, notes, out _);
+        return sat is { DeviceOpened: true } ? sat : primary;
+    }
+
+    private static SmartctlParseResult? RunSmartctlOnce(int diskNumber, bool satFallback, List<string> notes, out bool binaryMissing)
+    {
+        binaryMissing = false;
         try
         {
             var start = new ProcessStartInfo("smartctl")
@@ -314,6 +347,11 @@ public sealed class WindowsStorageTelemetryProvider : IStorageTelemetryProvider
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
+            if (satFallback)
+            {
+                start.ArgumentList.Add("-d");
+                start.ArgumentList.Add("sat");
+            }
             start.ArgumentList.Add("-j");
             start.ArgumentList.Add("-i");
             start.ArgumentList.Add("-H");
@@ -322,12 +360,19 @@ public sealed class WindowsStorageTelemetryProvider : IStorageTelemetryProvider
 
             using var process = Process.Start(start);
             if (process is null) return null;
-            var stdout = process.StandardOutput.ReadToEnd();
+
+            // Drain both stdout and stderr concurrently with a strict 4-second ceiling to avoid pipe deadlocks or hung USB bridges.
+            var stdoutTask = process.StandardOutput.ReadToEndAsync();
+            var stderrTask = process.StandardError.ReadToEndAsync();
             if (!process.WaitForExit(4000))
             {
                 try { process.Kill(entireProcessTree: true); } catch { }
+                notes.Add($"smartctl timed out querying /dev/pd{diskNumber}{(satFallback ? " (-d sat)" : string.Empty)}.");
                 return null;
             }
+
+            var stdout = stdoutTask.Wait(1000) ? stdoutTask.Result : string.Empty;
+            _ = stderrTask.Wait(500);
 
             return !string.IsNullOrWhiteSpace(stdout) && stdout.TrimStart().StartsWith('{')
                 ? SmartctlJsonParser.Parse(stdout)
@@ -335,7 +380,11 @@ public sealed class WindowsStorageTelemetryProvider : IStorageTelemetryProvider
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or System.Text.Json.JsonException)
         {
-            notes.Add("Optional smartctl is not installed on PATH; using native Windows Storage telemetry.");
+            binaryMissing = ex is System.ComponentModel.Win32Exception;
+            if (!satFallback)
+            {
+                notes.Add("Optional smartctl is not installed on PATH; using native Windows Storage telemetry.");
+            }
             return null;
         }
     }

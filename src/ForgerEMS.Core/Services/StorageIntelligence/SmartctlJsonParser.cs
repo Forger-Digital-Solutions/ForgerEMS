@@ -54,7 +54,13 @@ public static class SmartctlJsonParser
         var capacity = TryGetLong(root, "user_capacity", "bytes");
         var protocol = TryGetString(root, "device", "protocol");
 
-        if (openFailed && string.IsNullOrWhiteSpace(modelName) && !root.TryGetProperty("smart_status", out _))
+        var hasHealthOrIdentity =
+            !string.IsNullOrWhiteSpace(modelName) ||
+            root.TryGetProperty("smart_status", out _) ||
+            root.TryGetProperty("nvme_smart_health_information_log", out _) ||
+            root.TryGetProperty("ata_smart_attributes", out _);
+
+        if ((openFailed || exitStatus != 0) && !hasHealthOrIdentity)
         {
             var reason = messages.Count > 0
                 ? string.Join(" ", messages)

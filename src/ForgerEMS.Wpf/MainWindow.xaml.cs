@@ -11,8 +11,10 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using ForgerEMS.Core.Backup;
+using ForgerEMS.Core.Services.DriveValidation;
 using ForgerEMS.Core.Services.Intelligence;
 using ForgerEMS.Core.Services.StorageIntelligence;
+using ForgerEMS.Core.Services.UpdateTrust;
 using ForgerEMS.Core.Toolkit;
 using VentoyToolkitSetup.Wpf.Models;
 using VentoyToolkitSetup.Wpf.Services;
@@ -130,6 +132,71 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void RunPhaseThreeCapacityCheck(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is not MainViewModel { SelectedUsbTarget: { } device })
+        {
+            MessageBox.Show(this, "Select a USB volume first.", "Capacity Validator");
+            return;
+        }
+
+        var blockReason = UsbTargetSafety.GetExecutionBlockReason(device);
+        if (!string.IsNullOrWhiteSpace(blockReason))
+        {
+            MessageBox.Show(this, blockReason, "Capacity Validator");
+            return;
+        }
+
+        const long marginBytes = 128L * 1024 * 1024;
+        var availableForTest = Math.Max(0, device.FreeBytes - marginBytes);
+        var plannedBytes = Math.Min(64L * 1024 * 1024, availableForTest);
+        if (plannedBytes < 4L * 1024 * 1024)
+        {
+            MessageBox.Show(this, "Not enough free space (need at least 132 MiB free including 128 MiB safety margin).", "Capacity Validator");
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            this,
+            $"Run an isolated {UsbTargetInfo.FormatBytes(plannedBytes)} F3-style LBA-tagged capacity sample on {device.RootPath} ({device.DisplayName})?\n\nExisting user files are preserved and all temporary files are removed on completion. Note: partial samples do not certify full raw capacity.",
+            "Capacity Validator",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        try
+        {
+            var report = await Task.Run(async () =>
+            {
+                using var medium = new FileSystemCapacityMedium(device.RootPath, device.TotalBytes, device.FreeBytes);
+                return await CapacityValidationEngine.RunAsync(
+                    medium, device.DisplayName, plannedBytes, 1024 * 1024, CapacityCoverageScope.PartialFreeSpace);
+            });
+
+            var export = MessageBox.Show(
+                this,
+                $"{report.Summary}\nWrite: {report.WriteMBps:0.0} MB/s · Read: {report.ReadMBps:0.0} MB/s\n\n{report.LimitationsNotice}\n\nSave JSON report?",
+                "Capacity Validator",
+                MessageBoxButton.YesNo,
+                report.Passed ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            if (export != MessageBoxResult.Yes) return;
+
+            var save = new Microsoft.Win32.SaveFileDialog
+            {
+                FileName = $"ForgerEMS-capacity-{DateTime.Now:yyyyMMdd-HHmmss}.json",
+                Filter = "JSON report|*.json"
+            };
+            if (save.ShowDialog(this) == true)
+            {
+                CapacityValidationEngine.ExportJson(report, save.FileName);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"Capacity check stopped: {ex.Message}", "Capacity Validator");
+        }
+    }
+
     private async void CreateToolkitBackup(object sender, RoutedEventArgs args)
     {
         if (DataContext is not MainViewModel { SelectedUsbTarget: { } device })
@@ -164,6 +231,139 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void VerifyAndRestoreToolkitBackup(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is not MainViewModel { SelectedUsbTarget: { } device } vm)
+        {
+            MessageBox.Show(this, "Select the target USB volume to restore into first.", "Backup & Recovery");
+            return;
+        }
+
+        var blockReason = UsbTargetSafety.GetExecutionBlockReason(device);
+        if (!string.IsNullOrWhiteSpace(blockReason))
+        {
+            MessageBox.Show(this, blockReason, "Backup & Recovery");
+            return;
+        }
+
+        try
+        {
+            var manifestPath = Path.Combine(AppContext.BaseDirectory, "manifests", "ForgerEMS.updates.json");
+            if (!File.Exists(manifestPath))
+            {
+                MessageBox.Show(this, "Toolkit catalog manifest was not found next to the application.", "Backup & Recovery");
+                return;
+            }
+
+            var center = new ToolkitBackupCenter(Path.Combine(PhaseThreeDataDir, "backups"));
+            var history = center.LoadHistory();
+            var latest = history.Count > 0 ? history[0] : null;
+            if (latest is null)
+            {
+                MessageBox.Show(this, $"No backups found yet under {center.BackupsRoot}. Create a backup first.", "Backup & Recovery");
+                return;
+            }
+
+            var verify = await Task.Run(() => ToolkitBackupCenter.VerifyBackup(latest.BackupDirectory));
+            if (!verify.Valid)
+            {
+                MessageBox.Show(this, $"Latest backup {latest.BackupId} failed SHA-256 verification and cannot be restored:\n{verify.Summary}", "Backup & Recovery", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+
+            var confirm = MessageBox.Show(
+                this,
+                $"Verified backup {latest.BackupId} ({verify.Summary}).\n\nRestore verified ForgerEMS-owned files and categories into {device.RootPath} ({device.DisplayName})?\nUnowned user files on the USB drive are never overwritten.",
+                "Backup & Recovery",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes) return;
+
+            var catalog = ToolkitManifest.Load(manifestPath);
+            var restore = await Task.Run(() => ToolkitBackupCenter.RestoreToTarget(latest.BackupDirectory, device.RootPath, catalog, restoreOwnedFiles: true));
+            if (restore.Succeeded && restore.RestoredCategories.Length > 0)
+            {
+                var restoredSet = new HashSet<string>(restore.RestoredCategories, StringComparer.OrdinalIgnoreCase);
+                foreach (var option in vm.UsbBuilderProfileOptions)
+                {
+                    option.IsIncluded = option.IsRequired || restoredSet.Contains(option.CategoryId);
+                }
+            }
+
+            MessageBox.Show(this, restore.Summary, "Backup & Recovery");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            MessageBox.Show(this, $"Restore stopped: {ex.Message}", "Backup & Recovery");
+        }
+    }
+
+    private void InitializePhaseThreeControls()
+    {
+        if (CuratedProfileSelector is not null)
+        {
+            CuratedProfileSelector.ItemsSource = CuratedToolkitProfiles.All;
+            CuratedProfileSelector.SelectedIndex = 0;
+            UpdateCuratedProfilePlanText();
+        }
+
+        if (UpdateTrustStatusText is not null)
+        {
+            UpdateTrustStatusText.Text = ProductionUpdateTrustEngine.DescribeRuntimeTrustPolicy(isWindows: true);
+        }
+    }
+
+    private void OnCuratedProfileSelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        UpdateCuratedProfilePlanText();
+    }
+
+    private void UpdateCuratedProfilePlanText()
+    {
+        if (CuratedProfilePlanText is null || CuratedProfileSelector?.SelectedItem is not CuratedToolkitProfile profile)
+            return;
+
+        try
+        {
+            var manifestPath = Path.Combine(AppContext.BaseDirectory, "manifests", "ForgerEMS.updates.json");
+            if (!File.Exists(manifestPath))
+            {
+                CuratedProfilePlanText.Text = profile.Description;
+                return;
+            }
+
+            var manifest = ToolkitManifest.Load(manifestPath);
+            var items = CuratedToolkitProfiles.ResolveItems(manifest, profile);
+            var target = (DataContext as MainViewModel)?.SelectedUsbTarget;
+            var plan = ToolkitComponentManager.CalculateStoragePlan(items, target?.RootPath, target?.FreeBytes);
+            var fit = plan.AvailableFreeBytes is null
+                ? "Select a USB target for free-space fit check."
+                : plan.FitsWithMargin
+                    ? $"Fits with {UsbTargetInfo.FormatBytes(plan.SafetyMarginBytes)} safety margin."
+                    : $"Exceeds available free space ({UsbTargetInfo.FormatBytes(plan.AvailableFreeBytes.Value)}).";
+            CuratedProfilePlanText.Text =
+                $"{profile.Description} — {plan.SelectedItemCount} items ({plan.ManagedDownloadCount} downloads, est. {UsbTargetInfo.FormatBytes(plan.AdditionalNeededBytes)} additional). {fit}";
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            CuratedProfilePlanText.Text = profile.Description;
+        }
+    }
+
+    private void ApplyCuratedToolkitProfile(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is not MainViewModel vm || CuratedProfileSelector?.SelectedItem is not CuratedToolkitProfile profile)
+            return;
+
+        var targetCategories = new HashSet<string>(profile.CategoryIds, StringComparer.OrdinalIgnoreCase);
+        foreach (var option in vm.UsbBuilderProfileOptions)
+        {
+            option.IsIncluded = option.IsRequired || targetCategories.Contains(option.CategoryId);
+        }
+
+        UpdateCuratedProfilePlanText();
+    }
+
     private bool _initialized;
     private bool _viewModelInitialized;
     private bool _logScrollPending;
@@ -175,6 +375,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         CenterWindowForLaunch();
         DataContext = viewModel;
+        InitializePhaseThreeControls();
 
         _logScrollTimer = new DispatcherTimer
         {

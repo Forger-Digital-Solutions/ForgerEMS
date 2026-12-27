@@ -168,6 +168,13 @@ public sealed class BackupRecoveryPage : PageViewModel
         var destination = await App.Dialogs.PickFolderAsync("Choose destination folder for toolkit restoration", App.ToolkitFolder);
         if (string.IsNullOrWhiteSpace(destination)) return;
 
+        if (UsbTargetSafety.IsProtectedUnixMountPoint(destination) || UsbTargetSafety.IsLinkOrReparsePoint(destination))
+        {
+            StatusMessage = $"Refused to restore into protected system or symbolic-link folder '{destination}'.";
+            App.Log.Error(StatusMessage);
+            return;
+        }
+
         if (!await App.ConfirmAsync(
             "Restore verified backup?",
             $"Restore toolkit configuration and verified ForgerEMS-owned files from {SelectedBackup.BackupId} into:\n{destination}\n\nUnowned user files at the destination are never overwritten.",
@@ -182,8 +189,19 @@ public sealed class BackupRecoveryPage : PageViewModel
             var result = await Task.Run(() =>
                 ToolkitBackupCenter.RestoreToTarget(SelectedBackup.Entry.BackupDirectory, destination, catalog, IncludeOwnedFiles));
             StatusMessage = result.Summary;
-            if (result.Succeeded) App.Log.Success(result.Summary);
-            else App.Log.Error(result.Summary);
+            if (result.Succeeded)
+            {
+                if (result.RestoredCategories.Length > 0)
+                {
+                    App.SavePreferences(App.Services.Preferences.Current with { Categories = result.RestoredCategories });
+                }
+
+                App.Log.Success(result.Summary);
+            }
+            else
+            {
+                App.Log.Error(result.Summary);
+            }
         }
         finally
         {
@@ -196,6 +214,13 @@ public sealed class BackupRecoveryPage : PageViewModel
         if (!HasSourceFolder || App.Dialogs is null || App.Services.Manifest is not { } catalog) return;
         var destination = await App.Dialogs.PickFolderAsync("Choose destination USB/folder for toolkit migration", App.Services.Paths.DataDirectory);
         if (string.IsNullOrWhiteSpace(destination)) return;
+
+        if (UsbTargetSafety.IsProtectedUnixMountPoint(destination) || UsbTargetSafety.IsLinkOrReparsePoint(destination))
+        {
+            StatusMessage = $"Refused to migrate into protected system or symbolic-link folder '{destination}'.";
+            App.Log.Error(StatusMessage);
+            return;
+        }
 
         if (!await App.ConfirmAsync(
             "Migrate toolkit to destination?",

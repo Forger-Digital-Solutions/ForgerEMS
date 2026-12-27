@@ -33,7 +33,8 @@ public sealed record PersistentTrustState(
     int Schema,
     long PinnedRootVersion,
     SignedEnvelope ActiveRootEnvelope,
-    Dictionary<string, ChannelWatermark> ChannelWatermarks);
+    Dictionary<string, ChannelWatermark> ChannelWatermarks,
+    SignedEnvelope[]? RootChain = null);
 
 public sealed record ReleaseVerificationRequest(
     string Channel,
@@ -82,6 +83,11 @@ public sealed class ProductionUpdateTrustEngine
     public TrustRootMetadata ActiveRoot => _activeRoot;
     public PersistentTrustState State => _state;
 
+    public static string DescribeRuntimeTrustPolicy(bool isWindows) =>
+        isWindows
+            ? "Update trust: TUF-aligned ECDSA P-256 root/quorum verification engine ready (offline root key ceremony pending before live signed feed activation); Windows Authenticode checks remain mandatory and unattended unsigned installs are blocked."
+            : "Update trust: TUF-aligned ECDSA P-256 root/quorum verification engine ready (offline root key ceremony pending before live signed feed activation); releases require manual verification and unattended unsigned installs are blocked.";
+
     public static string ComputeKeyId(string publicKeyPem)
     {
         using var ecdsa = ECDsa.Create();
@@ -103,7 +109,8 @@ public sealed class ProductionUpdateTrustEngine
 
     /// <summary>
     /// Bootstraps trust state from a bundled initial root envelope (or reloads previously persisted
-    /// state if already initialized on disk, refusing root downgrades).
+    /// state if already initialized on disk, replaying the cryptographic dual-quorum root chain from
+    /// the bundled trust anchor and refusing forged roots or downgrades).
     /// </summary>
     public static ProductionUpdateTrustEngine Initialize(
         string statePath,
@@ -111,6 +118,7 @@ public sealed class ProductionUpdateTrustEngine
         DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(initialRootEnvelope);
+        var resolvedStatePath = ResolveSafeStatePath(statePath);
 
         var (initialMeta, initialPayload) = ParseRootEnvelope(initialRootEnvelope);
         ValidateRootStructure(initialMeta);
@@ -120,9 +128,9 @@ public sealed class ProductionUpdateTrustEngine
             throw new InvalidDataException("Initial trust root failed self-signature threshold.");
         }
 
-        if (File.Exists(statePath))
+        if (File.Exists(resolvedStatePath))
         {
-            var saved = JsonSerializer.Deserialize<PersistentTrustState>(File.ReadAllText(statePath), StrictReadOptions)
+            var saved = JsonSerializer.Deserialize<PersistentTrustState>(File.ReadAllText(resolvedStatePath), StrictReadOptions)
                 ?? throw new InvalidDataException("Persisted trust state is unreadable.");
             var (savedMeta, savedPayload) = ParseRootEnvelope(saved.ActiveRootEnvelope);
             ValidateRootStructure(savedMeta);
@@ -133,13 +141,49 @@ public sealed class ProductionUpdateTrustEngine
                 throw new InvalidDataException("Persisted trust state failed consistency or rollback check.");
             }
 
+            // Re-verify cryptographic chain anchored at the trusted bundled initialRootEnvelope so a
+            // locally tampered state file cannot substitute an arbitrary self-signed root.
+            var activeMeta = initialMeta;
+            if (savedMeta.RootVersion == initialMeta.RootVersion)
+            {
+                if (!CryptographicOperations.FixedTimeEquals(initialPayload, savedPayload))
+                {
+                    throw new InvalidDataException("Persisted trust root payload does not match the trusted bundled root.");
+                }
+            }
+            else
+            {
+                var chain = saved.RootChain ?? Array.Empty<SignedEnvelope>();
+                var expectedSteps = savedMeta.RootVersion - initialMeta.RootVersion;
+                if (chain.Length != expectedSteps)
+                {
+                    throw new InvalidDataException("Persisted trust state is missing its signed dual-quorum root rotation chain.");
+                }
+
+                byte[] lastPayload = initialPayload;
+                foreach (var stepEnvelope in chain)
+                {
+                    var (stepMeta, stepPayload) = ParseRootEnvelope(stepEnvelope);
+                    ValidateRootStructure(stepMeta);
+                    ValidateRootTransition(activeMeta, stepMeta, stepPayload, stepEnvelope.Signatures, checkTimeWindow: false, now);
+                    activeMeta = stepMeta;
+                    lastPayload = stepPayload;
+                }
+
+                if (activeMeta.RootVersion != savedMeta.RootVersion ||
+                    !CryptographicOperations.FixedTimeEquals(lastPayload, savedPayload))
+                {
+                    throw new InvalidDataException("Persisted active trust root does not match the verified rotation chain.");
+                }
+            }
+
             if (VerifyThreshold(savedPayload, saved.ActiveRootEnvelope.Signatures, savedMeta.Keys,
                     savedMeta.RootKeyIds, savedMeta.RevokedKeyIds, savedMeta.RootThreshold) < savedMeta.RootThreshold)
             {
                 throw new InvalidDataException("Persisted trust root signature is invalid.");
             }
 
-            return new ProductionUpdateTrustEngine(statePath, saved, savedMeta);
+            return new ProductionUpdateTrustEngine(resolvedStatePath, saved, savedMeta);
         }
 
         if (initialMeta.Issued > now || initialMeta.Expires <= now)
@@ -149,9 +193,10 @@ public sealed class ProductionUpdateTrustEngine
             Schema: 1,
             PinnedRootVersion: initialMeta.RootVersion,
             ActiveRootEnvelope: initialRootEnvelope,
-            ChannelWatermarks: new Dictionary<string, ChannelWatermark>(StringComparer.Ordinal));
-        Persist(statePath, state);
-        return new ProductionUpdateTrustEngine(statePath, state, initialMeta);
+            ChannelWatermarks: new Dictionary<string, ChannelWatermark>(StringComparer.Ordinal),
+            RootChain: Array.Empty<SignedEnvelope>());
+        Persist(resolvedStatePath, state);
+        return new ProductionUpdateTrustEngine(resolvedStatePath, state, initialMeta);
     }
 
     /// <summary>
@@ -163,39 +208,69 @@ public sealed class ProductionUpdateTrustEngine
         ArgumentNullException.ThrowIfNull(nextRootEnvelope);
         var (nextMeta, nextPayload) = ParseRootEnvelope(nextRootEnvelope);
         ValidateRootStructure(nextMeta);
+        ValidateRootTransition(_activeRoot, nextMeta, nextPayload, nextRootEnvelope.Signatures, checkTimeWindow: true, now);
 
-        if (nextMeta.RootVersion != _activeRoot.RootVersion + 1)
-            throw new InvalidDataException($"Root rotation must advance sequentially from v{_activeRoot.RootVersion} to v{_activeRoot.RootVersion + 1}.");
-        if (!string.Equals(nextMeta.Publisher, _activeRoot.Publisher, StringComparison.Ordinal))
-            throw new InvalidDataException("Root rotation cannot change publisher identity.");
-        if (nextMeta.Issued > now || nextMeta.Expires <= now || nextMeta.Issued >= nextMeta.Expires)
-            throw new InvalidDataException("Next trust root failed freshness/expiration validation.");
-
-        // Monotonic revocation: previously revoked keys may never be un-revoked.
-        var nextRevoked = new HashSet<string>(nextMeta.RevokedKeyIds, StringComparer.Ordinal);
-        if (_activeRoot.RevokedKeyIds.Any(id => !nextRevoked.Contains(id)))
-            throw new InvalidDataException("Root rotation cannot un-revoke previously revoked keys.");
-
-        // Dual quorum: must satisfy BOTH current active root threshold AND new root threshold.
-        var oldValid = VerifyThreshold(nextPayload, nextRootEnvelope.Signatures, _activeRoot.Keys,
-            _activeRoot.RootKeyIds, _activeRoot.RevokedKeyIds, _activeRoot.RootThreshold);
-        if (oldValid < _activeRoot.RootThreshold)
-            throw new InvalidDataException($"Root rotation lacks required signatures from active root v{_activeRoot.RootVersion}.");
-
-        var newValid = VerifyThreshold(nextPayload, nextRootEnvelope.Signatures, nextMeta.Keys,
-            nextMeta.RootKeyIds, nextMeta.RevokedKeyIds, nextMeta.RootThreshold);
-        if (newValid < nextMeta.RootThreshold)
-            throw new InvalidDataException($"Root rotation lacks required signatures from new root v{nextMeta.RootVersion}.");
-
+        var nextChain = (_state.RootChain ?? Array.Empty<SignedEnvelope>()).Append(nextRootEnvelope).ToArray();
         var nextState = _state with
         {
             PinnedRootVersion = nextMeta.RootVersion,
-            ActiveRootEnvelope = nextRootEnvelope
+            ActiveRootEnvelope = nextRootEnvelope,
+            RootChain = nextChain
         };
         Persist(_statePath, nextState);
         _state = nextState;
         _activeRoot = nextMeta;
         return _activeRoot;
+    }
+
+    private static void ValidateRootTransition(
+        TrustRootMetadata currentRoot,
+        TrustRootMetadata nextMeta,
+        byte[] nextPayload,
+        KeySignature[]? nextSignatures,
+        bool checkTimeWindow,
+        DateTimeOffset now)
+    {
+        if (nextMeta.RootVersion != currentRoot.RootVersion + 1)
+            throw new InvalidDataException($"Root rotation must advance sequentially from v{currentRoot.RootVersion} to v{currentRoot.RootVersion + 1}.");
+        if (!string.Equals(nextMeta.Publisher, currentRoot.Publisher, StringComparison.Ordinal))
+            throw new InvalidDataException("Root rotation cannot change publisher identity.");
+        if (nextMeta.Issued >= nextMeta.Expires)
+            throw new InvalidDataException("Next trust root failed expiration window validation.");
+        if (checkTimeWindow && (nextMeta.Issued > now || nextMeta.Expires <= now))
+            throw new InvalidDataException("Next trust root failed freshness/expiration validation.");
+
+        // Monotonic revocation: previously revoked keys may never be un-revoked.
+        var nextRevoked = new HashSet<string>(nextMeta.RevokedKeyIds, StringComparer.Ordinal);
+        if (currentRoot.RevokedKeyIds.Any(id => !nextRevoked.Contains(id)))
+            throw new InvalidDataException("Root rotation cannot un-revoke previously revoked keys.");
+
+        // Dual quorum: must satisfy BOTH current active root threshold AND new root threshold.
+        var oldValid = VerifyThreshold(nextPayload, nextSignatures, currentRoot.Keys,
+            currentRoot.RootKeyIds, currentRoot.RevokedKeyIds, currentRoot.RootThreshold);
+        if (oldValid < currentRoot.RootThreshold)
+            throw new InvalidDataException($"Root rotation lacks required signatures from active root v{currentRoot.RootVersion}.");
+
+        var newValid = VerifyThreshold(nextPayload, nextSignatures, nextMeta.Keys,
+            nextMeta.RootKeyIds, nextMeta.RevokedKeyIds, nextMeta.RootThreshold);
+        if (newValid < nextMeta.RootThreshold)
+            throw new InvalidDataException($"Root rotation lacks required signatures from new root v{nextMeta.RootVersion}.");
+    }
+
+    private static string ResolveSafeStatePath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new IOException("Trust state path is empty.");
+        var full = Path.GetFullPath(path);
+        var dir = Path.GetDirectoryName(full);
+        var file = Path.GetFileName(full);
+        var err = string.Empty;
+        if (string.IsNullOrEmpty(dir) || string.IsNullOrEmpty(file) ||
+            !ForgerEMS.Core.Toolkit.ToolkitPaths.TryResolve(dir, file, out var resolved, out err))
+        {
+            throw new IOException(string.IsNullOrWhiteSpace(err) ? "Unsafe trust state path." : err);
+        }
+
+        return resolved;
     }
 
     /// <summary>

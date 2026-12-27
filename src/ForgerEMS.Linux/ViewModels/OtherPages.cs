@@ -165,6 +165,8 @@ public sealed class SettingsPage : PageViewModel
     public Command DocumentCommand { get; }
 
     public string Version => AppReleaseInfo.DisplayVersion;
+    public string UpdateTrustPolicyText =>
+        ForgerEMS.Core.Services.UpdateTrust.ProductionUpdateTrustEngine.DescribeRuntimeTrustPolicy(isWindows: false);
     public string ConfigPath => App.Services.Paths.ConfigDirectory;
     public string DataPath => App.Services.Paths.DataDirectory;
     public string LogPath => App.Services.Paths.LogFile;

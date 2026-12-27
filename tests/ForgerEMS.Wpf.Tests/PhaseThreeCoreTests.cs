@@ -229,5 +229,56 @@ public sealed class PhaseThreeCoreTests : IDisposable
         {
             Assert.Throws<InvalidDataException>(() => restarted.VerifyAndAcceptRelease(relEnv, req, s, now));
         }
+
+        // Tampering with persisted state to inject an unchained self-signed v99 root MUST be rejected.
+        using var attacker = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var attId = ProductionUpdateTrustEngine.ComputeKeyId(attacker.ExportSubjectPublicKeyInfoPem());
+        var forgedMeta = new TrustRootMetadata(
+            1, 99, "Forger Digital Solutions", now.AddDays(-1), now.AddDays(365), 1, 1,
+            new Dictionary<string, string> { [attId] = attacker.ExportSubjectPublicKeyInfoPem() },
+            [attId], [attId], Array.Empty<string>());
+        var forgedEnv = ProductionUpdateTrustEngine.SignPayload(JsonSerializer.SerializeToUtf8Bytes(forgedMeta), (attId, attacker));
+        File.WriteAllText(statePath, JsonSerializer.Serialize(
+            new PersistentTrustState(1, 99, forgedEnv, new Dictionary<string, ChannelWatermark>(), Array.Empty<SignedEnvelope>())));
+        Assert.Throws<InvalidDataException>(() => ProductionUpdateTrustEngine.Initialize(statePath, rootEnv, now));
+    }
+
+    [Fact]
+    public void PhaseThreeHardening_ProtectsUserFilesParsesDiskSpdXmlAndBlocksProtectedRoots()
+    {
+        var cacheDir = Directory.CreateDirectory(Path.Combine(_work, "win-cache")).FullName;
+        var usbDir = Directory.CreateDirectory(Path.Combine(_work, "win-usb")).FullName;
+        var payload = "verified-win-payload"u8.ToArray();
+        var sha = Convert.ToHexString(SHA256.HashData(payload)).ToLowerInvariant();
+        File.WriteAllBytes(Path.Combine(cacheDir, sha + ".bin"), payload);
+
+        var existing = Path.Combine(usbDir, "Tools", "keep.zip");
+        Directory.CreateDirectory(Path.GetDirectoryName(existing)!);
+        File.WriteAllText(existing, "user-private-file");
+
+        var cache = new ToolkitDownloadCache(cacheDir);
+        Assert.False(cache.TryCopyVerifiedTo(sha, usbDir, @"Tools\keep.zip", out _));
+        Assert.Equal("user-private-file", File.ReadAllText(existing));
+
+        const string diskSpdXml = """
+            <Results>
+              <TimeSpan>
+                <TestTimeSeconds>5.0</TestTimeSeconds>
+                <Thread><Target><ReadBytes>524288000</ReadBytes><ReadCount>500</ReadCount><WriteBytes>262144000</WriteBytes><WriteCount>250</WriteCount></Target></Thread>
+                <Latency>
+                  <AverageReadMilliseconds>1.2</AverageReadMilliseconds>
+                  <AverageWriteMilliseconds>2.4</AverageWriteMilliseconds>
+                  <Bucket><Percentile>95</Percentile><ReadMilliseconds>2.5</ReadMilliseconds><WriteMilliseconds>4.5</WriteMilliseconds></Bucket>
+                </Latency>
+              </TimeSpan>
+            </Results>
+            """;
+        var parsed = ExternalBenchmarkParser.ParseDiskSpdXml(diskSpdXml, "USB Test", "hash-win");
+        Assert.True(parsed.Succeeded);
+        Assert.Equal(100.0, parsed.Read!.ThroughputMBps);
+        Assert.Equal(50.0, parsed.Write!.ThroughputMBps);
+
+        var unidentifiable = SmartctlJsonParser.Parse("""{"smartctl":{"exit_status":1,"messages":[{"string":"Unable to detect device type"}]}}""");
+        Assert.False(unidentifiable.DeviceOpened);
     }
 }

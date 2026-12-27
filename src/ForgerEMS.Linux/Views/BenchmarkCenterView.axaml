@@ -35,6 +35,8 @@
         <WrapPanel>
           <Button Margin="0,0,8,0" Classes="primary" Content="Run benchmark" Command="{Binding RunCommand}" />
           <Button Margin="0,0,8,0" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}" />
+          <Button Margin="0,0,8,0" Content="Import fio / DiskSpd…" Command="{Binding ImportExternalCommand}"
+                  AutomationProperties.Name="Import external fio JSON or DiskSpd XML benchmark report" />
           <Button Margin="0,0,8,0" Content="Export JSON" Command="{Binding ExportJsonCommand}" />
           <Button Content="Export CSV" Command="{Binding ExportCsvCommand}" />
         </WrapPanel>

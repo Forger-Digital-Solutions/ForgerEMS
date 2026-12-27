@@ -506,16 +506,22 @@ public static class BenchmarkSuiteEngine
         var state = seedBase ^ ((ulong)(uint)blockIndex * 0xBF58476D1CE4E5B9UL);
         var span = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, ulong>(buffer.AsSpan());
         if (span.Length == 0) return false;
-        // Verify first word, and verify buffer is not all zero / sparse.
-        state += 0x9E3779B97F4A7C15UL;
-        var z = state;
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
-        var expectedFirst = z ^ (z >> 31);
-        if (span[0] != expectedFirst) return false;
 
-        // Also check non-zero last word
-        return span[^1] != 0 || span[span.Length / 2] != 0;
+        static ulong MixWord(ulong s)
+        {
+            var z = s;
+            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+            z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+            return z ^ (z >> 31);
+        }
+
+        // Verify first, middle, and last 64-bit words against exact SplitMix64 sequence.
+        var mid = span.Length / 2;
+        var last = span.Length - 1;
+        var expectedFirst = MixWord(state + 0x9E3779B97F4A7C15UL);
+        var expectedMid = MixWord(state + ((ulong)(mid + 1) * 0x9E3779B97F4A7C15UL));
+        var expectedLast = MixWord(state + ((ulong)(last + 1) * 0x9E3779B97F4A7C15UL));
+        return span[0] == expectedFirst && span[mid] == expectedMid && span[last] == expectedLast;
     }
 
     private static BenchmarkRunRecord FailedRecord(UsbTargetInfo target, BenchmarkRunConfig config, string reason) =>
@@ -557,7 +563,16 @@ public sealed class BenchmarkHistoryStore
         try
         {
             if (!File.Exists(_path)) return Array.Empty<BenchmarkRunRecord>();
-            return JsonSerializer.Deserialize<List<BenchmarkRunRecord>>(File.ReadAllText(_path), JsonOptions) ?? new();
+            var full = Path.GetFullPath(_path);
+            var dir = Path.GetDirectoryName(full);
+            var name = Path.GetFileName(full);
+            if (string.IsNullOrEmpty(dir) || string.IsNullOrEmpty(name) ||
+                !ForgerEMS.Core.Toolkit.ToolkitPaths.TryResolve(dir, name, out var resolved, out _))
+            {
+                return Array.Empty<BenchmarkRunRecord>();
+            }
+
+            return JsonSerializer.Deserialize<List<BenchmarkRunRecord>>(File.ReadAllText(resolved), JsonOptions) ?? new();
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -626,31 +641,43 @@ public sealed class BenchmarkHistoryStore
 }
 
 /// <summary>
-/// Parses optional user-installed fio (`--output-format=json`) and Microsoft DiskSpd (`-L -Rjson`)
+/// Parses optional user-installed fio (`--output-format=json`) and Microsoft DiskSpd (`-L -Rxml`)
 /// outputs into BenchmarkRunRecord summaries without bundling external binaries.
 /// </summary>
 public static class ExternalBenchmarkParser
 {
     public static BenchmarkRunRecord ParseFioJson(string json, string targetDisplayName, string volumeIdentityHash)
     {
+        if (string.IsNullOrWhiteSpace(json))
+            throw new InvalidDataException("fio JSON input is empty.");
+
         using var doc = JsonDocument.Parse(json);
-        var job = doc.RootElement.GetProperty("jobs")[0];
-        var read = job.GetProperty("read");
-        var write = job.GetProperty("write");
+        if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+            !doc.RootElement.TryGetProperty("jobs", out var jobs) ||
+            jobs.ValueKind != JsonValueKind.Array ||
+            jobs.GetArrayLength() == 0)
+        {
+            throw new InvalidDataException("fio JSON report does not contain a non-empty 'jobs' array.");
+        }
+
+        var job = jobs[0];
+        var read = job.TryGetProperty("read", out var rEl) && rEl.ValueKind == JsonValueKind.Object ? rEl : default;
+        var write = job.TryGetProperty("write", out var wEl) && wEl.ValueKind == JsonValueKind.Object ? wEl : default;
 
         static BenchmarkPhaseMetrics? ParseFioPhase(JsonElement el)
         {
-            var ioBytes = el.TryGetProperty("io_bytes", out var b) ? b.GetInt64() : 0L;
+            if (el.ValueKind != JsonValueKind.Object) return null;
+            var ioBytes = el.TryGetProperty("io_bytes", out var b) && b.TryGetInt64(out var bv) ? bv : 0L;
             if (ioBytes <= 0) return null;
-            var bwBytes = el.TryGetProperty("bw_bytes", out var bw) ? bw.GetDouble() : 0;
-            var iops = el.TryGetProperty("iops", out var io) ? io.GetDouble() : 0;
-            var runtimeMs = el.TryGetProperty("runtime", out var rt) ? rt.GetInt64() : 0;
+            var bwBytes = el.TryGetProperty("bw_bytes", out var bw) && bw.TryGetDouble(out var bwv) ? bwv : 0;
+            var iops = el.TryGetProperty("iops", out var io) && io.TryGetDouble(out var iov) ? iov : 0;
+            var runtimeMs = el.TryGetProperty("runtime", out var rt) && rt.TryGetInt64(out var rtv) ? rtv : 0;
             double avgMs = 0, p50 = 0, p95 = 0, p99 = 0, minMs = 0, maxMs = 0;
             if (el.TryGetProperty("clat_ns", out var clat) && clat.ValueKind == JsonValueKind.Object)
             {
-                avgMs = (clat.TryGetProperty("mean", out var m) ? m.GetDouble() : 0) / 1_000_000.0;
-                minMs = (clat.TryGetProperty("min", out var mn) ? mn.GetDouble() : 0) / 1_000_000.0;
-                maxMs = (clat.TryGetProperty("max", out var mx) ? mx.GetDouble() : 0) / 1_000_000.0;
+                avgMs = (clat.TryGetProperty("mean", out var m) && m.TryGetDouble(out var mv) ? mv : 0) / 1_000_000.0;
+                minMs = (clat.TryGetProperty("min", out var mn) && mn.TryGetDouble(out var mnv) ? mnv : 0) / 1_000_000.0;
+                maxMs = (clat.TryGetProperty("max", out var mx) && mx.TryGetDouble(out var mxv) ? mxv : 0) / 1_000_000.0;
                 if (clat.TryGetProperty("percentile", out var pct) && pct.ValueKind == JsonValueKind.Object)
                 {
                     p50 = ReadPct(pct, "50.000000");
@@ -671,21 +698,197 @@ public static class ExternalBenchmarkParser
         }
 
         static double ReadPct(JsonElement pct, string key) =>
-            pct.TryGetProperty(key, out var val) ? Math.Round(val.GetDouble() / 1_000_000.0, 3) : 0;
+            pct.TryGetProperty(key, out var val) && val.TryGetDouble(out var v) ? Math.Round(v / 1_000_000.0, 3) : 0;
 
         var w = ParseFioPhase(write);
         var r = ParseFioPhase(read);
+        if (w is null && r is null)
+            throw new InvalidDataException("fio JSON report contained neither read nor write I/O metrics.");
+
         var name = job.TryGetProperty("jobname", out var jn) ? jn.GetString() ?? "fio" : "fio";
+        var blockKiB = TryParseFioBlockSizeKiB(job, doc.RootElement) ?? 1024;
+        var workload = InferFioWorkload(job, doc.RootElement, w is not null, r is not null);
         return new BenchmarkRunRecord(
             RunId: "fio-" + Guid.NewGuid().ToString("N")[..8],
             CompletedUtc: DateTimeOffset.UtcNow,
             VolumeIdentityHash: volumeIdentityHash,
             TargetDisplayName: targetDisplayName,
-            Config: new BenchmarkRunConfig(BenchmarkWorkload.SequentialReadWrite, 1024, 64, 30),
-            Succeeded: w is not null || r is not null,
+            Config: new BenchmarkRunConfig(workload, blockKiB, 64, 30),
+            Succeeded: true,
             Summary: $"Imported fio ({name}): Write {w?.ThroughputMBps ?? 0:0.0} MB/s · Read {r?.ThroughputMBps ?? 0:0.0} MB/s",
             Write: w,
             Read: r,
             Integrity: new BenchmarkIntegrityCheck(true, false, false, false, false, ["Imported from external fio JSON report."]));
     }
+
+    /// <summary>
+    /// Parses official Microsoft DiskSpd XML output (`diskspd -L -Rxml ...`) securely with DTD processing disabled.
+    /// </summary>
+    public static BenchmarkRunRecord ParseDiskSpdXml(string xml, string targetDisplayName, string volumeIdentityHash)
+    {
+        if (string.IsNullOrWhiteSpace(xml))
+            throw new InvalidDataException("DiskSpd XML input is empty.");
+
+        var settings = new System.Xml.XmlReaderSettings
+        {
+            DtdProcessing = System.Xml.DtdProcessing.Prohibit,
+            XmlResolver = null
+        };
+        System.Xml.Linq.XDocument doc;
+        try
+        {
+            using var sr = new StringReader(xml);
+            using var reader = System.Xml.XmlReader.Create(sr, settings);
+            doc = System.Xml.Linq.XDocument.Load(reader);
+        }
+        catch (System.Xml.XmlException ex)
+        {
+            throw new InvalidDataException($"Invalid DiskSpd XML: {ex.Message}", ex);
+        }
+
+        var root = doc.Root ?? throw new InvalidDataException("DiskSpd XML root is missing.");
+        var timespan = root.Elements("TimeSpan").FirstOrDefault(ts => ts.Element("TestTimeSeconds") is not null)
+            ?? root.Descendants("TimeSpan").FirstOrDefault(ts => ts.Element("TestTimeSeconds") is not null)
+            ?? throw new InvalidDataException("DiskSpd XML does not contain a results <TimeSpan> element.");
+
+        var elapsedSec = ParseXmlDouble(timespan.Element("TestTimeSeconds")?.Value) ?? 1.0;
+        if (elapsedSec <= 0) elapsedSec = 1.0;
+
+        long readBytes = 0, readIos = 0, writeBytes = 0, writeIos = 0;
+        foreach (var target in timespan.Descendants("Target"))
+        {
+            readBytes += ParseXmlLong(target.Element("ReadBytes")?.Value) ?? 0;
+            readIos += ParseXmlLong(target.Element("ReadCount")?.Value) ?? 0;
+            writeBytes += ParseXmlLong(target.Element("WriteBytes")?.Value) ?? 0;
+            writeIos += ParseXmlLong(target.Element("WriteCount")?.Value) ?? 0;
+        }
+
+        var avgReadMs = ParseXmlDouble(timespan.Element("Latency")?.Element("AverageReadMilliseconds")?.Value) ?? 0;
+        var avgWriteMs = ParseXmlDouble(timespan.Element("Latency")?.Element("AverageWriteMilliseconds")?.Value) ?? 0;
+        var p50Read = ReadDiskSpdPercentile(timespan, 50, isWrite: false);
+        var p95Read = ReadDiskSpdPercentile(timespan, 95, isWrite: false);
+        var p99Read = ReadDiskSpdPercentile(timespan, 99, isWrite: false);
+        var p50Write = ReadDiskSpdPercentile(timespan, 50, isWrite: true);
+        var p95Write = ReadDiskSpdPercentile(timespan, 95, isWrite: true);
+        var p99Write = ReadDiskSpdPercentile(timespan, 99, isWrite: true);
+
+        BenchmarkPhaseMetrics? readPhase = readBytes > 0
+            ? new BenchmarkPhaseMetrics(
+                ThroughputMBps: Math.Round((readBytes / (1024.0 * 1024.0)) / elapsedSec, 2),
+                Iops: Math.Round(readIos / elapsedSec, 1),
+                BytesTransferred: readBytes,
+                ElapsedMs: (long)Math.Round(elapsedSec * 1000.0),
+                Latency: new LatencyStats(Math.Round(avgReadMs, 3), 0, p50Read, p95Read, p99Read, p99Read, (int)Math.Min(readIos, int.MaxValue)),
+                BypassedCache: true,
+                CacheSuspected: false,
+                UniqueBlocksTouched: 0)
+            : null;
+
+        BenchmarkPhaseMetrics? writePhase = writeBytes > 0
+            ? new BenchmarkPhaseMetrics(
+                ThroughputMBps: Math.Round((writeBytes / (1024.0 * 1024.0)) / elapsedSec, 2),
+                Iops: Math.Round(writeIos / elapsedSec, 1),
+                BytesTransferred: writeBytes,
+                ElapsedMs: (long)Math.Round(elapsedSec * 1000.0),
+                Latency: new LatencyStats(Math.Round(avgWriteMs, 3), 0, p50Write, p95Write, p99Write, p99Write, (int)Math.Min(writeIos, int.MaxValue)),
+                BypassedCache: true,
+                CacheSuspected: false,
+                UniqueBlocksTouched: 0)
+            : null;
+
+        if (readPhase is null && writePhase is null)
+            throw new InvalidDataException("DiskSpd XML contained no read or write byte counters.");
+
+        var blockBytes = ParseXmlLong(root.Descendants("BlockSize").FirstOrDefault()?.Value);
+        var blockKiB = blockBytes is > 0 && BenchmarkRunConfig.SupportedBlockSizesKiB.Contains((int)(blockBytes.Value / 1024))
+            ? (int)(blockBytes.Value / 1024)
+            : 1024;
+        var isRandom = root.Descendants("Random").Any();
+        var workload = (isRandom, writePhase is not null, readPhase is not null) switch
+        {
+            (true, true, true) => BenchmarkWorkload.RandomReadWrite,
+            (true, true, false) => BenchmarkWorkload.RandomWrite,
+            (true, false, true) => BenchmarkWorkload.RandomRead,
+            (false, true, false) => BenchmarkWorkload.SequentialWrite,
+            (false, false, true) => BenchmarkWorkload.SequentialRead,
+            _ => BenchmarkWorkload.SequentialReadWrite
+        };
+
+        return new BenchmarkRunRecord(
+            RunId: "dspd-" + Guid.NewGuid().ToString("N")[..8],
+            CompletedUtc: DateTimeOffset.UtcNow,
+            VolumeIdentityHash: volumeIdentityHash,
+            TargetDisplayName: targetDisplayName,
+            Config: new BenchmarkRunConfig(workload, blockKiB, 64, (int)Math.Clamp(Math.Round(elapsedSec), 1, 300)),
+            Succeeded: true,
+            Summary: $"Imported DiskSpd: Write {writePhase?.ThroughputMBps ?? 0:0.0} MB/s · Read {readPhase?.ThroughputMBps ?? 0:0.0} MB/s",
+            Write: writePhase,
+            Read: readPhase,
+            Integrity: new BenchmarkIntegrityCheck(true, false, false, false, false, ["Imported from external Microsoft DiskSpd XML report."]));
+    }
+
+    private static int? TryParseFioBlockSizeKiB(JsonElement job, JsonElement root)
+    {
+        static string? Lookup(JsonElement parent, string optName)
+        {
+            if (parent.TryGetProperty("job options", out var jo) && jo.ValueKind == JsonValueKind.Object &&
+                jo.TryGetProperty(optName, out var v) && v.ValueKind == JsonValueKind.String)
+                return v.GetString();
+            if (parent.TryGetProperty("global options", out var go) && go.ValueKind == JsonValueKind.Object &&
+                go.TryGetProperty(optName, out var gv) && gv.ValueKind == JsonValueKind.String)
+                return gv.GetString();
+            return null;
+        }
+
+        var raw = Lookup(job, "bs") ?? Lookup(root, "bs");
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var trimmed = raw.Trim().ToLowerInvariant();
+        int? kib = null;
+        if (trimmed.EndsWith('m') && int.TryParse(trimmed[..^1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var m))
+            kib = m * 1024;
+        else if (trimmed.EndsWith('k') && int.TryParse(trimmed[..^1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var k))
+            kib = k;
+        else if (int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var b) && b >= 4096)
+            kib = b / 1024;
+
+        return kib is int val && BenchmarkRunConfig.SupportedBlockSizesKiB.Contains(val) ? val : null;
+    }
+
+    private static BenchmarkWorkload InferFioWorkload(JsonElement job, JsonElement root, bool hasWrite, bool hasRead)
+    {
+        string? rw = null;
+        if (job.TryGetProperty("job options", out var jo) && jo.ValueKind == JsonValueKind.Object &&
+            jo.TryGetProperty("rw", out var v) && v.ValueKind == JsonValueKind.String)
+            rw = v.GetString();
+        else if (root.TryGetProperty("global options", out var go) && go.ValueKind == JsonValueKind.Object &&
+                 go.TryGetProperty("rw", out var gv) && gv.ValueKind == JsonValueKind.String)
+            rw = gv.GetString();
+
+        var isRand = rw is not null && rw.Contains("rand", StringComparison.OrdinalIgnoreCase);
+        return (isRand, hasWrite, hasRead) switch
+        {
+            (true, true, true) => BenchmarkWorkload.RandomReadWrite,
+            (true, true, false) => BenchmarkWorkload.RandomWrite,
+            (true, false, true) => BenchmarkWorkload.RandomRead,
+            (false, true, false) => BenchmarkWorkload.SequentialWrite,
+            (false, false, true) => BenchmarkWorkload.SequentialRead,
+            _ => BenchmarkWorkload.SequentialReadWrite
+        };
+    }
+
+    private static double ReadDiskSpdPercentile(System.Xml.Linq.XElement timespan, int percentile, bool isWrite)
+    {
+        var bucket = timespan.Descendants("Bucket")
+            .FirstOrDefault(b => ParseXmlDouble(b.Element("Percentile")?.Value) is double p && Math.Abs(p - percentile) < 0.01);
+        if (bucket is null) return 0;
+        var elName = isWrite ? "WriteMilliseconds" : "ReadMilliseconds";
+        var val = ParseXmlDouble(bucket.Element(elName)?.Value) ?? ParseXmlDouble(bucket.Element("TotalMilliseconds")?.Value) ?? 0;
+        return Math.Round(val, 3);
+    }
+
+    private static double? ParseXmlDouble(string? raw) =>
+        double.TryParse(raw?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : null;
+
+    private static long? ParseXmlLong(string? raw) =>
+        long.TryParse(raw?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null;
 }

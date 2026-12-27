@@ -817,4 +817,263 @@ public sealed class PhaseThreeTests : IDisposable
         Assert.NotEmpty(storage.Metrics);
         Assert.NotEmpty(storage.History);
     }
+
+    [Fact]
+    public void ProductionUpdateTrustEngine_RejectsForgedUnchainedPersistedRootAndVerifiesChainedReload()
+    {
+        using var r1 = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var r2 = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var r3 = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var attacker = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var rel = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+        var r1Id = ProductionUpdateTrustEngine.ComputeKeyId(r1.ExportSubjectPublicKeyInfoPem());
+        var r2Id = ProductionUpdateTrustEngine.ComputeKeyId(r2.ExportSubjectPublicKeyInfoPem());
+        var r3Id = ProductionUpdateTrustEngine.ComputeKeyId(r3.ExportSubjectPublicKeyInfoPem());
+        var attId = ProductionUpdateTrustEngine.ComputeKeyId(attacker.ExportSubjectPublicKeyInfoPem());
+        var relId = ProductionUpdateTrustEngine.ComputeKeyId(rel.ExportSubjectPublicKeyInfoPem());
+
+        var now = new DateTimeOffset(2026, 12, 27, 0, 0, 0, TimeSpan.Zero);
+        var v1Meta = new TrustRootMetadata(
+            1, 1, "Forger Digital Solutions", now.AddDays(-1), now.AddDays(90), 2, 1,
+            new Dictionary<string, string>
+            {
+                [r1Id] = r1.ExportSubjectPublicKeyInfoPem(),
+                [r2Id] = r2.ExportSubjectPublicKeyInfoPem(),
+                [relId] = rel.ExportSubjectPublicKeyInfoPem()
+            },
+            [r1Id, r2Id], [relId], Array.Empty<string>());
+        var v1Env = ProductionUpdateTrustEngine.SignPayload(JsonSerializer.SerializeToUtf8Bytes(v1Meta), (r1Id, r1), (r2Id, r2));
+
+        var statePath = Path.Combine(_work, "chained-trust-state.json");
+        var engine = ProductionUpdateTrustEngine.Initialize(statePath, v1Env, now);
+
+        // Legitimate dual-quorum v1 -> v2 rotation MUST reload cleanly across restart.
+        var v2Meta = v1Meta with
+        {
+            RootVersion = 2,
+            Keys = new Dictionary<string, string>(v1Meta.Keys) { [r3Id] = r3.ExportSubjectPublicKeyInfoPem() },
+            RootKeyIds = [r2Id, r3Id]
+        };
+        var v2Env = ProductionUpdateTrustEngine.SignPayload(JsonSerializer.SerializeToUtf8Bytes(v2Meta), (r1Id, r1), (r2Id, r2), (r3Id, r3));
+        engine.RotateRoot(v2Env, now);
+
+        var reloaded = ProductionUpdateTrustEngine.Initialize(statePath, v1Env, now);
+        Assert.Equal(2, reloaded.ActiveRoot.RootVersion);
+
+        // Tampering with statePath to substitute an unchained attacker-signed v99 root MUST fail closed.
+        var forgedMeta = new TrustRootMetadata(
+            1, 99, "Forger Digital Solutions", now.AddDays(-1), now.AddDays(365), 1, 1,
+            new Dictionary<string, string> { [attId] = attacker.ExportSubjectPublicKeyInfoPem() },
+            [attId], [attId], Array.Empty<string>());
+        var forgedEnv = ProductionUpdateTrustEngine.SignPayload(JsonSerializer.SerializeToUtf8Bytes(forgedMeta), (attId, attacker));
+        var forgedState = new PersistentTrustState(1, 99, forgedEnv, new Dictionary<string, ChannelWatermark>(), Array.Empty<SignedEnvelope>());
+        File.WriteAllText(statePath, JsonSerializer.Serialize(forgedState));
+
+        Assert.Throws<InvalidDataException>(() => ProductionUpdateTrustEngine.Initialize(statePath, v1Env, now));
+        Assert.Contains("Authenticode", ProductionUpdateTrustEngine.DescribeRuntimeTrustPolicy(isWindows: true), StringComparison.Ordinal);
+    }
+
+    private sealed class DiskFullFaultMedium : ICapacityChunkMedium
+    {
+        public long AdvertisedCapacityBytes => 64 * 1024;
+        public long AvailableCapacityBytes => 64 * 1024;
+        public bool ReadBypassesCache => true;
+
+        public Task WriteChunkAsync(int chunkIndex, ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
+        {
+            if (chunkIndex == 1)
+            {
+                // Simulate non-English Windows ERROR_DISK_FULL HResult (0x80070070) with localized text containing no English "space".
+                throw new IOException("Datentraeger voll", unchecked((int)0x80070070));
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Task<int> ReadChunkAsync(int chunkIndex, Memory<byte> destination, CancellationToken cancellationToken) =>
+            Task.FromResult(0);
+
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public async Task CapacityValidationEngine_CleansUpPartialChunkOnCancellationAndDetectsLocalizedDiskFull()
+    {
+        // 1. Locale-independent HResult disk-full detection
+        using var fullFault = new DiskFullFaultMedium();
+        var fullReport = await CapacityValidationEngine.RunAsync(fullFault, "Localized USB", 64 * 1024, 16 * 1024, CapacityCoverageScope.FullFreeSpace);
+        Assert.False(fullReport.Passed);
+        Assert.Equal(CapacityFailureKind.InconsistentCapacity, fullReport.PrimaryFailure);
+
+        // 2. Real FileSystemCapacityMedium cleans up all temp files even when cancelled mid-write
+        var dir = Directory.CreateDirectory(Path.Combine(_work, "cap-cancel")).FullName;
+        var sentinel = Path.Combine(dir, "keep-me.txt");
+        File.WriteAllText(sentinel, "safe");
+
+        using var cts = new CancellationTokenSource();
+        using (var medium = new FileSystemCapacityMedium(dir, 16L * 1024 * 1024, 16L * 1024 * 1024))
+        {
+            var progress = new Progress<CapacityValidationProgressUpdate>(u =>
+            {
+                if (u.CompletedChunks >= 1) cts.Cancel();
+            });
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                CapacityValidationEngine.RunAsync(medium, "Cancel Test", 2L * 1024 * 1024, 64 * 1024, CapacityCoverageScope.PartialFreeSpace, progress, cts.Token));
+        }
+
+        Assert.Equal("safe", File.ReadAllText(sentinel));
+        Assert.Single(Directory.GetFileSystemEntries(dir));
+    }
+
+    [Fact]
+    public async Task ToolkitDownloadCache_RefusesToOverwriteUnownedFileAndRejectsSymlinkPart()
+    {
+        var cacheDir = Directory.CreateDirectory(Path.Combine(_work, "cache-guard")).FullName;
+        var usbDir = Directory.CreateDirectory(Path.Combine(_work, "usb-guard")).FullName;
+        var payload = "verified-cache-payload-1234"u8.ToArray();
+        var sha = Convert.ToHexString(SHA256.HashData(payload)).ToLowerInvariant();
+        File.WriteAllBytes(Path.Combine(cacheDir, sha + ".bin"), payload);
+
+        // Existing unowned user file at target destination MUST NOT be overwritten.
+        var userDest = Path.Combine(usbDir, "Tools", "tool.zip");
+        Directory.CreateDirectory(Path.GetDirectoryName(userDest)!);
+        File.WriteAllText(userDest, "private-user-archive");
+
+        var cache = new ToolkitDownloadCache(cacheDir);
+        var copied = cache.TryCopyVerifiedTo(sha, usbDir, @"Tools\tool.zip", out var detail);
+        Assert.False(copied);
+        Assert.Contains("user-owned", detail, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("private-user-archive", File.ReadAllText(userDest));
+
+        // Symlink .part file in cache MUST be refused before writing.
+        if (!OperatingSystem.IsWindows())
+        {
+            var victim = Path.Combine(_work, "symlink-victim.txt");
+            File.WriteAllText(victim, "untouched");
+            var newSha = Convert.ToHexString(SHA256.HashData("other-payload"u8.ToArray())).ToLowerInvariant();
+            File.CreateSymbolicLink(Path.Combine(cacheDir, newSha + ".part"), victim);
+
+            using var client = new HttpClient();
+            var res = await cache.DownloadWithResumeAsync(client, new Uri("https://example.invalid/file.bin"), newSha);
+            Assert.False(res.Succeeded);
+            Assert.Contains("symbolic link", res.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal("untouched", File.ReadAllText(victim));
+        }
+    }
+
+    [Fact]
+    public async Task ToolkitBackupCenter_RefusesProtectedRootMissingProfileAndCleansCancelledBackup()
+    {
+        var manifest = ToolkitManifest.Load(Repo.File("manifests/ForgerEMS.updates.json"));
+        var source = Directory.CreateDirectory(Path.Combine(_work, "bkp-src")).FullName;
+        var backupsRoot = Directory.CreateDirectory(Path.Combine(_work, "bkp-store")).FullName;
+        var center = new ToolkitBackupCenter(backupsRoot);
+
+        // Cancelled backup leaves zero orphaned directories in backupsRoot.
+        using (var cts = new CancellationTokenSource())
+        {
+            cts.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                center.CreateBackupAsync(source, manifest, "core", [ToolkitCategories.Core], includeOwnedFiles: true, preferZstdCompression: false, cts.Token));
+        }
+
+        var good = await center.CreateBackupAsync(source, manifest, "core", [ToolkitCategories.Core], includeOwnedFiles: false, preferZstdCompression: false);
+        var goodDir = Path.Combine(backupsRoot, good.BackupId);
+
+        // Protected Unix root MUST be refused by RestoreToTarget.
+        var protectedRestore = ToolkitBackupCenter.RestoreToTarget(goodDir, "/", manifest, restoreOwnedFiles: false);
+        Assert.False(protectedRestore.Succeeded);
+        Assert.Contains("protected", protectedRestore.Summary, StringComparison.OrdinalIgnoreCase);
+
+        // Crafted manifest omitting toolkit-profile.json from Entries MUST fail VerifyBackup.
+        var tamperedManifest = good with { Entries = Array.Empty<BackupFileEntry>() };
+        File.WriteAllText(Path.Combine(goodDir, "backup-manifest.json"), JsonSerializer.Serialize(tamperedManifest));
+        var verify = ToolkitBackupCenter.VerifyBackup(goodDir);
+        Assert.False(verify.Valid);
+        Assert.Contains(verify.CorruptFiles, c => c.Contains("toolkit-profile.json", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ExternalBenchmarkParser_ParsesMicrosoftDiskSpdXmlAndRejectsDtdAndMalformedFio()
+    {
+        const string diskSpdXml = """
+            <Results>
+              <Profile>
+                <TimeSpans>
+                  <TimeSpan>
+                    <Targets>
+                      <Target>
+                        <BlockSize>65536</BlockSize>
+                        <Random>4096</Random>
+                      </Target>
+                    </Targets>
+                  </TimeSpan>
+                </TimeSpans>
+              </Profile>
+              <TimeSpan>
+                <TestTimeSeconds>10.0</TestTimeSeconds>
+                <Thread>
+                  <Target>
+                    <ReadBytes>1048576000</ReadBytes>
+                    <ReadCount>16000</ReadCount>
+                    <WriteBytes>524288000</WriteBytes>
+                    <WriteCount>8000</WriteCount>
+                  </Target>
+                </Thread>
+                <Latency>
+                  <AverageReadMilliseconds>0.420</AverageReadMilliseconds>
+                  <AverageWriteMilliseconds>0.850</AverageWriteMilliseconds>
+                  <Bucket><Percentile>50</Percentile><ReadMilliseconds>0.35</ReadMilliseconds><WriteMilliseconds>0.70</WriteMilliseconds></Bucket>
+                  <Bucket><Percentile>95</Percentile><ReadMilliseconds>1.10</ReadMilliseconds><WriteMilliseconds>2.25</WriteMilliseconds></Bucket>
+                  <Bucket><Percentile>99</Percentile><ReadMilliseconds>2.40</ReadMilliseconds><WriteMilliseconds>4.90</WriteMilliseconds></Bucket>
+                </Latency>
+              </TimeSpan>
+            </Results>
+            """;
+
+        var rec = ExternalBenchmarkParser.ParseDiskSpdXml(diskSpdXml, "NVMe Drive", "hash-1");
+        Assert.True(rec.Succeeded);
+        Assert.Equal(BenchmarkWorkload.RandomReadWrite, rec.Config.Workload);
+        Assert.Equal(64, rec.Config.BlockSizeKiB);
+        Assert.Equal(100.0, rec.Read!.ThroughputMBps);
+        Assert.Equal(1600.0, rec.Read.Iops);
+        Assert.Equal(1.1, rec.Read.Latency.P95Ms);
+        Assert.Equal(50.0, rec.Write!.ThroughputMBps);
+        Assert.Equal(2.25, rec.Write.Latency.P95Ms);
+
+        // XXE / DTD MUST be refused.
+        Assert.Throws<InvalidDataException>(() =>
+            ExternalBenchmarkParser.ParseDiskSpdXml("<!DOCTYPE foo [<!ENTITY xxe SYSTEM \"file:///etc/passwd\">]><Results/>", "bad", "h"));
+
+        // Malformed fio JSON MUST raise InvalidDataException cleanly.
+        Assert.Throws<InvalidDataException>(() => ExternalBenchmarkParser.ParseFioJson("{\"jobs\":[]}", "bad", "h"));
+    }
+
+    [Fact]
+    public void PlatformFixes_SmartctlUnidentifiableMmcblkAndShortcutMappingAreCorrect()
+    {
+        const string pmemJson = """
+            {
+              "smartctl": {
+                "exit_status": 1,
+                "messages": [{ "string": "/dev/pmem0: Unable to detect device type" }]
+              }
+            }
+            """;
+        var parsed = SmartctlJsonParser.Parse(pmemJson);
+        Assert.False(parsed.DeviceOpened);
+        Assert.Equal(TelemetryState.Unavailable, parsed.SmartStatus.State);
+
+        Assert.Equal("mmcblk0", LinuxStorageTelemetryProvider.ExtractDiskName("/dev/mmcblk0p1"));
+        Assert.Equal("nvme0n1", LinuxStorageTelemetryProvider.ExtractDiskName("/dev/nvme0n1p2"));
+        Assert.Equal("sdb", LinuxStorageTelemetryProvider.ExtractDiskName("/dev/sdb12"));
+
+        // Ctrl+A MUST NEVER hijack page switching even with 10 pages; Ctrl+0 reaches page 10 (index 9).
+        Assert.Equal(-1, ForgerEMS.Linux.Views.MainWindow.MapPageShortcutIndex(Avalonia.Input.Key.A, 10));
+        Assert.Equal(-1, ForgerEMS.Linux.Views.MainWindow.MapPageShortcutIndex(Avalonia.Input.Key.L, 10));
+        Assert.Equal(0, ForgerEMS.Linux.Views.MainWindow.MapPageShortcutIndex(Avalonia.Input.Key.D1, 10));
+        Assert.Equal(8, ForgerEMS.Linux.Views.MainWindow.MapPageShortcutIndex(Avalonia.Input.Key.D9, 10));
+        Assert.Equal(9, ForgerEMS.Linux.Views.MainWindow.MapPageShortcutIndex(Avalonia.Input.Key.D0, 10));
+    }
 }

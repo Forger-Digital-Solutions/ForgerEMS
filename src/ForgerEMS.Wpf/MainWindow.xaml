@@ -901,8 +901,14 @@
                                         Content="Benchmark suite…" Click="RunPhaseThreeBenchmark"
                                         AutomationProperties.Name="Run isolated file benchmark suite with P50 P95 P99 latency" />
                                 <Button Margin="0,0,8,6" Padding="12,6"
+                                        Content="Capacity check…" Click="RunPhaseThreeCapacityCheck"
+                                        AutomationProperties.Name="Run F3-style LBA-tagged capacity and counterfeit check" />
+                                <Button Margin="0,0,8,6" Padding="12,6"
                                         Content="Backup toolkit…" Click="CreateToolkitBackup"
                                         AutomationProperties.Name="Create verified toolkit configuration and owned-file backup" />
+                                <Button Margin="0,0,8,6" Padding="12,6"
+                                        Content="Restore backup…" Click="VerifyAndRestoreToolkitBackup"
+                                        AutomationProperties.Name="Verify SHA-256 and restore a ForgerEMS toolkit backup" />
                             </WrapPanel>
                             </StackPanel>
 
@@ -959,6 +965,39 @@
                                        Foreground="{DynamicResource PanelTextBrush}"
                                        Text="Choose what this USB includes. Presets are editable starting points: click a category card or choose items to remove large ISOs, vendor shortcuts, and utilities before downloading or building."
                                        TextWrapping="Wrap" />
+                            <Border Margin="0,0,0,12"
+                                    Padding="10"
+                                    Background="{StaticResource RaisedBrush}"
+                                    BorderBrush="{DynamicResource PanelBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6">
+                                <StackPanel>
+                                    <WrapPanel VerticalAlignment="Center">
+                                        <TextBlock VerticalAlignment="Center"
+                                                   Margin="0,0,10,6"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource PanelLabelBrush}"
+                                                   Text="Curated technician profile (10 presets):" />
+                                        <ComboBox x:Name="CuratedProfileSelector"
+                                                  MinWidth="240"
+                                                  Margin="0,0,8,6"
+                                                  DisplayMemberPath="DisplayName"
+                                                  SelectionChanged="OnCuratedProfileSelectionChanged"
+                                                  AutomationProperties.Name="Curated technician toolkit profile preset" />
+                                        <Button Margin="0,0,0,6"
+                                                Padding="12,6"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Content="Apply preset"
+                                                Click="ApplyCuratedToolkitProfile"
+                                                AutomationProperties.Name="Apply selected curated toolkit profile preset" />
+                                    </WrapPanel>
+                                    <TextBlock x:Name="CuratedProfilePlanText"
+                                               Margin="0,4,0,0"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource PanelMutedTextBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
                             <ItemsControl ItemsSource="{Binding UsbBuilderProfileOptions}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -3202,6 +3241,11 @@
                                                        FontSize="11"
                                                        Foreground="{DynamicResource PanelMutedTextBrush}"
                                                        Text="Copies a safe summary for support sharing."
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock x:Name="UpdateTrustStatusText"
+                                                       Margin="0,8,0,0"
+                                                       FontSize="11"
+                                                       Foreground="{DynamicResource PanelMutedTextBrush}"
                                                        TextWrapping="Wrap" />
                                         </StackPanel>
                                     </GroupBox>

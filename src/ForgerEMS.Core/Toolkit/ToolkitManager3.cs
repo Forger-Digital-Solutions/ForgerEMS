@@ -387,6 +387,12 @@ public sealed class ToolkitDownloadCache
             return false;
         }
 
+        if (HasSymlinkInCachePath(_cacheRoot))
+        {
+            detail = "Refused to read from a symbolic-link download cache.";
+            return false;
+        }
+
         var cached = VerifiedPath(hex);
         if (!File.Exists(cached) || UsbTargetSafety.IsLinkOrReparsePoint(cached))
         {
@@ -395,7 +401,7 @@ public sealed class ToolkitDownloadCache
         }
 
         var actual = OwnedFileLedger.Hash(cached);
-        if (!string.Equals(actual, hex, StringComparison.OrdinalIgnoreCase))
+        if (!FixedTimeHexEquals(actual, hex))
         {
             TryDelete(cached);
             detail = "Cached file failed SHA-256 re-verification and was purged.";
@@ -405,6 +411,13 @@ public sealed class ToolkitDownloadCache
         if (!ToolkitPaths.TryResolve(destinationRoot, relativeDestination, out var resolved, out var pathError))
         {
             detail = pathError;
+            return false;
+        }
+
+        var ledger = OwnedFileLedger.Load(destinationRoot);
+        if (File.Exists(resolved) && !ledger.Owns(relativeDestination, new FileInfo(resolved)))
+        {
+            detail = "Refused to overwrite existing user-owned or externally modified file at destination.";
             return false;
         }
 
@@ -424,6 +437,8 @@ public sealed class ToolkitDownloadCache
 
             File.Move(temp, resolved, overwrite: true);
             staged = false;
+            ledger.Record(relativeDestination, resolved, hex);
+            ledger.Save();
             detail = "Restored SHA-256 verified file from local download cache.";
             return true;
         }
@@ -454,12 +469,22 @@ public sealed class ToolkitDownloadCache
             return new(false, false, false, 0, null, null, "Expected SHA-256 must be 64 hexadecimal characters.");
         }
 
+        if (HasSymlinkInCachePath(_cacheRoot))
+        {
+            return new(false, false, false, 0, null, null, "Refused to write to a symbolic-link download cache.");
+        }
+
         Directory.CreateDirectory(_cacheRoot);
         var finalPath = VerifiedPath(hex);
-        if (File.Exists(finalPath) && !UsbTargetSafety.IsLinkOrReparsePoint(finalPath))
+        if (UsbTargetSafety.IsLinkOrReparsePoint(finalPath))
+        {
+            return new(false, false, false, 0, null, null, "Refused to use a symbolic-link cache artifact.");
+        }
+
+        if (File.Exists(finalPath))
         {
             var cachedHash = OwnedFileLedger.Hash(finalPath);
-            if (string.Equals(cachedHash, hex, StringComparison.OrdinalIgnoreCase))
+            if (FixedTimeHexEquals(cachedHash, hex))
             {
                 return new(true, UsedCache: true, ResumedFromPartial: false, new FileInfo(finalPath).Length,
                     finalPath, cachedHash, "Served verified artifact from local download cache.");
@@ -470,9 +495,12 @@ public sealed class ToolkitDownloadCache
 
         var partPath = Path.Combine(_cacheRoot, hex + ".part");
         var metaPath = Path.Combine(_cacheRoot, hex + ".part.json");
-        long existingBytes = File.Exists(partPath) && !UsbTargetSafety.IsLinkOrReparsePoint(partPath)
-            ? new FileInfo(partPath).Length
-            : 0;
+        if (UsbTargetSafety.IsLinkOrReparsePoint(partPath) || UsbTargetSafety.IsLinkOrReparsePoint(metaPath))
+        {
+            return new(false, false, false, 0, null, null, "Refused to write through a symbolic link in the download cache.");
+        }
+
+        long existingBytes = File.Exists(partPath) ? new FileInfo(partPath).Length : 0;
         string? savedEtag = ReadSavedEtag(metaPath);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
@@ -510,13 +538,15 @@ public sealed class ToolkitDownloadCache
         var responseEtag = response.Headers.ETag?.ToString();
         if (!string.IsNullOrWhiteSpace(responseEtag))
         {
-            File.WriteAllText(metaPath, JsonSerializer.Serialize(new PartMetadata(responseEtag)));
+            StorageTelemetryHistoryStore.SaveAtomic(metaPath, JsonSerializer.Serialize(new PartMetadata(responseEtag)), overwrite: true);
         }
 
         long totalWritten = existingBytes;
-        await using (var remote = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
-        await using (var local = new FileStream(partPath, mode, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+        var exceededLimit = false;
+        try
         {
+            await using var remote = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            await using var local = new FileStream(partPath, mode, FileAccess.Write, FileShare.None, 81920, useAsync: true);
             var buf = new byte[81920];
             int read;
             while ((read = await remote.ReadAsync(buf.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
@@ -524,6 +554,7 @@ public sealed class ToolkitDownloadCache
                 totalWritten += read;
                 if (totalWritten > maxBytes)
                 {
+                    exceededLimit = true;
                     throw new IOException($"Download exceeded maximum allowed size ({maxBytes:N0} bytes).");
                 }
 
@@ -534,14 +565,27 @@ public sealed class ToolkitDownloadCache
             await local.FlushAsync(cancellationToken).ConfigureAwait(false);
             local.Flush(flushToDisk: true);
         }
+        catch when (exceededLimit)
+        {
+            TryDelete(partPath);
+            TryDelete(metaPath);
+            throw;
+        }
 
         var actualHash = OwnedFileLedger.Hash(partPath);
-        if (!string.Equals(actualHash, hex, StringComparison.OrdinalIgnoreCase))
+        if (!FixedTimeHexEquals(actualHash, hex))
         {
             TryDelete(partPath);
             TryDelete(metaPath);
             return new(false, false, resumed, totalWritten, null, actualHash,
                 $"SHA-256 mismatch after download (expected {hex[..12]}…, got {actualHash[..12]}…). Partial file removed.");
+        }
+
+        if (UsbTargetSafety.IsLinkOrReparsePoint(finalPath))
+        {
+            TryDelete(partPath);
+            TryDelete(metaPath);
+            return new(false, false, resumed, totalWritten, null, null, "Refused to overwrite symbolic-link cache artifact.");
         }
 
         File.Move(partPath, finalPath, overwrite: true);
@@ -559,6 +603,25 @@ public sealed class ToolkitDownloadCache
 
     private string VerifiedPath(string hex) => Path.Combine(_cacheRoot, hex + ".bin");
 
+    private static bool HasSymlinkInCachePath(string cacheRoot)
+    {
+        if (string.IsNullOrWhiteSpace(cacheRoot)) return true;
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(cacheRoot));
+        for (var dir = new DirectoryInfo(full); dir is not null; dir = dir.Parent)
+        {
+            if (UsbTargetSafety.IsLinkOrReparsePoint(dir.FullName)) return true;
+        }
+
+        return false;
+    }
+
+    private static bool FixedTimeHexEquals(string actual, string expected)
+    {
+        if (!TryNormalizeSha256(actual, out var a) || !TryNormalizeSha256(expected, out var b))
+            return false;
+        return CryptographicOperations.FixedTimeEquals(Convert.FromHexString(a), Convert.FromHexString(b));
+    }
+
     private static bool TryNormalizeSha256(string? value, out string hex)
     {
         hex = (value ?? string.Empty).Trim().ToLowerInvariant();
@@ -569,7 +632,7 @@ public sealed class ToolkitDownloadCache
     {
         try
         {
-            if (!File.Exists(metaPath)) return null;
+            if (!File.Exists(metaPath) || UsbTargetSafety.IsLinkOrReparsePoint(metaPath)) return null;
             return JsonSerializer.Deserialize<PartMetadata>(File.ReadAllText(metaPath))?.ETag;
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)

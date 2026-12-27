@@ -42,6 +42,7 @@ public sealed class BenchmarkCenterPage : PageViewModel, IDisposable
     {
         RunCommand = new AsyncCommand(RunBenchmarkAsync, app.Report, () => !IsBusy && HasTarget);
         CancelCommand = new Command(() => _cts?.Cancel(), () => IsBusy);
+        ImportExternalCommand = new AsyncCommand(ImportExternalAsync, app.Report, () => !IsBusy);
         ExportJsonCommand = new AsyncCommand(ExportJsonAsync, app.Report, () => !IsBusy && History.Count > 0);
         ExportCsvCommand = new AsyncCommand(ExportCsvAsync, app.Report, () => !IsBusy && History.Count > 0);
 
@@ -68,6 +69,7 @@ public sealed class BenchmarkCenterPage : PageViewModel, IDisposable
 
     public AsyncCommand RunCommand { get; }
     public Command CancelCommand { get; }
+    public AsyncCommand ImportExternalCommand { get; }
     public AsyncCommand ExportJsonCommand { get; }
     public AsyncCommand ExportCsvCommand { get; }
 
@@ -94,6 +96,7 @@ public sealed class BenchmarkCenterPage : PageViewModel, IDisposable
             {
                 RunCommand.Refresh();
                 CancelCommand.Refresh();
+                ImportExternalCommand.Refresh();
                 ExportJsonCommand.Refresh();
                 ExportCsvCommand.Refresh();
             }
@@ -161,6 +164,17 @@ public sealed class BenchmarkCenterPage : PageViewModel, IDisposable
         var displayName = selectedVolume is { IsMounted: true } ? selectedVolume.DisplayName : Path.GetFileName(rootPath);
         if (string.IsNullOrWhiteSpace(displayName)) displayName = rootPath;
 
+        if (selectedVolume is not { IsMounted: true, IsReadOnly: false })
+        {
+            if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsProtectedUnixMountPoint(rootPath) ||
+                VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(rootPath))
+            {
+                StatusMessage = $"Refused to benchmark protected or symbolic-link folder '{rootPath}'.";
+                App.Log.Warning(StatusMessage);
+                return;
+            }
+        }
+
         if (!await App.ConfirmAsync(
             "Run isolated file benchmark?",
             $"ForgerEMS will write a temporary {config.TestSizeMiB} MiB file ({config.BlockSizeKiB} KiB blocks, {WorkloadNames[WorkloadIndex]}) in:\n{rootPath}\n\nExisting user files are preserved and the temporary file is removed on completion or cancellation.",
@@ -181,14 +195,15 @@ public sealed class BenchmarkCenterPage : PageViewModel, IDisposable
             if (selectedVolume is { IsMounted: true, IsReadOnly: false })
             {
                 var scan = await App.Services.Drives.ScanAsync(_cts.Token);
-                if (scan.ResolveForWrite(selectedVolume) is null)
+                var resolved = scan.ResolveForWrite(selectedVolume);
+                if (resolved is not { IsMounted: true, IsReadOnly: false })
                 {
                     StatusMessage = "Selected USB drive changed or became unavailable before benchmark start. Refresh and try again.";
                     return;
                 }
 
                 result = await Task.Run(() =>
-                    BenchmarkSuiteEngine.RunOnUsbAsync(selectedVolume.ToTarget(), config, progress, _cts.Token));
+                    BenchmarkSuiteEngine.RunOnUsbAsync(resolved.ToTarget(), config, progress, _cts.Token));
             }
             else
             {
@@ -212,6 +227,46 @@ public sealed class BenchmarkCenterPage : PageViewModel, IDisposable
             StatusMessage = result.Summary;
             RefreshMetricsAndBars();
             RefreshComparison();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task ImportExternalAsync()
+    {
+        if (App.Dialogs is null) return;
+        var file = await App.Dialogs.PickFileAsync("Import fio JSON or Microsoft DiskSpd XML report", App.Services.Paths.DataDirectory, ["*.json", "*.xml"]);
+        if (string.IsNullOrWhiteSpace(file) || !File.Exists(file)) return;
+        if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(file))
+        {
+            StatusMessage = "Refused to import from a symbolic link.";
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var content = await File.ReadAllTextAsync(file);
+            var label = Path.GetFileNameWithoutExtension(file);
+            var idHash = StorageTelemetrySnapshot.ComputeIdentityHash(file);
+            var imported = file.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)
+                ? ExternalBenchmarkParser.ParseDiskSpdXml(content, label, idHash)
+                : ExternalBenchmarkParser.ParseFioJson(content, label, idHash);
+
+            _latest = imported;
+            App.Services.BenchmarkHistory.Append(imported);
+            LoadHistory();
+            RefreshMetricsAndBars();
+            RefreshComparison();
+            StatusMessage = imported.Summary;
+            App.Log.Success(StatusMessage);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"Could not import benchmark report: {ex.Message}";
+            App.Log.Warning(StatusMessage);
         }
         finally
         {

@@ -133,21 +133,28 @@ public sealed class ResourceCheckServiceTests : IDisposable
     public async Task CancelledCaller_DoesNotPoisonSecondCaller()
     {
         var calls = 0;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var svc = Build(async _ =>
         {
             Interlocked.Increment(ref calls);
-            await Task.Delay(80);
+            started.TrySetResult();
+            await release.Task;
             return Json(ReleaseJson());
         });
 
         using var cts = new CancellationTokenSource();
         var cancelled = svc.CheckAsync(
             new ResourceCheckRequest { ResourceIds = new[] { "ventoy" } }, cts.Token);
-        cts.CancelAfter(10);
 
-        // The cancelled caller throws; a second caller still resolves cleanly.
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // The cancelled caller throws; a second caller still resolves cleanly once the shared fetch completes.
         var second = svc.CheckAsync(new ResourceCheckRequest { ResourceIds = new[] { "ventoy" } });
+        cts.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled);
+
+        release.TrySetResult();
         var ok = await second;
         Assert.True(ok.Single().IsDownloadEligible);
     }

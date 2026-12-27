@@ -130,9 +130,18 @@ public sealed class CapacityValidatorPage : PageViewModel, IDisposable
         }
 
         var scan = await App.Services.Drives.ScanAsync();
-        if (scan.ResolveForWrite(volume) is null)
+        var resolvedVolume = scan.ResolveForWrite(volume);
+        if (resolvedVolume is not { IsMounted: true, IsReadOnly: false })
         {
             StatusMessage = "Selected USB drive changed before validation started. Refresh drives and re-select.";
+            return;
+        }
+
+        var resolvedTestable = Math.Max(0, resolvedVolume.FreeBytes - margin);
+        planned = Math.Min(SelectedDepth.MaxTestBytes, resolvedTestable);
+        if (planned < 4L * 1024 * 1024)
+        {
+            StatusMessage = "Not enough free space after re-checking drive (need at least 132 MiB free including 128 MiB safety margin).";
             return;
         }
 
@@ -155,9 +164,9 @@ public sealed class CapacityValidatorPage : PageViewModel, IDisposable
 
             var report = await Task.Run(async () =>
             {
-                using var medium = new FileSystemCapacityMedium(volume.MountPoint!, volume.SizeBytes, volume.FreeBytes);
+                using var medium = new FileSystemCapacityMedium(resolvedVolume.MountPoint!, resolvedVolume.SizeBytes, resolvedVolume.FreeBytes);
                 return await CapacityValidationEngine.RunAsync(
-                    medium, volume.DisplayName, planned, chunkSize, SelectedDepth.Scope, progress, _cts.Token);
+                    medium, resolvedVolume.DisplayName, planned, chunkSize, SelectedDepth.Scope, progress, _cts.Token);
             });
 
             _report = report;
@@ -198,7 +207,7 @@ public sealed class CapacityValidatorPage : PageViewModel, IDisposable
     private async Task ExportReportAsync()
     {
         if (_report is null) return;
-        var path = Path.Combine(App.Services.Paths.DataDirectory, $"capacity-validation-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}.json");
+        var path = Path.Combine(App.Services.Paths.DataDirectory, $"capacity-validation-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..4]}.json");
         await Task.Run(() => CapacityValidationEngine.ExportJson(_report, path));
         StatusMessage = $"Saved capacity validation report to {path}";
         App.Log.Success(StatusMessage);
