@@ -213,7 +213,16 @@ public sealed class UsbBuilderProfileOption : ObservableObject
 
             var selectedToggleable = Items.Where(i => i.CanToggle && i.IsSelected).ToList();
             var toggleable = Items.Where(i => i.CanToggle).ToList();
-            var allSelected = toggleable.Count > 0 && selectedToggleable.Count == toggleable.Count;
+            var requiredSelected = Items.Count(i => !i.CanToggle && i.IsSelected);
+
+            if (toggleable.Count == 0)
+            {
+                return requiredSelected > 0
+                    ? UsbBuilderProfileCategorySelectionState.Full
+                    : UsbBuilderProfileCategorySelectionState.None;
+            }
+
+            var allSelected = selectedToggleable.Count == toggleable.Count;
             var noneSelected = selectedToggleable.Count == 0;
 
             if (allSelected)
@@ -221,12 +230,19 @@ public sealed class UsbBuilderProfileOption : ObservableObject
                 return UsbBuilderProfileCategorySelectionState.Full;
             }
 
+            var recommended = toggleable.Where(i => i.Tier == UsbBuilderProfileItemTier.Recommended).ToHashSet();
             if (noneSelected)
             {
+                if (requiredSelected > 0)
+                {
+                    return recommended.Count == 0
+                        ? UsbBuilderProfileCategorySelectionState.Recommended
+                        : UsbBuilderProfileCategorySelectionState.Partial;
+                }
+
                 return UsbBuilderProfileCategorySelectionState.None;
             }
 
-            var recommended = toggleable.Where(i => i.Tier == UsbBuilderProfileItemTier.Recommended).ToHashSet();
             var selected = selectedToggleable.ToHashSet();
             if (recommended.Count > 0 && selected.SetEquals(recommended))
             {

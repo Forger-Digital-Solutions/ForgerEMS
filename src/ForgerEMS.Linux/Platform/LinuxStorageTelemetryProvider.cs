@@ -88,6 +88,11 @@ public sealed class LinuxStorageTelemetryProvider : IStorageTelemetryProvider
 
         var sysfs = LinuxSysfsTelemetryReader.Read(diskName, _sysRoot);
         providers.AddRange(sysfs.Sources);
+        if (providers.Count == 0 && !string.IsNullOrWhiteSpace(diskName) &&
+            Directory.Exists(Path.Combine(_sysRoot, "block", diskName)))
+        {
+            providers.Add("sysfs");
+        }
 
         SmartctlParseResult? smart = null;
         if (!string.IsNullOrWhiteSpace(diskName))
@@ -223,7 +228,11 @@ public sealed class LinuxStorageTelemetryProvider : IStorageTelemetryProvider
         {
             var leaf = trimmed["/dev/".Length..];
             if (leaf.StartsWith("nvme", StringComparison.OrdinalIgnoreCase) ||
-                leaf.StartsWith("mmcblk", StringComparison.OrdinalIgnoreCase))
+                leaf.StartsWith("mmcblk", StringComparison.OrdinalIgnoreCase) ||
+                leaf.StartsWith("pmem", StringComparison.OrdinalIgnoreCase) ||
+                leaf.StartsWith("nbd", StringComparison.OrdinalIgnoreCase) ||
+                leaf.StartsWith("md", StringComparison.OrdinalIgnoreCase) ||
+                leaf.StartsWith("loop", StringComparison.OrdinalIgnoreCase))
             {
                 var p = leaf.LastIndexOf('p');
                 if (p > 0 && p < leaf.Length - 1 && leaf[(p + 1)..].All(char.IsAsciiDigit))
@@ -234,7 +243,15 @@ public sealed class LinuxStorageTelemetryProvider : IStorageTelemetryProvider
                 return leaf;
             }
 
-            return leaf.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+            if (leaf.StartsWith("sd", StringComparison.OrdinalIgnoreCase) ||
+                leaf.StartsWith("hd", StringComparison.OrdinalIgnoreCase) ||
+                leaf.StartsWith("vd", StringComparison.OrdinalIgnoreCase) ||
+                leaf.StartsWith("xvd", StringComparison.OrdinalIgnoreCase))
+            {
+                return leaf.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+            }
+
+            return leaf;
         }
 
         return string.Empty;

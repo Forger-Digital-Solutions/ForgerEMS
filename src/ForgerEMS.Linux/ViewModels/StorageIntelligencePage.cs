@@ -86,9 +86,11 @@ public sealed class StorageIntelligencePage : PageViewModel
     public double TemperatureBarValue => _snapshot?.TemperatureCelsius.NumericValue is double c ? Math.Clamp(c, 0, 80) : 0;
     public string SmartDisplay => _snapshot?.SmartStatus.SummaryText ?? "Unavailable";
     public string SpeedDisplay => _snapshot?.NegotiatedUsbSpeed.SummaryText ?? "Unavailable";
-    public string ProvidersDisplay => _snapshot is { ActiveProviders.Count: > 0 }
-        ? "Providers: " + string.Join(", ", _snapshot.ActiveProviders)
-        : "Providers: none queried yet";
+    public string ProvidersDisplay => _snapshot is null
+        ? "Providers: none queried yet"
+        : _snapshot.ActiveProviders.Count > 0
+            ? "Providers: " + string.Join(", ", _snapshot.ActiveProviders)
+            : "Providers: OS fallback (no extended hardware sensors reported)";
 
     public override void Activate()
     {

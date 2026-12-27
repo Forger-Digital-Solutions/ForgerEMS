@@ -151,7 +151,7 @@ public partial class MainWindow : Window, IDialogs
             return;
         }
 
-        // Ctrl+1..9 and Ctrl+0 switch pages; Ctrl+L shows the activity log; F5 rescans drives.
+        // Ctrl+1..9, Ctrl+0, and Ctrl+, switch pages; Ctrl+L shows the activity log; F5 rescans drives.
         if (e.KeyModifiers == KeyModifiers.Control && model.IsReady)
         {
             var index = MapPageShortcutIndex(e.Key, model.Pages.Count);
@@ -183,6 +183,10 @@ public partial class MainWindow : Window, IDialogs
         else if (key == Key.D0)
         {
             index = 9;
+        }
+        else if (key == Key.OemComma && pageCount > 0)
+        {
+            index = pageCount - 1;
         }
         else
         {

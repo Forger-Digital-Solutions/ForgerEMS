@@ -1,74 +1,69 @@
-# Physical USB test for 1.3.1
+# Physical Hardware & USB Certification Guide (v1.3.1 / v1.4.x)
 
-**Status: partial, 2026-12-26.** Windows 11 x64, NTFS USB. The safe runner
-verified four sentinels, SHA-256 of a 16 MiB probe and cleanup. Isolated
-layout-only Setup, page-only Update, Verify and health reports preserved six
-sentinels. Official downloads passed integrity checks. Cancellation removed
-partial data, an interrupted response recovered, and cached health matched a
-full scan. Idle removal cleared the selection. Reconnection restored the drive
-with automatic benchmarks off. Full capacity, boot, Ventoy and physical Linux
-tests remain open. Keep private
-reports outside the repository. They include serials, device paths and filenames.
-By default they are written under %LOCALAPPDATA%\ForgerEMS\PrivateUsbReports.
+**Status:**
+- **v1.3.1-preview.2 partial physical evidence (2026-12-26):** Windows 11 x64, NTFS USB. Safe runner verified 4 sentinels, 16 MiB probe SHA-256 + cleanup; isolated Setup/Update/Verify/Health preserved 6 sentinels; official downloads verified; cancellation & reconnect verified.
+- **v1.4.0 Internal Release Candidate:** **PENDING physical owner hardware sign-off.** Virtual drives, QEMU BIOS/UEFI boot, and 3 Windows + 4 Linux CI environments pass, but **do not substitute for physical hardware certification**.
 
-## Before you start
+> **Privacy reminder:** Keep raw hardware reports outside public repositories. The guided v1.4.x runners below redact raw serial numbers via SHA-256 hashing by default and store local evidence under `%LOCALAPPDATA%\ForgerEMS\HardwareCertification` (Windows) or `~/.local/share/forgerems/hardware-certification` (Linux).
 
-- Use a spare USB stick with **nothing on it you need**. The full test writes all
-  its free space, and installing Ventoy erases it. 8 to 32 GB keeps it short.
-- **Unplug every other external drive.**
-- Write down the stick's size and volume name, and check both before each step
-  that writes. If they do not match, stop.
-- Get the [published preview](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.1-preview.2)
-  and check each file against its `CHECKSUMS` file.
-- **Automated safe pre-check (Windows, default `J:`):** before running manual GUI rows,
-  run the strictly non-destructive hardware identification and safety runner:
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File .\tools\Test-PhysicalUsbSafe.ps1 -DriveLetter J
-  ```
-  Pass `-RunWriteTests` only after confirming the read-only inventory to run disposable-folder
-  SHA-256 preservation and 16 MiB I/O checks (it never formats, erases, or modifies existing user files).
+---
 
-On the stick, create these files with any text of your own: `README.txt`,
-`README.html`, `Docs\notes.txt`, `Drivers\Audio\README.txt`, `_logs\mine.txt`
-and `_reports\mine.txt`. All must still be there, saying the same, at the end.
+## Guided Owner-Assisted Certification Runners (Recommended for v1.4.x)
 
-## Windows 10 or 11 (x64)
+Both scripts are **strictly read-only** with respect to all storage devices — they never write to, partition, format, or erase any drive. They inventory connected drives, compute redacted stable identity tokens, verify physical USB reconnect identity stability, and guide you through all 12 certification workflows while generating `certification-evidence.json`, `certification-checklist.md`, and `evidence-checksums.sha256`.
 
-| # | Do | Expect | Result |
-| --- | --- | --- | --- |
-| 1 | Run the installer over your current version | Top bar says 1.3.1; your settings are still there | |
-| 2 | Plug in the stick, then **USB Builder** > **Refresh USB Targets** | The stick is listed with the right letter and size. The drive Windows runs from (usually `C:`) cannot be selected | |
-| 3 | **Run Benchmark** | Write and read speeds; no `.forgerems-benchmark-*` file left | |
-| 4 | **Open Drive Validator** > **Sampled Check** | Passes, and says it cannot detect fake capacity | |
-| 5 | Validator > **Full Free-Space Validation** | Passes. Note how long it took. `.forgerems-drive-validator` is left empty or gone | |
-| 6 | Start the full test again and cancel halfway | It stops; no large files are left on the stick | |
-| 7 | Start it again, then copy a large file onto the stick while it runs | It does **not** say the drive failed. It says the stick ran out of space, or passes | |
-| 8 | In **USB Builder** keep only one small category, then **Setup USB** and let it finish | The toolkit folders appear. Your files are unchanged | |
-| 9 | **Update Toolkit**, let it finish, then **Verify Toolkit** | A result, no crash. Your files are still unchanged | |
-| 10 | Optional, **erases the stick**: **Prepare / Convert USB to Ventoy** | Ventoy2Disk shows the same size before you confirm. Afterwards the large partition is the one offered, not `VTOYEFI` | |
-| 11 | Pull the stick out during a speed check | An error message; the app keeps running | |
-| 12 | Put a text file in `C:\Program Files\ForgerEMS\docs`, then uninstall | The program is gone; your text file and `%LOCALAPPDATA%\ForgerEMS` are kept | |
+### Windows 10 / 11 (x64)
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\Start-HardwareCertification.ps1
+```
+*(Read-only inventory snapshot without interactive prompts: add `-NonInteractiveInventoryOnly`.)*
 
-## Linux
+### Linux (Ubuntu / Debian / Fedora / AppImage)
+```bash
+./tools/start-hardware-certification.sh
+```
+*(Read-only inventory snapshot without interactive prompts: add `--inventory-only`.)*
 
-Run `lsblk -o NAME,SIZE,MODEL,TRAN,RM,MOUNTPOINTS` first and note the stick's
-device name.
+---
 
-| # | Do | Expect | Result |
-| --- | --- | --- | --- |
-| 1 | Install the `.deb`, or run the AppImage | It starts and says 1.3.1 | |
-| 2 | Plug in the stick, then **Rescan** | The stick is listed; your system disk is not | |
-| 3 | **Mount**, then **Run speed check** | Speeds; no test file left | |
-| 4 | **Validate** > **Full Free-Space Validation**, then **Use for toolkit** | Passes; your files are unchanged | |
-| 5 | If you can, boot a live USB and run the AppImage there | The stick you booted from is **not** listed | |
+## Safety Prerequisites Before Testing
 
-## Fake-capacity drive
+1. Use a **spare, disposable USB drive** containing **nothing you need** (8–32 GB keeps full-capacity checks fast).
+2. **Unplug every other external USB drive** before running write or Option C2 erase tests.
+3. Verify the candidate package hashes against `CHECKSUMS.sha256` / `CHECKSUMS-linux.sha256` before launching.
+4. On the disposable USB, create six user-owned sentinel files with personal text before running Mode A / Mode B / Option C1:
+   - `README.txt`, `README.html`, `Docs/notes.txt`, `Drivers/Audio/README.txt`, `_logs/mine.txt`, `_reports/mine.txt`
+   - All six **must remain untouched** after Setup USB, Update Toolkit, Backup/Restore, Capacity Validation, Benchmarking, and Option C1 (Rebuild Toolkit Only).
 
-Only if you already own one; do not buy one for this. Run **Full Free-Space
-Validation**: it must say the drive failed. So far this has been shown only on a
-virtual drive.
+---
 
-## Record
+## 12-Step v1.4.x Physical Hardware Certification Checklist
 
-Date, Windows and Linux versions, stick make and size, and the result of each
-row. Attach screenshots of any row that does not match, and send the app's log.
+| Step | Workflow | Platform | What to Verify | Pass Criteria |
+| --- | --- | --- | --- | --- |
+| **01** | **Device inventory** | Win + Linux | Run guided runner & ForgerEMS USB discovery | System/boot/live drives marked PROTECTED; disposable USB shown with accurate size & bus |
+| **02** | **Stable identity confirmation** | Win + Linux | Check identity token, model, bus, and capacity | Non-empty redacted identity token; no ambiguous duplicate match |
+| **03** | **Physical USB reconnect** | Win + Linux | Unplug disposable USB for 5s, replug (same & different port) | Guided runner confirms matching identity token; ForgerEMS clears selection on removal and restores safely without auto-writing |
+| **04** | **Real storage telemetry** | Win + Linux | Open Storage Intelligence / USB Intelligence | Genuine SMART/NVMe/thermal/USB link speed shown when bridge exposes them, or explicit honest `UNAVAILABLE`/`UNSUPPORTED` reason (no fabricated zeros) |
+| **05** | **Capacity validation** | Win + Linux | Run Quick sample + Full free-space check (plus mid-run cancel) | Honest pass verdict; zero leftover `.forgerems-drive-validator` temp files; user sentinels untouched |
+| **06** | **Physical benchmark testing** | Win + Linux | Run Sequential + Random benchmarks in Benchmark Center | Real MB/s, IOPS, P50/P95/P99 latency percentiles, history chart, zero leftover temp files |
+| **07** | **Full Rebuild verification** | Win + Linux | **C1:** Rebuild toolkit only. **C2 (DISPOSABLE USB ONLY):** Erase & rebuild entire USB | C1 preserves all 6 sentinels & rewrites owned files only. C2 requires unique identity + exact confirmation phrase, refuses system drives, erases cleanly, rebuilds toolkit |
+| **08** | **UEFI boot** | Physical PC | Boot physical PC in UEFI mode from rebuilt Ventoy/ForgerEMS USB | Rebuilt USB boots cleanly to Ventoy / rescue environment |
+| **09** | **Secure Boot compatibility** | Physical PC | Test with UEFI Secure Boot enabled | Record exact Secure Boot / Ventoy MOK behavior without disabling platform safeguards silently |
+| **10** | **Linux physical hardware** | Physical Linux | Test `.deb`, AppImage, and portable `.tar.gz` + live-USB session protection | App starts, detects physical USB, refuses live-boot medium, uninstalls cleanly |
+| **11** | **Windows desktop installation** | Physical Win 10/11 | Install `ForgerEMS-Setup-v1.4.0.exe`, observe unsigned SmartScreen prompt, upgrade from prior release, uninstall | Clean install/upgrade preserving `%LOCALAPPDATA%\ForgerEMS` & user files in install dir; clean uninstall |
+| **12** | **Accessibility verification** | Win + Linux | Keyboard-only navigation (`Tab`, `Ctrl+1..9`, `Ctrl+0`, `Ctrl+,`, `Ctrl+L`), Narrator/Orca labels, high DPI | Every control reachable by keyboard with readable accessible names and no clipped dialogs |
+
+---
+
+## Legacy Windows Non-Destructive Quick Check (v1.3.1 Compatible)
+
+If running the earlier single-drive Windows pre-check script on a specific drive letter (e.g. `J:`):
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\Test-PhysicalUsbSafe.ps1 -DriveLetter J
+```
+Pass `-RunWriteTests` only after reviewing the read-only inventory to run disposable-folder sentinel preservation and 16 MiB I/O checks.
+
+## Optional Fake-Capacity Media Check
+
+Only if you already own a known counterfeit USB drive (do not buy one): run **Full Free-Space Validation** and confirm ForgerEMS flags address aliasing / data mismatch as `FAILED`.

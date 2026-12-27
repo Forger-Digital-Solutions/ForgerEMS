@@ -1198,4 +1198,103 @@ public sealed class PhaseThreeTests : IDisposable
         Assert.Contains("1 saved run(s)", page.HistoryTrendSummary, StringComparison.Ordinal);
         Assert.Contains("P99 4.00 ms", page.WriteP99Label, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task LinuxStorageTelemetryProvider_RecordsSysfsWhenBareBlockDirectoryExists()
+    {
+        var fakeSys = Path.Combine(_work, "sys-bare");
+        Directory.CreateDirectory(Path.Combine(fakeSys, "block", "pmem0"));
+        var provider = new LinuxStorageTelemetryProvider(new StubRunner(), fakeSys);
+        var target = new UsbTargetInfo { RootPath = "/dev/pmem0", DeviceModel = "/dev/pmem0", BusType = "Internal" };
+
+        var snap = await provider.CollectAsync(target, "/dev/pmem0");
+
+        Assert.Contains("sysfs", snap.ActiveProviders);
+    }
+
+    [Fact]
+    public void MainWindow_CtrlCommaMapsToLastPageSettings()
+    {
+        Assert.Equal(10, ForgerEMS.Linux.Views.MainWindow.MapPageShortcutIndex(Avalonia.Input.Key.OemComma, 11));
+        Assert.Equal(-1, ForgerEMS.Linux.Views.MainWindow.MapPageShortcutIndex(Avalonia.Input.Key.OemComma, 0));
+    }
+
+    [LinuxFact]
+    public void PythonSignMetadataCli_InteroperatesWithProductionUpdateTrustEngine()
+    {
+        var cli = Repo.File("tools/release/sign_metadata.py");
+        var ceremonyDir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"forgerems-interop-{Guid.NewGuid():N}")).FullName;
+        try
+        {
+            static void RunPy(string script, params string[] args)
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo("python3") { RedirectStandardOutput = true, RedirectStandardError = true };
+                psi.ArgumentList.Add(script);
+                foreach (var a in args) psi.ArgumentList.Add(a);
+                using var proc = System.Diagnostics.Process.Start(psi)!;
+                var stderr = proc.StandardError.ReadToEnd();
+                proc.WaitForExit();
+                Assert.True(proc.ExitCode == 0, $"sign_metadata.py failed ({proc.ExitCode}): {stderr}");
+            }
+
+            foreach (var name in new[] { "r1", "r2", "r3", "rel1" })
+            {
+                RunPy(cli, "generate-test-key", "--out-dir", ceremonyDir, "--name", name);
+            }
+
+            var rootPath = Path.Combine(ceremonyDir, "root.v1.json");
+            RunPy(cli, "create-root",
+                "--root-version", "1",
+                "--publisher", "Forger Digital Solutions",
+                "--root-threshold", "2",
+                "--release-threshold", "1",
+                "--root-pub", Path.Combine(ceremonyDir, "r1.pub.pem"),
+                "--root-pub", Path.Combine(ceremonyDir, "r2.pub.pem"),
+                "--root-pub", Path.Combine(ceremonyDir, "r3.pub.pem"),
+                "--release-pub", Path.Combine(ceremonyDir, "rel1.pub.pem"),
+                "--sign-key", Path.Combine(ceremonyDir, "r1.key.pem"),
+                "--sign-key", Path.Combine(ceremonyDir, "r2.key.pem"),
+                "--out", rootPath);
+
+            var artifactPath = Path.Combine(ceremonyDir, "ForgerEMS-v1.4.0-linux-x64.AppImage");
+            File.WriteAllBytes(artifactPath, "interop-test-payload"u8.ToArray());
+
+            var releasePath = Path.Combine(ceremonyDir, "release.v1.json");
+            const string rev = "0123456789abcdef0123456789abcdef01234567";
+            RunPy(cli, "sign-release",
+                "--artifact", artifactPath,
+                "--publisher", "Forger Digital Solutions",
+                "--channel", "preview",
+                "--revision", rev,
+                "--runtime", "linux-x64",
+                "--version", "1.4.0-rc.1",
+                "--sequence", "7",
+                "--sign-key", Path.Combine(ceremonyDir, "rel1.key.pem"),
+                "--out", releasePath);
+
+            var rootEnv = System.Text.Json.JsonSerializer.Deserialize<SignedEnvelope>(File.ReadAllText(rootPath))!;
+            var relEnv = System.Text.Json.JsonSerializer.Deserialize<SignedEnvelope>(File.ReadAllText(releasePath))!;
+
+            var statePath = Path.Combine(_work, "interop-trust-state.json");
+            var now = DateTimeOffset.UtcNow;
+            var engine = ProductionUpdateTrustEngine.Initialize(statePath, rootEnv, now);
+
+            using var stream = File.OpenRead(artifactPath);
+            var outcome = engine.VerifyAndAcceptRelease(
+                relEnv,
+                new ReleaseVerificationRequest("preview", rev, "linux-x64", "ForgerEMS-v1.4.0-linux-x64.AppImage", "1.4.0-preview.0"),
+                stream,
+                now);
+
+            Assert.Equal("1.4.0-rc.1", outcome.Manifest.Version);
+            Assert.Equal(1, outcome.RootVersion);
+            Assert.Equal(1, outcome.ValidReleaseSignatures);
+            Assert.True(outcome.AuthenticodeStillRequiredOnWindows);
+            Assert.False(outcome.UnattendedUnsignedInstallAllowed);
+        }
+        finally
+        {
+            if (Directory.Exists(ceremonyDir)) Directory.Delete(ceremonyDir, recursive: true);
+        }
+    }
 }

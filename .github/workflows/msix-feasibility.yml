@@ -1,0 +1,45 @@
+name: msix-feasibility
+
+# Isolated experimental Microsoft Store MSIX feasibility workflow.
+# Runs ONLY on a disposable GitHub-hosted Windows runner using an ephemeral 1-day
+# self-signed test certificate that is deleted before the job exits.
+# Never submits to Microsoft Store, never modifies stable-release artifacts, and spends $0.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  msix-experiment:
+    name: Experimental MSIX Feasibility (disposable Windows)
+    runs-on: windows-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Run disposable MSIX feasibility test suite
+        run: .\tools\ci\Test-MsixFeasibility.ps1 -OutputDirectory .\out\msix-experimental -AllowDisposableInstall
+
+      - name: Upload experimental MSIX and feasibility report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: forgerems-msix-experimental
+          if-no-files-found: error
+          path: |
+            out/msix-experimental/ForgerEMS-Internal-v*.msix
+            out/msix-experimental/CHECKSUMS-MSIX.sha256
+            out/msix-experimental/msix-feasibility-report.json
+            out/msix-experimental/msix-feasibility-report.md
