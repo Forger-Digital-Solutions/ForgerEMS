@@ -256,11 +256,15 @@ public sealed class DriverHubEntryView
 
     public string BrandAccentHex => Entry.BrandAccentHex;
 
-    public string PlatformBadgesText => string.Join("  ", Entry.Platforms.Select(DriverHubDisplay.FormatPlatform));
+    public string PlatformBadgesText => string.Join(" · ", Entry.Platforms.Select(DriverHubDisplay.FormatPlatform));
 
     public string TagsText => string.Join(", ", Entry.Tags);
 
     public string TrustBadgeText => Entry.SourceTrust;
+
+    public bool HasDistinctSafetyStatus =>
+        !string.IsNullOrWhiteSpace(SafetyStatusText) &&
+        !string.Equals(SafetyStatusText, TrustBadgeText, StringComparison.OrdinalIgnoreCase);
 
     public string SafetyNote => Entry.SafetyNote;
 
@@ -390,6 +394,8 @@ public static class DriverHubDisplay
         {
             DriverHubPlatform.BiosFirmware => "BIOS/Firmware",
             DriverHubPlatform.ManualPortal => "Manual Portal",
+            DriverHubPlatform.Oem => "OEM",
+            DriverHubPlatform.Gpu => "GPU",
             _ => platform.ToString()
         };
 }

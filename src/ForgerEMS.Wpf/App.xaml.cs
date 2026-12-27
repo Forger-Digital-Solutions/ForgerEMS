@@ -44,6 +44,8 @@ public partial class App : Application
             ApplyCompatibilityEnvironment();
 
             base.OnStartup(e);
+            ApplyHighContrastOverridesIfNeeded();
+            SystemParameters.StaticPropertyChanged += OnSystemParametersStaticPropertyChanged;
 
             var runtimeService = new AppRuntimeService();
             runtimeService.EnsureInitialized();
@@ -128,6 +130,73 @@ public partial class App : Application
             WriteStartupCrashReport(exception);
             ShowLaunchFailureMessage(exception);
             Shutdown(1);
+        }
+    }
+
+    private void OnSystemParametersStaticPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(SystemParameters.HighContrast), StringComparison.Ordinal))
+        {
+            Dispatcher.BeginInvoke(new Action(ApplyHighContrastOverridesIfNeeded));
+        }
+    }
+
+    private void ApplyHighContrastOverridesIfNeeded()
+    {
+        if (!SystemParameters.HighContrast)
+        {
+            return;
+        }
+
+        // Respect Windows High Contrast themes by mapping theme brush keys onto system high-contrast colors.
+        var overrides = new (string Key, Brush Brush)[]
+        {
+            ("AppBackgroundBrush", SystemColors.WindowBrush),
+            ("RailBackgroundBrush", SystemColors.WindowBrush),
+            ("SurfaceBrush", SystemColors.WindowBrush),
+            ("RaisedBrush", SystemColors.WindowBrush),
+            ("HoverBrush", SystemColors.HighlightBrush),
+            ("InputBrush", SystemColors.WindowBrush),
+            ("WindowBackgroundBrush", SystemColors.WindowBrush),
+            ("HeroBackgroundBrush", SystemColors.WindowBrush),
+            ("PanelBackgroundBrush", SystemColors.WindowBrush),
+            ("NeutralBackground", SystemColors.WindowBrush),
+            ("BorderBrushToken", SystemColors.WindowTextBrush),
+            ("BorderStrongBrush", SystemColors.WindowTextBrush),
+            ("InputBorderBrush", SystemColors.WindowTextBrush),
+            ("PanelBorderBrush", SystemColors.WindowTextBrush),
+            ("TextPrimaryBrush", SystemColors.WindowTextBrush),
+            ("TextSecondaryBrush", SystemColors.WindowTextBrush),
+            ("TextMutedBrush", SystemColors.WindowTextBrush),
+            ("TextDisabledBrush", SystemColors.GrayTextBrush),
+            ("PanelTextBrush", SystemColors.WindowTextBrush),
+            ("PanelMutedTextBrush", SystemColors.WindowTextBrush),
+            ("PanelLabelBrush", SystemColors.WindowTextBrush),
+            ("SlateTextBrush", SystemColors.WindowTextBrush),
+            ("HeroTextBrush", SystemColors.WindowTextBrush),
+            ("HeroSubtextBrush", SystemColors.WindowTextBrush),
+            ("AccentBrush", SystemColors.HighlightBrush),
+            ("AccentHoverBrush", SystemColors.HighlightBrush),
+            ("AccentDeepBrush", SystemColors.HighlightBrush),
+            ("OnAccentBrush", SystemColors.HighlightTextBrush),
+            ("AccentSoftBrush", SystemColors.HighlightBrush),
+            ("ReadyBackground", SystemColors.WindowBrush),
+            ("RunningBackground", SystemColors.WindowBrush),
+            ("WarningBackground", SystemColors.WindowBrush),
+            ("ProblemBackground", SystemColors.WindowBrush),
+            ("ReadyBorder", SystemColors.WindowTextBrush),
+            ("RunningBorder", SystemColors.WindowTextBrush),
+            ("WarningBorder", SystemColors.WindowTextBrush),
+            ("ProblemBorder", SystemColors.WindowTextBrush),
+            ("GoodBrush", SystemColors.WindowTextBrush),
+            ("AttentionBrush", SystemColors.WindowTextBrush),
+            ("ProblemBrush", SystemColors.WindowTextBrush),
+            ("BusyBrush", SystemColors.WindowTextBrush)
+        };
+
+        foreach (var (key, brush) in overrides)
+        {
+            Resources[key] = brush;
         }
     }
 

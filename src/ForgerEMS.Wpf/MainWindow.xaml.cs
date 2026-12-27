@@ -522,10 +522,81 @@ public partial class MainWindow : Window
         };
         _logScrollTimer.Tick += OnLogScrollTimerTick;
 
+        SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
         Closed += OnClosed;
+        PreviewKeyDown += OnMainWindowPreviewKeyDown;
         DataContextChanged += OnDataContextChanged;
         AttachToViewModel(viewModel);
+    }
+
+    private void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        CenterWindowForLaunch();
+    }
+
+    private void OnMainWindowPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            if (FullLogsOverlay.Visibility == Visibility.Visible)
+            {
+                OnCloseFullLogsClick(this, new RoutedEventArgs());
+                e.Handled = true;
+                return;
+            }
+
+            if (BetaWelcomeOverlay.Visibility == Visibility.Visible && DataContext is MainViewModel vmEsc)
+            {
+                vmEsc.DismissBetaWelcome();
+                e.Handled = true;
+                return;
+            }
+        }
+
+        if (Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            if (e.Key == Key.L)
+            {
+                if (FullLogsOverlay.Visibility == Visibility.Visible)
+                {
+                    OnCloseFullLogsClick(this, new RoutedEventArgs());
+                }
+                else
+                {
+                    OnShowFullLogsClick(this, new RoutedEventArgs());
+                }
+
+                e.Handled = true;
+                return;
+            }
+
+            var tabIndex = e.Key switch
+            {
+                Key.D1 or Key.NumPad1 => 0,
+                Key.D2 or Key.NumPad2 => 1,
+                Key.D3 or Key.NumPad3 => 2,
+                Key.D4 or Key.NumPad4 => 3,
+                Key.D5 or Key.NumPad5 => 4,
+                Key.D6 or Key.NumPad6 => 5,
+                _ => -1
+            };
+            if (tabIndex >= 0 && tabIndex < MainTabControl.Items.Count && DataContext is MainViewModel { MainToolsEnabled: true })
+            {
+                MainTabControl.SelectedIndex = tabIndex;
+                UpdateSidebarSelection();
+                e.Handled = true;
+                return;
+            }
+        }
+
+        if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None &&
+            DataContext is MainViewModel { MainToolsEnabled: true, IsIdle: true } vmRefresh &&
+            vmRefresh.RefreshUsbTargetsCommand.CanExecute(null))
+        {
+            vmRefresh.RefreshUsbTargetsCommand.Execute(null);
+            e.Handled = true;
+        }
     }
 
     private void CenterWindowForLaunch()
@@ -535,7 +606,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        const double margin = 40;
+        const double margin = 24;
 
         var workArea = SystemParameters.WorkArea;
         var maxWidth = Math.Max(720, workArea.Width - margin);

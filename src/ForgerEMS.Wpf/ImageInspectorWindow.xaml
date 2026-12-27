@@ -47,7 +47,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBox x:Name="ImagePathBox" Padding="8,6" VerticalContentAlignment="Center"
                          AutomationProperties.Name="ISO or IMG image file path" />
-                <Button Grid.Column="1" Margin="8,0,0,0" Padding="14,6" Content="Browse…" Click="OnBrowseClick"
+                <Button Grid.Column="1" Margin="8,0,0,0" Padding="14,6" Style="{StaticResource SecondaryButtonStyle}" Content="Browse…" Click="OnBrowseClick"
                         AutomationProperties.Name="Browse for ISO or IMG file to inspect read-only" />
             </Grid>
 
@@ -58,23 +58,23 @@
             <WrapPanel Margin="0,0,0,12">
                 <Button x:Name="InspectButton" Margin="0,0,8,0" Padding="14,6" Content="Inspect read-only" Click="OnInspectClick"
                         AutomationProperties.Name="Inspect selected ISO or IMG file strictly read-only" />
-                <Button x:Name="ExportButton" Margin="0,0,8,0" Padding="14,6" Content="Export JSON…" Click="OnExportJsonClick"
+                <Button x:Name="ExportButton" Margin="0,0,8,0" Padding="14,6" Style="{StaticResource SecondaryButtonStyle}" Content="Export JSON…" Click="OnExportJsonClick"
                         IsEnabled="False"
                         AutomationProperties.Name="Export read-only image inspection report as JSON" />
-                <Button Padding="14,6" Content="Close" Click="OnCloseClick"
+                <Button Padding="14,6" Style="{StaticResource SecondaryButtonStyle}" Content="Close" Click="OnCloseClick"
                         AutomationProperties.Name="Close experimental Image Lab window" />
             </WrapPanel>
 
-            <TextBlock x:Name="StatusText" Margin="0,0,0,12" TextWrapping="Wrap"
+            <TextBlock x:Name="StatusText" Margin="0,0,0,10" TextWrapping="Wrap"
                        Foreground="{DynamicResource PanelMutedTextBrush}"
                        Text="Choose a regular .iso or .img file to inspect MBR/GPT partition tables, ISO 9660 descriptors, El Torito boot records, filesystem signatures, and SHA-256." />
 
-            <TextBlock Margin="0,0,0,6" FontWeight="SemiBold" Text="Structure &amp; digest summary" />
-            <ListBox x:Name="SummaryList" MinHeight="150" MaxHeight="240" Margin="0,0,0,12"
+            <TextBlock Margin="0,0,0,4" FontWeight="SemiBold" Text="Structure &amp; digest summary" />
+            <ListBox x:Name="SummaryList" MinHeight="110" MaxHeight="200" Margin="0,0,0,10"
                      AutomationProperties.Name="Image structure and SHA-256 summary" />
 
-            <TextBlock Margin="0,0,0,6" FontWeight="SemiBold" Text="Structural warnings" />
-            <ListBox x:Name="WarningsList" MinHeight="90" MaxHeight="180"
+            <TextBlock Margin="0,0,0,4" FontWeight="SemiBold" Text="Structural warnings" />
+            <ListBox x:Name="WarningsList" MinHeight="80" MaxHeight="160"
                      AutomationProperties.Name="Image structural warnings" />
         </StackPanel>
     </ScrollViewer>
