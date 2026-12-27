@@ -103,7 +103,7 @@ function Write-AppxManifest([string]$StageDir, [string]$PkgVersion) {
     <Application Id="ForgerEMS" Executable="ForgerEMS.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="ForgerEMS Internal Experimental"
-        Description="Experimental isolated MSIX feasibility build — not for Store submission"
+        Description="Experimental isolated MSIX feasibility build - not for Store submission"
         BackgroundColor="#181C20"
         Square44x44Logo="Assets\Logo44.png"
         Square150x150Logo="Assets\Logo150.png" />
@@ -293,10 +293,15 @@ try {
     $sysScanOk = $false
     $sysScanDetail = 'Invoke-ForgerEMSSystemScan.ps1 not found'
     if (Test-Path -LiteralPath $sysScanScriptPath) {
-        & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $sysScanScriptPath -OutputDirectory $scanDir *> $null
+        $scanProc = Start-Process -FilePath 'powershell.exe' -ArgumentList @(
+            '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+            '-File', "`"$sysScanScriptPath`"", '-OutputDirectory', "`"$scanDir`""
+        ) -NoNewWindow -PassThru
+        $scanExited = $scanProc.WaitForExit(180000)
+        if (-not $scanExited) { $scanProc.Kill() }
         $scanFiles = @(Get-ChildItem -LiteralPath $scanDir -File -ErrorAction SilentlyContinue)
-        $sysScanOk = ($LASTEXITCODE -eq 0 -and $scanFiles.Count -gt 0)
-        $sysScanDetail = "Safe System Intelligence scan exit=$LASTEXITCODE generated $($scanFiles.Count) output file(s)"
+        $sysScanOk = ($scanExited -and $scanProc.ExitCode -eq 0 -and $scanFiles.Count -gt 0)
+        $sysScanDetail = "Safe System Intelligence scan exit=$($scanProc.ExitCode) generated $($scanFiles.Count) output file(s)"
     }
     Record-Check 'msix-safe-diagnostics' 'Safe System Diagnostics' $sysScanOk $sysScanDetail
 
@@ -357,9 +362,9 @@ finally {
 
 $allPassed = ($null -eq $fatalError) -and (@($results | Where-Object { -not $_.passed }).Count -eq 0) -and ($results.Count -ge 9)
 $verdict = if ($allPassed) {
-    'CONDITIONALLY FEASIBLE (companion/read-only & standard-user toolkit edition) — NOT A DROP-IN REPLACEMENT for standalone elevated EXE installer'
+    'CONDITIONALLY FEASIBLE (companion/read-only and standard-user toolkit edition) -- NOT A DROP-IN REPLACEMENT for standalone elevated EXE installer'
 } else {
-    'BLOCKED — see failed checks below'
+    'BLOCKED -- see failed checks below'
 }
 
 $reportObj = [ordered]@{

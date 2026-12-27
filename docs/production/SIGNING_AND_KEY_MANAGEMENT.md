@@ -1,7 +1,7 @@
 # ForgerEMS Production Signing, Trusted Root & Key-Management Runbook
 
 **Status:** Engineering complete; awaiting owner identity verification, external signing service enrollment, and offline root key ceremony.  
-**Additional spending incurred during engineering:** \$0.  
+**Additional spending incurred during engineering:** $0.  
 **Production private keys generated or held by automation:** **NONE.**
 
 ---
@@ -24,12 +24,12 @@ ForgerEMS v1.4.x separates **platform binary trust**, **signed update metadata**
 
 ### Option A — Azure Artifact Signing (Recommended for FDS Standalone EXEs)
 - **Service:** Microsoft Azure Artifact Signing (formerly Azure Trusted Signing), FIPS 140-2 Level 3 HSM-backed short-lived (~72-hour) certificates with built-in RFC 3161 timestamping (`http://timestamp.acs.microsoft.com`).
-- **Indicative cost:** Basic tier ~\$9.99/month (up to 5,000 signatures/month).
+- **Indicative cost:** Basic tier ~$9.99/month (up to 5,000 signatures/month).
 - **Verified 2026 eligibility constraints:**
   - *Public Trust — Organization:* Requires an eligible legal business entity in supported regions (US, Canada, EU, UK) with **3+ years of verifiable business history** (business registration, tax history, DUNS/domain records).
   - *Public Trust — Individual:* Available to individual developers in the **United States or Canada** using an Azure billing account of type `Individual` matching government-issued ID via Microsoft Entra Verified ID.
 - **Microsoft for Startups / Azure Credits eligibility:**
-  - Microsoft for Startups (restructured from Founders Hub in 2025–2026) offers milestone-based Azure credits (\$200–\$150,000) for privately held for-profit software startups after business verification.
+  - Microsoft for Startups (restructured from Founders Hub in 2025–2026) offers milestone-based Azure credits ($200–$150,000) for privately held for-profit software startups after business verification.
   - **Owner action required:** Verify in FDS's Microsoft Azure / Startup portal whether FDS has active Azure sponsorship credits and whether Azure Artifact Signing Public Trust validation can be billed against the subscription (or whether individual vs organization identity validation applies to Forger Digital Solutions).
 
 ### Option B — Commercial EV/OV Code Signing Certificate in Cloud HSM (Azure Key Vault Premium / DigiCert / SSL.com)
@@ -38,7 +38,7 @@ ForgerEMS v1.4.x separates **platform binary trust**, **signed update metadata**
 - **Integration:** Supported natively by `tools/release/Sign-WindowsArtifacts.ps1 -Provider CertificateStore` and `tools/sign-release-artifact.ps1`.
 
 ### Option C — Microsoft Store Distribution (MSIX)
-- **Verified 2026 fee update:** Microsoft waived onboarding registration fees (\$0 for individual accounts globally since September 2025, and \$0 for company accounts since May 2026; government ID / business verification still required).
+- **Verified 2026 fee update:** Microsoft waived onboarding registration fees ($0 for individual accounts globally since September 2025, and $0 for company accounts since May 2026; government ID / business verification still required).
 - **Signing scope:** Microsoft re-signs certified Store MSIX packages with Microsoft's Store certificate at no certificate cost, **but this does NOT sign standalone GitHub EXEs**.
 - **Technical caveat:** See [`docs/audits/next-generation/distribution.md`](../audits/next-generation/distribution.md) and the disposable Windows MSIX feasibility report for `runFullTrust` elevation and Store policy `10.1` constraints.
 
