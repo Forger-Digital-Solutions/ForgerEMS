@@ -8,7 +8,36 @@ using System.Threading.Tasks;
 
 namespace ForgerEMS.Linux.Platform;
 
-public sealed record DriveScan(IReadOnlyList<LinuxVolume> Volumes, string? Error);
+public sealed record DriveScan(IReadOnlyList<LinuxVolume> Volumes, string? Error)
+{
+    public LinuxVolume? ResolveForWrite(LinuxVolume expected)
+    {
+        if (Error is not null || !expected.IsMounted || string.IsNullOrWhiteSpace(expected.Uuid) ||
+            string.IsNullOrWhiteSpace(expected.DevicePath) || expected.SizeBytes <= 0)
+            return null;
+
+        LinuxVolume? match = null;
+        foreach (var volume in Volumes)
+        {
+            var sameUuid = string.Equals(volume.Uuid, expected.Uuid, StringComparison.OrdinalIgnoreCase);
+            if (volume.MountPoint != expected.MountPoint)
+            {
+                if (sameUuid || volume.DevicePath == expected.DevicePath)
+                    return null;
+                continue;
+            }
+            if (match is not null || !sameUuid || volume.DevicePath != expected.DevicePath ||
+                volume.DiskName != expected.DiskName || volume.Serial != expected.Serial ||
+                volume.Model != expected.Model || volume.Transport != expected.Transport ||
+                volume.SizeBytes != expected.SizeBytes || volume.FileSystem != expected.FileSystem ||
+                volume.Label != expected.Label || volume.IsReadOnly || volume.IsEfiPartition ||
+                VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.GetExecutionBlockReason(volume.ToTarget()) is not null)
+                return null;
+            match = volume;
+        }
+        return match;
+    }
+}
 
 public interface IDriveService
 {

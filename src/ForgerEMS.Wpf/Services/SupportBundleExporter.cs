@@ -41,7 +41,8 @@ public static class SupportBundleExporter
 
             if (File.Exists(zipPath))
             {
-                File.Delete(zipPath);
+                error = "Choose a new ZIP name. Existing files are never overwritten.";
+                return false;
             }
 
             using var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create);
@@ -62,23 +63,8 @@ public static class SupportBundleExporter
                 AddRedactedFileIfExists(zip, name, path);
             }
 
-            var si = Path.Combine(runtime.RuntimeRoot, "reports", "system-intelligence-latest.json");
-            AddRedactedFileIfExists(zip, "reports/system-intelligence-latest.json", si);
-
-            var bench = Path.Combine(runtime.RuntimeRoot, "cache", "usb-benchmarks.json");
-            AddRedactedFileIfExists(zip, "cache/usb-benchmarks.json", bench);
-
-            var driveValidation = Path.Combine(runtime.RuntimeRoot, "cache", "drive-validation-results.json");
-            AddRedactedFileIfExists(zip, "cache/drive-validation-results.json", driveValidation);
-
+            // An attached USB and hardware caches are not trusted support inputs.
             AddDrForgeArtifacts(zip, runtime, drForgeArtifacts);
-
-            if (!string.IsNullOrWhiteSpace(usbRootForManagedJson))
-            {
-                var managed = UsbInternalLayout.ResolveManagedDownloadResultPath(
-                    usbRootForManagedJson.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-                AddRedactedFileIfExists(zip, "usb/ForgerEMS-managed-download-result.json", managed);
-            }
 
             return true;
         }
@@ -101,11 +87,9 @@ public static class SupportBundleExporter
             - App version header
             - Redacted runtime session log and recent runtime logs
             - Redacted shared logs under %LOCALAPPDATA%\ForgerEMS\logs (startup, diagnostics, intelligence)
-            - Latest System Intelligence JSON (paths redacted)
-            - USB benchmark cache JSON (redacted)
-            - Drive validation cache JSON (redacted)
+            - Runtime, OS and architecture, without a hardware inventory
             - Dr. Forge intake report/archive files only when explicitly included from the app
-            - Managed download result JSON from the selected USB root (if present)
+            - No files from the USB, device caches or system inventory
             - Update-check diagnostics and configuration health summaries from the app
 
             Redaction:
@@ -130,7 +114,9 @@ public static class SupportBundleExporter
         sb.AppendLine($"FORGEREMS_RELEASE_CHANNEL: {ForgerEmsEnvironmentConfiguration.ReleaseChannel}");
         sb.AppendLine($"UpdateSource: {ForgerEmsEnvironmentConfiguration.GitHubOwner}/{ForgerEmsEnvironmentConfiguration.GitHubRepo}");
         sb.AppendLine($"TelemetryEnabled(env): {ForgerEmsEnvironmentConfiguration.TelemetryEnabled}");
-        sb.AppendLine($"RuntimeRoot: {DiagnosticRedactor.Redact(runtime.RuntimeRoot, enabled: true)}");
+        sb.AppendLine($"OS: {System.Runtime.InteropServices.RuntimeInformation.OSDescription}");
+        sb.AppendLine($"Runtime: {System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}");
+        sb.AppendLine($"Architecture: {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}");
         AddPlain(zip, "bundle-metadata.txt", sb.ToString());
     }
 
@@ -281,7 +267,16 @@ public static class SupportBundleExporter
         string raw;
         try
         {
-            raw = File.ReadAllText(path);
+            var file = new FileInfo(path);
+            if ((file.Attributes & FileAttributes.ReparsePoint) != 0) return;
+            for (var parent = file.Directory; parent != null; parent = parent.Parent)
+                if ((parent.Attributes & FileAttributes.ReparsePoint) != 0) return;
+            const int limit = 2 * 1024 * 1024;
+            using var stream = file.Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            if (stream.Length > limit) return;
+            var bytes = new byte[(int)stream.Length];
+            stream.ReadExactly(bytes);
+            raw = Utf8NoBom.GetString(bytes);
         }
         catch
         {

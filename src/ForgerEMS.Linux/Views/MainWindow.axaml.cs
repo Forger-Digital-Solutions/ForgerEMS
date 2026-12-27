@@ -151,11 +151,11 @@ public partial class MainWindow : Window, IDialogs
             return;
         }
 
-        // Ctrl+1..6 switch pages; Ctrl+L shows the activity log; F5 rescans drives.
+        // Ctrl+1..9, Ctrl+0, and Ctrl+, switch pages; Ctrl+L shows the activity log; F5 rescans drives.
         if (e.KeyModifiers == KeyModifiers.Control && model.IsReady)
         {
-            var index = e.Key - Key.D1;
-            if (index >= 0 && index < model.Pages.Count)
+            var index = MapPageShortcutIndex(e.Key, model.Pages.Count);
+            if (index >= 0)
             {
                 model.CurrentPage = model.Pages[index];
                 e.Handled = true;
@@ -173,6 +173,29 @@ public partial class MainWindow : Window, IDialogs
         }
     }
 
+    internal static int MapPageShortcutIndex(Key key, int pageCount)
+    {
+        int index;
+        if (key is >= Key.D1 and <= Key.D9)
+        {
+            index = key - Key.D1;
+        }
+        else if (key == Key.D0)
+        {
+            index = 9;
+        }
+        else if (key == Key.OemComma && pageCount > 0)
+        {
+            index = pageCount - 1;
+        }
+        else
+        {
+            return -1;
+        }
+
+        return index >= 0 && index < pageCount ? index : -1;
+    }
+
     public async Task<string?> PickFolderAsync(string title, string? startPath)
     {
         var options = new FolderPickerOpenOptions { Title = title, AllowMultiple = false };
@@ -183,6 +206,25 @@ public partial class MainWindow : Window, IDialogs
 
         var folders = await StorageProvider.OpenFolderPickerAsync(options);
         return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
+    }
+
+    public async Task<string?> PickFileAsync(string title, string? startPath, string[] patterns)
+    {
+        var options = new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            FileTypeFilter = patterns.Length > 0
+                ? new[] { new FilePickerFileType("Supported files") { Patterns = patterns } }
+                : null
+        };
+        if (!string.IsNullOrEmpty(startPath) && System.IO.Directory.Exists(startPath))
+        {
+            options.SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(startPath);
+        }
+
+        var files = await StorageProvider.OpenFilePickerAsync(options);
+        return files.Count == 0 ? null : files[0].TryGetLocalPath();
     }
 
     public async Task CopyTextAsync(string text)

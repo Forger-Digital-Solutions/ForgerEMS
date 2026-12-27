@@ -12,6 +12,7 @@ public interface IDialogs
 {
     Task<string?> PickFolderAsync(string title, string? startPath);
     Task CopyTextAsync(string text);
+    Task<string?> PickFileAsync(string title, string? startPath, string[] patterns) => Task.FromResult<string?>(null);
 }
 
 public enum StatusKind

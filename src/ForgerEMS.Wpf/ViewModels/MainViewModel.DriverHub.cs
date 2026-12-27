@@ -13,6 +13,7 @@ namespace VentoyToolkitSetup.Wpf.ViewModels;
 public sealed partial class MainViewModel
 {
     private readonly List<DriverHubEntryView> _driverHubEntryViews = [];
+    private LiveHardwareSnapshotResult? _liveDriverHubSnapshot;
     private string _driverHubSearchText = string.Empty;
     private string _selectedDriverHubFilter = "All";
     private string _driverHubRecommendationSummaryText = "Add a local device snapshot to personalize recommendations.";
@@ -35,6 +36,8 @@ public sealed partial class MainViewModel
     public RelayCommand<DriverHubEntryView> ExecuteDriverHubPrimaryActionCommand { get; private set; } = null!;
 
     public RelayCommand<string> ApplyDriverHubFilterCommand { get; private set; } = null!;
+
+    public AsyncRelayCommand RefreshDriverHubSnapshotCommand { get; private set; } = null!;
 
     public string DriverHubSearchText
     {
@@ -106,14 +109,44 @@ public sealed partial class MainViewModel
             ExecuteDriverHubPrimaryAction,
             CanExecuteDriverHubPrimaryAction);
         ApplyDriverHubFilterCommand = new RelayCommand<string>(ApplyDriverHubFilter);
+        RefreshDriverHubSnapshotCommand = new AsyncRelayCommand(RefreshDriverHubLiveSnapshotAsync);
 
         RefreshDriverHubRecommendations();
         ApplyDriverHubFilters();
     }
 
+    private async Task RefreshDriverHubLiveSnapshotSafeAsync()
+    {
+        try
+        {
+            await RefreshDriverHubLiveSnapshotAsync().ConfigureAwait(false);
+        }
+        catch
+        {
+            // Live hardware snapshot is strictly best-effort and read-only.
+        }
+    }
+
+    private async Task RefreshDriverHubLiveSnapshotAsync()
+    {
+        var live = await Task.Run(LiveHardwareSnapshotService.CollectReadOnly).ConfigureAwait(false);
+        if (live is null)
+        {
+            return;
+        }
+
+        RunOnUi(() =>
+        {
+            _liveDriverHubSnapshot = live;
+            RefreshDriverHubRecommendations();
+            DriverHubStatusText = $"Live hardware snapshot updated ({live.CollectedAtUtc.ToLocalTime():t}). Official links only; no automatic installs.";
+        });
+    }
+
     private void RefreshDriverHubRecommendations()
     {
-        var profile = TryLoadDriverHubSystemProfile();
+        var live = _liveDriverHubSnapshot;
+        var profile = live?.Profile ?? TryLoadDriverHubSystemProfile();
         var linuxFilterRequested = string.Equals(SelectedDriverHubFilter, "Linux", StringComparison.OrdinalIgnoreCase);
         var recommendations = profile is null && !linuxFilterRequested
             ? Array.Empty<DriverHubRecommendation>()
@@ -152,14 +185,17 @@ public sealed partial class MainViewModel
             }
         }
 
-        DriverHubRecommendationSummaryText = BuildDriverHubRecommendationSummary(profile, recommendations);
-        DriverHubDetectedHardwareText = BuildDriverHubDetectedHardwareText(profile);
+        DriverHubRecommendationSummaryText = BuildDriverHubRecommendationSummary(profile, recommendations, isLiveSnapshot: live is not null);
+        DriverHubDetectedHardwareText = live is not null
+            ? LiveHardwareSnapshotService.FormatDriverHubSummary(live)
+            : BuildDriverHubDetectedHardwareText(profile);
         ApplyDriverHubFilters();
     }
 
     private static string BuildDriverHubRecommendationSummary(
         SystemProfile? profile,
-        IReadOnlyList<DriverHubRecommendation> recommendations)
+        IReadOnlyList<DriverHubRecommendation> recommendations,
+        bool isLiveSnapshot = false)
     {
         if (profile is null)
         {
@@ -171,7 +207,9 @@ public sealed partial class MainViewModel
             return "No exact vendor/GPU match was found. Showing universal official starting points.";
         }
 
-        return "Guidance uses a saved local device snapshot, which may be stale; no driver version comparison is performed.";
+        return isLiveSnapshot
+            ? "Guidance uses this PC's live read-only hardware snapshot; installed versions are shown above and vendor updates stay manual."
+            : "Guidance uses a saved local device snapshot, which may be stale; no driver version comparison is performed.";
     }
 
     private static string BuildDriverHubDetectedHardwareText(SystemProfile? profile)

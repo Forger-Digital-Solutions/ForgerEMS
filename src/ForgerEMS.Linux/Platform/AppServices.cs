@@ -2,6 +2,9 @@ using System;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
+using ForgerEMS.Core.Backup;
+using ForgerEMS.Core.Services.Intelligence;
+using ForgerEMS.Core.Services.StorageIntelligence;
 using ForgerEMS.Core.Toolkit;
 using ForgerEMS.Wpf.Services.Resources;
 
@@ -102,6 +105,11 @@ public sealed class AppServices
         SystemInfo = systemInfo;
         Preferences = new PreferencesStore(paths.PreferencesFile);
         Verification = new VerificationStore(paths.VerificationFile);
+        Telemetry = new LinuxStorageTelemetryProvider(runner);
+        TelemetryHistory = new StorageTelemetryHistoryStore(paths.TelemetryHistoryFile);
+        BenchmarkHistory = new BenchmarkHistoryStore(paths.BenchmarkHistoryFile);
+        DownloadCache = new ToolkitDownloadCache(paths.DownloadCacheDirectory);
+        BackupCenter = new ToolkitBackupCenter(paths.BackupsDirectory);
 
         try
         {
@@ -131,6 +139,11 @@ public sealed class AppServices
     public SystemInfoReader SystemInfo { get; }
     public PreferencesStore Preferences { get; }
     public VerificationStore Verification { get; }
+    public LinuxStorageTelemetryProvider Telemetry { get; }
+    public StorageTelemetryHistoryStore TelemetryHistory { get; }
+    public BenchmarkHistoryStore BenchmarkHistory { get; }
+    public ToolkitDownloadCache DownloadCache { get; }
+    public ToolkitBackupCenter BackupCenter { get; }
     public ToolkitManifest? Manifest { get; }
     public ManagedToolkitDownloader? Downloader { get; }
     public string? CatalogError { get; }

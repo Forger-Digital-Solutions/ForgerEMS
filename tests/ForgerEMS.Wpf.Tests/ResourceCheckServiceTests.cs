@@ -64,7 +64,11 @@ public sealed class ResourceCheckServiceTests : IDisposable
         """;
 
     private ResourceCheckService Build(
-        Func<HttpRequestMessage, Task<HttpResponseMessage>> respond)
+        Func<HttpRequestMessage, Task<HttpResponseMessage>> respond) =>
+        Build((req, _) => respond(req));
+
+    private ResourceCheckService Build(
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond)
     {
         var catalog = ResourceCatalog.Parse(PolicyJson);
         var transport = new OfficialMetadataClient(new HttpClient(new Handler(respond)));
@@ -74,12 +78,15 @@ public sealed class ResourceCheckServiceTests : IDisposable
             new ResourceMetadataCache(_cacheDir));
     }
 
-    private sealed class Handler(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond)
+    private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond)
         : HttpMessageHandler
     {
+        public Handler(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond)
+            : this((req, _) => respond(req)) { }
+
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken) =>
-            respond(request);
+            respond(request, cancellationToken);
     }
 
     private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK)
@@ -133,22 +140,32 @@ public sealed class ResourceCheckServiceTests : IDisposable
     public async Task CancelledCaller_DoesNotPoisonSecondCaller()
     {
         var calls = 0;
-        var svc = Build(async _ =>
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var svc = Build(async (_, ct) =>
         {
-            Interlocked.Increment(ref calls);
-            await Task.Delay(80);
+            var attempt = Interlocked.Increment(ref calls);
+            if (attempt == 1)
+            {
+                started.TrySetResult();
+                await release.Task.WaitAsync(ct);
+            }
             return Json(ReleaseJson());
         });
 
         using var cts = new CancellationTokenSource();
         var cancelled = svc.CheckAsync(
             new ResourceCheckRequest { ResourceIds = new[] { "ventoy" } }, cts.Token);
-        cts.CancelAfter(10);
 
-        // The cancelled caller throws; a second caller still resolves cleanly.
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // The cancelled caller throws; a second caller still resolves cleanly once the lock releases.
         var second = svc.CheckAsync(new ResourceCheckRequest { ResourceIds = new[] { "ventoy" } });
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled);
-        var ok = await second;
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.WaitAsync(TimeSpan.FromSeconds(5)));
+
+        release.TrySetResult();
+        var ok = await second.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.True(ok.Single().IsDownloadEligible);
     }
 

@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ForgerEMS.Linux.ViewModels"
+             x:Class="ForgerEMS.Linux.Views.BackupRecoveryView"
+             x:DataType="vm:BackupRecoveryPage">
+  <StackPanel Spacing="16">
+
+    <Border Classes="panel">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h2" Text="Toolkit backup &amp; migration" />
+        <TextBlock Classes="muted" Text="Source toolkit folder" />
+        <SelectableTextBlock Text="{Binding SourceFolderText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Classes="muted" Text="{Binding ZstdAvailabilityText}" />
+        <CheckBox Content="Include verified ForgerEMS-owned files (private user files are never copied)"
+                  IsChecked="{Binding IncludeOwnedFiles}" />
+        <CheckBox Content="Create compressed archive (zstd when installed, ZIP fallback)"
+                  IsChecked="{Binding UseZstdCompression}" />
+        <WrapPanel>
+          <Button Margin="0,0,8,8" Classes="primary" Content="Create verified backup" Command="{Binding CreateBackupCommand}" />
+          <Button Margin="0,0,8,8" Content="Migrate to another USB/folder…" Command="{Binding MigrateCommand}" />
+        </WrapPanel>
+        <TextBlock Classes="secondary" Text="{Binding StatusMessage}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="callout">
+      <TextBlock Classes="secondary"
+                 Text="Scope: ForgerEMS Backup &amp; Recovery backs up toolkit profiles, ownership ledgers, and verified ForgerEMS-owned files only. Raw-sector disk restoration and partition editing remain disabled until separate safety gates pass." />
+    </Border>
+
+    <Border Classes="panel">
+      <StackPanel Spacing="10">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+            <Button Content="Verify integrity" Command="{Binding VerifyBackupCommand}" />
+            <Button Classes="primary" Content="Restore to folder…" Command="{Binding RestoreBackupCommand}" />
+          </StackPanel>
+          <TextBlock Classes="h2" Text="Backup history" VerticalAlignment="Center" />
+        </DockPanel>
+        <Grid ColumnDefinitions="210,130,130,*,80" Margin="8,0">
+          <TextBlock Classes="muted" Text="Backup ID" />
+          <TextBlock Classes="muted" Grid.Column="1" Text="Created UTC" />
+          <TextBlock Classes="muted" Grid.Column="2" Text="Profile" />
+          <TextBlock Classes="muted" Grid.Column="3" Text="Contents" />
+          <TextBlock Classes="muted" Grid.Column="4" Text="Archive" />
+        </Grid>
+        <ListBox ItemsSource="{Binding Backups}" SelectedItem="{Binding SelectedBackup, Mode=TwoWay}" MaxHeight="260"
+                 AutomationProperties.Name="Toolkit backup history">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:BackupRow">
+              <Grid ColumnDefinitions="210,130,130,*,80">
+                <TextBlock Classes="mono" Text="{Binding BackupId}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Classes="mono" Text="{Binding CreatedText}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Classes="muted" Text="{Binding ProfileId}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Text="{Binding SummaryText}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="4" Classes="muted" Text="{Binding Compression}" VerticalAlignment="Center" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </StackPanel>
+    </Border>
+
+  </StackPanel>
+</UserControl>

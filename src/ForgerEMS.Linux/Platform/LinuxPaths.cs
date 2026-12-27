@@ -26,8 +26,12 @@ public sealed class LinuxPaths
 
     public string PreferencesFile => Path.Combine(ConfigDirectory, "preferences.json");
     public string VerificationFile => Path.Combine(DataDirectory, "verification.json");
+    public string TelemetryHistoryFile => Path.Combine(DataDirectory, "storage-telemetry-history.json");
+    public string BenchmarkHistoryFile => Path.Combine(DataDirectory, "benchmark-history.json");
+    public string BackupsDirectory => Path.Combine(DataDirectory, "backups");
     public string LogFile => Path.Combine(StateDirectory, "forgerems.log");
     public string MetadataCacheDirectory => Path.Combine(CacheDirectory, "resources");
+    public string DownloadCacheDirectory => Path.Combine(CacheDirectory, "downloads");
 
     /// <summary>The XDG specification says relative values must be ignored.</summary>
     private static string Resolve(string? configured, string home, string fallback) =>

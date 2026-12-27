@@ -568,6 +568,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CustomizeUsbBuilderCategoryCommand = new RelayCommand<UsbBuilderProfileOption>(OpenCategoryBuilderFor, option => option is not null && !IsBusy);
         RetryFailedManagedDownloadsCommand = new AsyncRelayCommand(RunRetryFailedManagedDownloadsAsync, CanRetryFailedManagedDownloads);
         RenameUsbCommand = new AsyncRelayCommand(RunRenameUsbAsync, CanRunTargetedActions);
+        FullRebuildCommand = new AsyncRelayCommand(OpenFullRebuildAsync, CanOpenFullRebuild);
         InstallOrUpdateVentoyCommand = new AsyncRelayCommand(RunInstallOrUpdateVentoyAsync, CanRunTargetedActions);
         RefreshVentoyStatusCommand = new AsyncRelayCommand(RefreshVentoyStatusAsync, () => !IsBusy);
         RunSystemScanCommand = new AsyncRelayCommand(RunSystemScanAsync, CanRunBackendOnlyActions);
@@ -922,6 +923,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public RelayCommand ShowAboutCommand { get; }
 
     public RelayCommand OpenSupportDevelopmentCommand { get; }
+
+    public Visibility SupportDevelopmentVisibility =>
+        BetaSupportInfo.HasConfiguredSupportDevelopmentUrl ? Visibility.Visible : Visibility.Collapsed;
 
     public RelayCommand ShowFaqCommand { get; }
 
@@ -2296,8 +2300,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public string SupportEmailDoNotSecretsText => BetaSupportInfo.DoNotEmailSecretsWarning;
 
-    public string AppUpdateSettingsVersionSummary =>
-        $"Installed version: ForgerEMS v{AppReleaseInfo.Version} ({AppReleaseInfo.DisplayVersion})";
+    public string AppUpdateSettingsVersionSummary
+    {
+        get
+        {
+            var baseLabel = $"ForgerEMS v{AppReleaseInfo.Version}";
+            return string.Equals(AppReleaseInfo.DisplayVersion, baseLabel, StringComparison.OrdinalIgnoreCase)
+                ? $"Installed version: {baseLabel}"
+                : $"Installed version: {baseLabel} ({AppReleaseInfo.DisplayVersion})";
+        }
+    }
 
     public string AppUpdateSettingsSourceLine =>
         "Update source: GitHub Releases on Forger-Digital-Solutions/ForgerEMS. Latest release is chosen by highest semantic version tag, then assets are inspected.";
@@ -3143,6 +3155,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             await Task.Yield();
+            _ = RefreshDriverHubLiveSnapshotSafeAsync();
             await HydrateFromCachedReportsEarlyAsync().ConfigureAwait(true);
             await RefreshAllAsync().ConfigureAwait(true);
             await ConsumeElevatedScanStartupRequestAsync().ConfigureAwait(true);
@@ -3664,6 +3677,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        await RunSetupScriptAsync(selectedUsbTarget);
+    }
+
+    private async Task RunSetupScriptAsync(UsbTargetInfo selectedUsbTarget)
+    {
         var arguments = new System.Collections.Generic.List<string>
         {
             "-UsbRoot",
@@ -7975,7 +7993,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void ApplyPortPowerSnapshot(PortPowerSnapshot snapshot)
     {
         _lastPortPowerSnapshot = snapshot;
-        PortPowerSummaryText = PortPowerTelemetryFormatter.FormatSummary(snapshot);
+        var summaryRaw = PortPowerTelemetryFormatter.FormatSummary(snapshot);
+        var elevatedNote = ExtractStaleElevatedNotice(snapshot.MissingTelemetryReason);
+        PortPowerSummaryText = StripSentence(summaryRaw, elevatedNote);
         PortPowerBatteryPercentDisplay = PortPowerTelemetryFormatter.FormatBatteryPercent(snapshot);
         PortPowerBatteryStatusDisplay = snapshot.BatteryStatus;
         PortPowerSourceDisplay = PortPowerTelemetryFormatter.FormatPowerSource(snapshot.PowerSourceKind);
@@ -7985,10 +8005,61 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         PortPowerVoltageCurrentDisplay = PortPowerTelemetryFormatter.FormatVoltageCurrent(snapshot);
         PortPowerTelemetryConfidenceDisplay = PortPowerTelemetryFormatter.FormatConfidence(snapshot.TelemetryConfidence);
         PortPowerEvidenceSummaryDisplay = snapshot.EvidenceSummary;
-        PortPowerMissingTelemetryReasonDisplay = snapshot.MissingTelemetryReason;
-        PortPowerWarningsDisplay = PortPowerTelemetryFormatter.FormatWarnings(snapshot);
+
+        // Avoid repeating the exact same missing/stale elevated scan note across summary, reason, and warnings.
+        var cleanReason = StripSentence(snapshot.MissingTelemetryReason, elevatedNote);
+        PortPowerMissingTelemetryReasonDisplay = string.IsNullOrWhiteSpace(cleanReason)
+            ? string.Empty
+            : (string.Equals(cleanReason, PortPowerSummaryText, StringComparison.OrdinalIgnoreCase) ||
+               PortPowerSummaryText.Contains(cleanReason, StringComparison.OrdinalIgnoreCase)
+                ? string.Empty
+                : cleanReason);
+
+        var dedupedWarnings = snapshot.Warnings
+            .Where(w => !string.IsNullOrWhiteSpace(w))
+            .Where(w => string.IsNullOrWhiteSpace(elevatedNote) || !w.Contains("Elevated Scan", StringComparison.OrdinalIgnoreCase))
+            .Where(w => string.IsNullOrWhiteSpace(cleanReason) || !string.Equals(w.Trim(), cleanReason.Trim(), StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        PortPowerWarningsDisplay = string.Join(Environment.NewLine, dedupedWarnings);
         PortPowerLastUpdatedDisplay = PortPowerTelemetryFormatter.FormatLastUpdated(snapshot.CollectedAtUtc);
         ApplyPortIntelligenceSummary();
+    }
+
+    private static string ExtractStaleElevatedNotice(string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return string.Empty;
+        }
+
+        const string marker = "Run Elevated Scan to refresh deeper port and charging telemetry.";
+        var idx = reason.IndexOf("Elevated Scan telemetry is stale/expired", StringComparison.OrdinalIgnoreCase);
+        if (idx < 0)
+        {
+            return string.Empty;
+        }
+
+        var endIdx = reason.IndexOf(marker, idx, StringComparison.OrdinalIgnoreCase);
+        return endIdx >= idx
+            ? reason[idx..(endIdx + marker.Length)]
+            : reason[idx..];
+    }
+
+    private static string StripSentence(string? source, string sentenceToRemove)
+    {
+        if (string.IsNullOrWhiteSpace(source) || string.IsNullOrWhiteSpace(sentenceToRemove))
+        {
+            return source ?? string.Empty;
+        }
+
+        var cleaned = source.Replace(sentenceToRemove, string.Empty, StringComparison.OrdinalIgnoreCase).Trim();
+        while (cleaned.Contains("  ", StringComparison.Ordinal))
+        {
+            cleaned = cleaned.Replace("  ", " ", StringComparison.Ordinal);
+        }
+
+        return cleaned.Trim();
     }
 
     private void RefreshUsbIntelligenceFromDisk()
@@ -9790,7 +9861,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private async Task RefreshVentoyStatusAsync()
     {
         var requestId = ++_ventoyStatusRequestId;
-        var status = await _ventoyIntegrationService.GetStatusAsync(_backendContext, SelectedUsbTarget);
+        var target = SelectedUsbTarget;
+        if (target is not null)
+        {
+            VentoyDetailText = $"Inspecting {target.RootPath} ({target.LabelDisplay}) for Ventoy bootloader and partition markers…";
+            SetVentoyStatus("Checking Ventoy status…", RunningBackground, RunningBorder, RunningForeground);
+        }
+
+        var status = await _ventoyIntegrationService.GetStatusAsync(_backendContext, target);
         if (requestId != _ventoyStatusRequestId)
         {
             return;
@@ -9879,7 +9957,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             // Unreadable is as good as gone.
         }
 
-        var reason = UsbTargetSafety.GetChangedDriveReason(target, label, totalBytes, volumeSerial);
+        var reason = UsbTargetSafety.GetChangedDriveReason(target, label, totalBytes, volumeSerial)
+                     ?? UsbTargetSafety.GetDuplicateVolumeIdentityReason(target, UsbTargets);
         if (reason is null)
         {
             return true;
@@ -11658,10 +11737,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             // best effort
         }
 
-        OnPropertyChanged(nameof(LastUpdateCheckDisplayText));
-        OnPropertyChanged(nameof(AppUpdateSettingsIgnoredSummary));
-        OnPropertyChanged(nameof(AppUpdateSettingsIgnoredVisibility));
-        ClearIgnoredAppUpdateVersionCommand?.RaiseCanExecuteChanged();
+        RunOnUi(() =>
+        {
+            OnPropertyChanged(nameof(LastUpdateCheckDisplayText));
+            OnPropertyChanged(nameof(AppUpdateSettingsIgnoredSummary));
+            OnPropertyChanged(nameof(AppUpdateSettingsIgnoredVisibility));
+            ClearIgnoredAppUpdateVersionCommand?.RaiseCanExecuteChanged();
+        });
     }
 
     private void LoadUsbBuilderProfileSettings()
@@ -12310,12 +12392,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            _appUpdateSettings.LastCheckedUtc = DateTimeOffset.UtcNow;
-            SaveUpdateSettings();
-
             _updateCheckInProgress = false;
             _updateCheckCancellation?.Dispose();
             _updateCheckCancellation = null;
+            _appUpdateSettings.LastCheckedUtc = DateTimeOffset.UtcNow;
+            SaveUpdateSettings();
+
             var applyResult = result;
             RunOnUi(() => ApplyUpdateCheckResultToUi(applyResult, manual));
             RunOnUi(() =>
@@ -12969,6 +13051,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var dlg = new SaveFileDialog
             {
                 Filter = "ZIP archive (*.zip)|*.zip",
+                OverwritePrompt = false, // Exporter refuses existing files.
                 FileName = $"ForgerEMS-support-bundle-{DateTime.UtcNow:yyyyMMdd-HHmmss}.zip"
             };
 
@@ -13707,6 +13790,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CustomizeUsbBuilderCategoryCommand.RaiseCanExecuteChanged();
         RetryFailedManagedDownloadsCommand.RaiseCanExecuteChanged();
         RenameUsbCommand.RaiseCanExecuteChanged();
+        FullRebuildCommand.RaiseCanExecuteChanged();
         InstallOrUpdateVentoyCommand.RaiseCanExecuteChanged();
         RefreshVentoyStatusCommand.RaiseCanExecuteChanged();
         RunSystemScanCommand.RaiseCanExecuteChanged();

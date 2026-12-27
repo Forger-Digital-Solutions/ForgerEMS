@@ -1,0 +1,1373 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-27T01:00:39Z",
+    "component": {
+      "type": "application",
+      "name": "ForgerEMS",
+      "version": "1.4.0-phase-iii-integration",
+      "supplier": {
+        "name": "Forger Digital Solutions"
+      },
+      "licenses": [
+        {
+          "license": {
+            "name": "Proprietary - Forger Digital Solutions"
+          }
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "application",
+      "bom-ref": "external:diskspd@2.3",
+      "name": "DiskSpd",
+      "version": "2.3",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/microsoft/diskspd"
+        }
+      ],
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "evaluated-optional-adapter"
+        },
+        {
+          "name": "forgerems:bundled",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "external:fio@3.39",
+      "name": "fio",
+      "version": "3.39",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "GPL-2.0-only"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/axboe/fio"
+        }
+      ],
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64,linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "optional-json-import"
+        },
+        {
+          "name": "forgerems:bundled",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "external:qemu@9.x/8.x",
+      "name": "QEMU",
+      "version": "9.x/8.x",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "GPL-2.0-only"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.qemu.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "ci-and-experimental-boot-lab-only"
+        },
+        {
+          "name": "forgerems:bundled",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "external:smartmontools@7.5",
+      "name": "smartmontools",
+      "version": "7.5",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "GPL-2.0-or-later"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/smartmontools/smartmontools"
+        }
+      ],
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64,linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "optional-external-cli"
+        },
+        {
+          "name": "forgerems:bundled",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "external:zstd@1.6.0",
+      "name": "zstd",
+      "version": "1.6.0",
+      "scope": "optional",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause OR GPL-2.0-only"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/facebook/zstd"
+        }
+      ],
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64,linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "optional-external-cli"
+        },
+        {
+          "name": "forgerems:bundled",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia@11.3.24",
+      "name": "Avalonia",
+      "version": "11.3.24",
+      "purl": "pkg:nuget/Avalonia@11.3.24",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.Angle.Windows.Natives@2.1.25547.20250602",
+      "name": "Avalonia.Angle.Windows.Natives",
+      "version": "2.1.25547.20250602",
+      "purl": "pkg:nuget/Avalonia.Angle.Windows.Natives@2.1.25547.20250602",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.BuildServices@11.3.2",
+      "name": "Avalonia.BuildServices",
+      "version": "11.3.2",
+      "purl": "pkg:nuget/Avalonia.BuildServices@11.3.2",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.Desktop@11.3.24",
+      "name": "Avalonia.Desktop",
+      "version": "11.3.24",
+      "purl": "pkg:nuget/Avalonia.Desktop@11.3.24",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.Fonts.Inter@11.3.24",
+      "name": "Avalonia.Fonts.Inter",
+      "version": "11.3.24",
+      "purl": "pkg:nuget/Avalonia.Fonts.Inter@11.3.24",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.FreeDesktop@11.3.24",
+      "name": "Avalonia.FreeDesktop",
+      "version": "11.3.24",
+      "purl": "pkg:nuget/Avalonia.FreeDesktop@11.3.24",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.Native@11.3.24",
+      "name": "Avalonia.Native",
+      "version": "11.3.24",
+      "purl": "pkg:nuget/Avalonia.Native@11.3.24",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.Remote.Protocol@11.3.24",
+      "name": "Avalonia.Remote.Protocol",
+      "version": "11.3.24",
+      "purl": "pkg:nuget/Avalonia.Remote.Protocol@11.3.24",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.Skia@11.3.24",
+      "name": "Avalonia.Skia",
+      "version": "11.3.24",
+      "purl": "pkg:nuget/Avalonia.Skia@11.3.24",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.Themes.Fluent@11.3.24",
+      "name": "Avalonia.Themes.Fluent",
+      "version": "11.3.24",
+      "purl": "pkg:nuget/Avalonia.Themes.Fluent@11.3.24",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.Win32@11.3.24",
+      "name": "Avalonia.Win32",
+      "version": "11.3.24",
+      "purl": "pkg:nuget/Avalonia.Win32@11.3.24",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.X11@11.3.24",
+      "name": "Avalonia.X11",
+      "version": "11.3.24",
+      "purl": "pkg:nuget/Avalonia.X11@11.3.24",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/BlackSharp.Core@1.0.7",
+      "name": "BlackSharp.Core",
+      "version": "1.0.7",
+      "purl": "pkg:nuget/BlackSharp.Core@1.0.7",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/coverlet.collector@6.0.4",
+      "name": "coverlet.collector",
+      "version": "6.0.4",
+      "purl": "pkg:nuget/coverlet.collector@6.0.4",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/DiskInfoToolkit@1.1.2",
+      "name": "DiskInfoToolkit",
+      "version": "1.1.2",
+      "purl": "pkg:nuget/DiskInfoToolkit@1.1.2",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/HarfBuzzSharp@8.3.1.1",
+      "name": "HarfBuzzSharp",
+      "version": "8.3.1.1",
+      "purl": "pkg:nuget/HarfBuzzSharp@8.3.1.1",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/HarfBuzzSharp.NativeAssets.Linux@8.3.1.1",
+      "name": "HarfBuzzSharp.NativeAssets.Linux",
+      "version": "8.3.1.1",
+      "purl": "pkg:nuget/HarfBuzzSharp.NativeAssets.Linux@8.3.1.1",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/HarfBuzzSharp.NativeAssets.macOS@8.3.1.1",
+      "name": "HarfBuzzSharp.NativeAssets.macOS",
+      "version": "8.3.1.1",
+      "purl": "pkg:nuget/HarfBuzzSharp.NativeAssets.macOS@8.3.1.1",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/HarfBuzzSharp.NativeAssets.WebAssembly@8.3.1.1",
+      "name": "HarfBuzzSharp.NativeAssets.WebAssembly",
+      "version": "8.3.1.1",
+      "purl": "pkg:nuget/HarfBuzzSharp.NativeAssets.WebAssembly@8.3.1.1",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/HarfBuzzSharp.NativeAssets.Win32@8.3.1.1",
+      "name": "HarfBuzzSharp.NativeAssets.Win32",
+      "version": "8.3.1.1",
+      "purl": "pkg:nuget/HarfBuzzSharp.NativeAssets.Win32@8.3.1.1",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/HidSharp@2.6.4",
+      "name": "HidSharp",
+      "version": "2.6.4",
+      "purl": "pkg:nuget/HidSharp@2.6.4",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/LibreHardwareMonitorLib@0.9.6",
+      "name": "LibreHardwareMonitorLib",
+      "version": "0.9.6",
+      "purl": "pkg:nuget/LibreHardwareMonitorLib@0.9.6",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/MicroCom.Runtime@0.11.0",
+      "name": "MicroCom.Runtime",
+      "version": "0.11.0",
+      "purl": "pkg:nuget/MicroCom.Runtime@0.11.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.CodeCoverage@17.14.1",
+      "name": "Microsoft.CodeCoverage",
+      "version": "17.14.1",
+      "purl": "pkg:nuget/Microsoft.CodeCoverage@17.14.1",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64,linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.NET.Test.Sdk@17.14.1",
+      "name": "Microsoft.NET.Test.Sdk",
+      "version": "17.14.1",
+      "purl": "pkg:nuget/Microsoft.NET.Test.Sdk@17.14.1",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64,linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.TestPlatform.ObjectModel@17.14.1",
+      "name": "Microsoft.TestPlatform.ObjectModel",
+      "version": "17.14.1",
+      "purl": "pkg:nuget/Microsoft.TestPlatform.ObjectModel@17.14.1",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64,linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.TestPlatform.TestHost@17.14.1",
+      "name": "Microsoft.TestPlatform.TestHost",
+      "version": "17.14.1",
+      "purl": "pkg:nuget/Microsoft.TestPlatform.TestHost@17.14.1",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64,linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Mono.Posix.NETStandard@1.0.0",
+      "name": "Mono.Posix.NETStandard",
+      "version": "1.0.0",
+      "purl": "pkg:nuget/Mono.Posix.NETStandard@1.0.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Newtonsoft.Json@13.0.3",
+      "name": "Newtonsoft.Json",
+      "version": "13.0.3",
+      "purl": "pkg:nuget/Newtonsoft.Json@13.0.3",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64,linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/RAMSPDToolkit-NDD@1.4.2",
+      "name": "RAMSPDToolkit-NDD",
+      "version": "1.4.2",
+      "purl": "pkg:nuget/RAMSPDToolkit-NDD@1.4.2",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.android-arm.runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.android-arm.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.android-arm.runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.android-arm64.runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.android-arm64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.android-arm64.runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.android-x64.runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.android-x64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.android-x64.runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.android-x86.runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.android-x86.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.android-x86.runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.linux-arm.runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.linux-arm.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.linux-arm.runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.linux-arm64.runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.linux-arm64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.linux-arm64.runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.linux-bionic-arm64.runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.linux-bionic-arm64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.linux-bionic-arm64.runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.linux-bionic-x64.runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.linux-bionic-x64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.linux-bionic-x64.runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.linux-musl-arm.runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.linux-musl-arm.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.linux-musl-arm.runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.linux-musl-arm64.runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.linux-musl-arm64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.linux-musl-arm64.runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.linux-musl-x64.runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.linux-musl-x64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.linux-musl-x64.runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.linux-x64.runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.linux-x64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.linux-x64.runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.maccatalyst-arm64.runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.maccatalyst-arm64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.maccatalyst-arm64.runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.maccatalyst-x64.runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.maccatalyst-x64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.maccatalyst-x64.runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.osx-arm64.runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.osx-arm64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.osx-arm64.runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/runtime.osx-x64.runtime.native.System.IO.Ports@10.0.12",
+      "name": "runtime.osx-x64.runtime.native.System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/runtime.osx-x64.runtime.native.System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/SkiaSharp@2.88.9",
+      "name": "SkiaSharp",
+      "version": "2.88.9",
+      "purl": "pkg:nuget/SkiaSharp@2.88.9",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/SkiaSharp.NativeAssets.Linux@2.88.9",
+      "name": "SkiaSharp.NativeAssets.Linux",
+      "version": "2.88.9",
+      "purl": "pkg:nuget/SkiaSharp.NativeAssets.Linux@2.88.9",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/SkiaSharp.NativeAssets.macOS@2.88.9",
+      "name": "SkiaSharp.NativeAssets.macOS",
+      "version": "2.88.9",
+      "purl": "pkg:nuget/SkiaSharp.NativeAssets.macOS@2.88.9",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/SkiaSharp.NativeAssets.WebAssembly@2.88.9",
+      "name": "SkiaSharp.NativeAssets.WebAssembly",
+      "version": "2.88.9",
+      "purl": "pkg:nuget/SkiaSharp.NativeAssets.WebAssembly@2.88.9",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/SkiaSharp.NativeAssets.Win32@2.88.9",
+      "name": "SkiaSharp.NativeAssets.Win32",
+      "version": "2.88.9",
+      "purl": "pkg:nuget/SkiaSharp.NativeAssets.Win32@2.88.9",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/System.CodeDom@10.0.12",
+      "name": "System.CodeDom",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/System.CodeDom@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/System.IO.FileSystem.AccessControl@5.0.0",
+      "name": "System.IO.FileSystem.AccessControl",
+      "version": "5.0.0",
+      "purl": "pkg:nuget/System.IO.FileSystem.AccessControl@5.0.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/System.IO.Ports@10.0.12",
+      "name": "System.IO.Ports",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/System.IO.Ports@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/System.Management@10.0.12",
+      "name": "System.Management",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/System.Management@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/System.Threading.AccessControl@10.0.12",
+      "name": "System.Threading.AccessControl",
+      "version": "10.0.12",
+      "purl": "pkg:nuget/System.Threading.AccessControl@10.0.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Tmds.DBus.Protocol@0.21.3",
+      "name": "Tmds.DBus.Protocol",
+      "version": "0.21.3",
+      "purl": "pkg:nuget/Tmds.DBus.Protocol@0.21.3",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/xunit@2.9.3",
+      "name": "xunit",
+      "version": "2.9.3",
+      "purl": "pkg:nuget/xunit@2.9.3",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64,linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/xunit.abstractions@2.0.3",
+      "name": "xunit.abstractions",
+      "version": "2.0.3",
+      "purl": "pkg:nuget/xunit.abstractions@2.0.3",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64,linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/xunit.analyzers@1.18.0",
+      "name": "xunit.analyzers",
+      "version": "1.18.0",
+      "purl": "pkg:nuget/xunit.analyzers@1.18.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64,linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/xunit.assert@2.9.3",
+      "name": "xunit.assert",
+      "version": "2.9.3",
+      "purl": "pkg:nuget/xunit.assert@2.9.3",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64,linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/xunit.core@2.9.3",
+      "name": "xunit.core",
+      "version": "2.9.3",
+      "purl": "pkg:nuget/xunit.core@2.9.3",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64,linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/xunit.extensibility.core@2.9.3",
+      "name": "xunit.extensibility.core",
+      "version": "2.9.3",
+      "purl": "pkg:nuget/xunit.extensibility.core@2.9.3",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64,linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/xunit.extensibility.execution@2.9.3",
+      "name": "xunit.extensibility.execution",
+      "version": "2.9.3",
+      "purl": "pkg:nuget/xunit.extensibility.execution@2.9.3",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64,linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/xunit.runner.visualstudio@3.1.4",
+      "name": "xunit.runner.visualstudio",
+      "version": "3.1.4",
+      "purl": "pkg:nuget/xunit.runner.visualstudio@3.1.4",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "forgerems:platforms",
+          "value": "win-x64,linux-x64"
+        },
+        {
+          "name": "forgerems:integration",
+          "value": "bundled-nuget"
+        }
+      ]
+    }
+  ]
+}

@@ -421,11 +421,46 @@ public sealed class UsbIntelligenceService : IUsbIntelligenceService
         return list;
     }
 
+    private static HashSet<int> QueryStorageUsbDiskNumbers()
+    {
+        var usbDisks = new HashSet<int>();
+        if (!OperatingSystem.IsWindows())
+        {
+            return usbDisks;
+        }
+
+        try
+        {
+            var scope = new ManagementScope(@"\\.\ROOT\Microsoft\Windows\Storage");
+            scope.Connect();
+            // BusType = 7 is USB in MSFT_Disk (covers both legacy USBSTOR and modern UASP SCSI\DISK USB 3.x drives).
+            using var searcher = new ManagementObjectSearcher(scope, new ObjectQuery("SELECT Number, BusType FROM MSFT_Disk WHERE BusType = 7"));
+            foreach (ManagementObject o in searcher.Get())
+            {
+                using (o)
+                {
+                    var number = TryReadInt(o, "Number");
+                    if (number.HasValue)
+                    {
+                        usbDisks.Add(number.Value);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            IntelligenceLogWriter.Append("usb-intelligence.log", $"MSFT_Disk USB query fell back to Win32_DiskDrive: {ex.Message}");
+        }
+
+        return usbDisks;
+    }
+
     private static List<UsbDeviceInfo> EnumerateUsbMassStorage()
     {
         var list = new List<UsbDeviceInfo>();
         try
         {
+            var storageUsbDiskNumbers = QueryStorageUsbDiskNumbers();
             using var searcher = new ManagementObjectSearcher(
                 "SELECT DeviceID,Index,Model,PNPDeviceID,InterfaceType,MediaType FROM Win32_DiskDrive");
             foreach (ManagementObject o in searcher.Get())
@@ -436,7 +471,10 @@ public sealed class UsbIntelligenceService : IUsbIntelligenceService
                     var devId = $"{o["DeviceID"]}";
                     var iface = $"{o["InterfaceType"]}";
                     var model = $"{o["Model"]}";
-                    if (!iface.Equals("USB", StringComparison.OrdinalIgnoreCase) &&
+                    var diskNumber = TryReadInt(o, "Index");
+                    var isStorageBusUsb = diskNumber.HasValue && storageUsbDiskNumbers.Contains(diskNumber.Value);
+                    if (!isStorageBusUsb &&
+                        !iface.Equals("USB", StringComparison.OrdinalIgnoreCase) &&
                         pnp.IndexOf("USBSTOR", StringComparison.OrdinalIgnoreCase) < 0)
                     {
                         continue;
@@ -450,7 +488,7 @@ public sealed class UsbIntelligenceService : IUsbIntelligenceService
                         InferredSpeed = speed,
                         PnpDeviceId = pnp,
                         WmiDeviceId = devId,
-                        DiskNumber = TryReadInt(o, "Index")
+                        DiskNumber = diskNumber
                     });
                 }
             }
@@ -467,8 +505,18 @@ public sealed class UsbIntelligenceService : IUsbIntelligenceService
     {
         try
         {
+            var storagePartitionMap = QueryStorageDataDriveLetters();
             foreach (var device in devices)
             {
+                if (device.DiskNumber.HasValue &&
+                    storagePartitionMap.TryGetValue(device.DiskNumber.Value, out var storageVolume) &&
+                    !string.IsNullOrWhiteSpace(storageVolume.DriveLetter))
+                {
+                    device.DriveLetter = storageVolume.DriveLetter;
+                    device.PartitionNumber = storageVolume.PartitionNumber;
+                    continue;
+                }
+
                 if (string.IsNullOrWhiteSpace(device.WmiDeviceId))
                 {
                     continue;
@@ -486,6 +534,76 @@ public sealed class UsbIntelligenceService : IUsbIntelligenceService
         {
             IntelligenceLogWriter.Append("usb-intelligence.log", $"Drive letter mapping failed: {ex.Message}");
         }
+    }
+
+    private static Dictionary<int, (string DriveLetter, int? PartitionNumber)> QueryStorageDataDriveLetters()
+    {
+        var map = new Dictionary<int, (string DriveLetter, int? PartitionNumber, long SizeBytes, bool IsEfi)>();
+        if (!OperatingSystem.IsWindows())
+        {
+            return new Dictionary<int, (string DriveLetter, int? PartitionNumber)>();
+        }
+
+        try
+        {
+            var scope = new ManagementScope(@"\\.\ROOT\Microsoft\Windows\Storage");
+            scope.Connect();
+            using var searcher = new ManagementObjectSearcher(
+                scope,
+                new ObjectQuery("SELECT DiskNumber, PartitionNumber, DriveLetter, Size, MbrType, GptType FROM MSFT_Partition"));
+            foreach (ManagementObject o in searcher.Get())
+            {
+                using (o)
+                {
+                    var diskNumber = TryReadInt(o, "DiskNumber");
+                    if (!diskNumber.HasValue)
+                    {
+                        continue;
+                    }
+
+                    var rawLetter = o["DriveLetter"];
+                    char letterChar = rawLetter switch
+                    {
+                        char c => c,
+                        ushort u => (char)u,
+                        string s when s.Length > 0 => s[0],
+                        _ => '\0'
+                    };
+                    if (!char.IsAsciiLetter(letterChar))
+                    {
+                        continue;
+                    }
+
+                    var driveLetter = $"{char.ToUpperInvariant(letterChar)}:";
+                    var partNum = TryReadInt(o, "PartitionNumber");
+                    long sizeBytes = 0;
+                    if (o["Size"] is not null)
+                    {
+                        long.TryParse(Convert.ToString(o["Size"], CultureInfo.InvariantCulture), NumberStyles.Integer, CultureInfo.InvariantCulture, out sizeBytes);
+                    }
+
+                    var mbrType = TryReadInt(o, "MbrType");
+                    var gptType = $"{o["GptType"]}".Trim('{', '}');
+                    var isEfi = mbrType == 239 ||
+                                gptType.Equals("c12a7328-f81f-11d2-ba4b-00a0c93ec93b", StringComparison.OrdinalIgnoreCase) ||
+                                (sizeBytes > 0 && sizeBytes < 1024L * 1024L * 1024L);
+
+                    // Prefer non-EFI large data partitions over small VTOYEFI boot partitions on the same disk.
+                    if (!map.TryGetValue(diskNumber.Value, out var existing) ||
+                        (existing.IsEfi && !isEfi) ||
+                        (existing.IsEfi == isEfi && sizeBytes > existing.SizeBytes))
+                    {
+                        map[diskNumber.Value] = (driveLetter, partNum, sizeBytes, isEfi);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            IntelligenceLogWriter.Append("usb-intelligence.log", $"MSFT_Partition letter map fell back to WMI associations: {ex.Message}");
+        }
+
+        return map.ToDictionary(kvp => kvp.Key, kvp => (kvp.Value.DriveLetter, kvp.Value.PartitionNumber));
     }
 
     private static void AnnotateVolumeIdentity(List<UsbDeviceInfo> devices)
@@ -834,9 +952,11 @@ public sealed class UsbIntelligenceService : IUsbIntelligenceService
     {
         try
         {
-            var path = diskDeviceId.Replace("'", "''");
+            // WMI object paths require backslashes (e.g. \\.\PHYSICALDRIVE3) to be escaped.
+            var path = diskDeviceId.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("'", "''", StringComparison.Ordinal);
             using var disk = new ManagementObject($"Win32_DiskDrive.DeviceID='{path}'");
             disk.Get();
+            (string? DriveLetter, int? PartitionNumber, long SizeBytes, bool IsEfi)? best = null;
             foreach (ManagementObject partition in disk.GetRelated("Win32_DiskPartition"))
             {
                 using (partition)
@@ -847,13 +967,34 @@ public sealed class UsbIntelligenceService : IUsbIntelligenceService
                         using (logical)
                         {
                             var id = $"{logical["DeviceID"]}";
-                            if (!string.IsNullOrWhiteSpace(id))
+                            if (string.IsNullOrWhiteSpace(id))
                             {
-                                return (id, partitionNumber);
+                                continue;
+                            }
+
+                            long sizeBytes = 0;
+                            if (logical["Size"] is not null)
+                            {
+                                long.TryParse(Convert.ToString(logical["Size"], CultureInfo.InvariantCulture), NumberStyles.Integer, CultureInfo.InvariantCulture, out sizeBytes);
+                            }
+
+                            var label = $"{logical["VolumeName"]}";
+                            var isEfi = label.Contains("VTOYEFI", StringComparison.OrdinalIgnoreCase) ||
+                                        (sizeBytes > 0 && sizeBytes < 1024L * 1024L * 1024L);
+                            if (best is null ||
+                                (best.Value.IsEfi && !isEfi) ||
+                                (best.Value.IsEfi == isEfi && sizeBytes > best.Value.SizeBytes))
+                            {
+                                best = (id, partitionNumber, sizeBytes, isEfi);
                             }
                         }
                     }
                 }
+            }
+
+            if (best is not null)
+            {
+                return (best.Value.DriveLetter, best.Value.PartitionNumber);
             }
         }
         catch

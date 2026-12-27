@@ -2,10 +2,13 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Management;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using ForgerEMS.Wpf.Services.Resources;
@@ -74,27 +77,37 @@ public sealed class VentoyIntegrationService : IVentoyIntegrationService
         UsbTargetInfo? target,
         CancellationToken cancellationToken = default)
     {
-        var package = await ResolvePackageAsync(backendContext, cancellationToken).ConfigureAwait(false);
-        var packageText = package is null
-            ? "Official Ventoy package could not be resolved from the resource policy (offline or metadata unavailable)."
-            : $"{package.DisplayName} | expected SHA-256 bound from official metadata | Source: {package.Url} ({package.SourceLabel})";
-
         if (target is null)
         {
+            var packageOnly = await ResolvePackageAsync(backendContext, cancellationToken).ConfigureAwait(false);
+            var packageOnlyText = packageOnly is null
+                ? "Official Ventoy package could not be resolved from the resource policy (offline or metadata unavailable)."
+                : $"{packageOnly.DisplayName} | expected SHA-256 bound from official metadata | Source: {packageOnly.Url} ({packageOnly.SourceLabel})";
+
             return new VentoyStatusInfo
             {
-                PackageAvailable = package is not null,
+                PackageAvailable = packageOnly is not null,
                 HasTarget = false,
                 StatusText = "Select a USB target",
                 DetailText = "Choose a USB target to inspect whether Ventoy already appears to be installed on that device.",
-                PackageText = packageText,
-                PackageVersion = package?.Package.Version ?? string.Empty,
-                OfficialDownloadUrl = package?.Url ?? string.Empty,
-                ManualNotePath = package?.ManualNotePath ?? string.Empty
+                PackageText = packageOnlyText,
+                PackageVersion = packageOnly?.Package.Version ?? string.Empty,
+                OfficialDownloadUrl = packageOnly?.Url ?? string.Empty,
+                ManualNotePath = packageOnly?.ManualNotePath ?? string.Empty
             };
         }
 
-        var detection = await DetectVentoyAsync(target, backendContext, cancellationToken).ConfigureAwait(false);
+        // Run local USB inspection and remote package metadata resolution concurrently so
+        // slow/offline network requests never stall local Ventoy detection.
+        var packageTask = ResolvePackageAsync(backendContext, cancellationToken);
+        var detectionTask = DetectVentoyAsync(target, backendContext, cancellationToken);
+        await Task.WhenAll(packageTask, detectionTask).ConfigureAwait(false);
+
+        var package = packageTask.Result;
+        var detection = detectionTask.Result;
+        var packageText = package is null
+            ? "Official Ventoy package could not be resolved from the resource policy (offline or metadata unavailable)."
+            : $"{package.DisplayName} | expected SHA-256 bound from official metadata | Source: {package.Url} ({package.SourceLabel})";
 
         return new VentoyStatusInfo
         {
@@ -338,6 +351,18 @@ public sealed class VentoyIntegrationService : IVentoyIntegrationService
         BackendContext backendContext,
         CancellationToken cancellationToken)
     {
+        if (OperatingSystem.IsWindows() &&
+            _powerShellRunnerService is PowerShellRunnerService &&
+            App.CompatibilityEnvironment is not { IsWine: true })
+        {
+            var nativeResult = await Task.Run(() => TryDetectVentoyNative(target), cancellationToken)
+                .ConfigureAwait(false);
+            if (nativeResult is not null)
+            {
+                return nativeResult;
+            }
+        }
+
         var rootLiteral = ToSingleQuotedPowerShellLiteral(target.RootPath);
         var request = new PowerShellRunRequest
         {
@@ -448,6 +473,141 @@ public sealed class VentoyIntegrationService : IVentoyIntegrationService
         catch
         {
             return VentoyDetectionResult.Missing("Ventoy detection could not confirm whether the selected USB already has Ventoy.");
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static VentoyDetectionResult? TryDetectVentoyNative(UsbTargetInfo target)
+    {
+        try
+        {
+            var root = target.RootPath;
+            if (string.IsNullOrWhiteSpace(root))
+            {
+                return null;
+            }
+
+            var hasVentoyFolder =
+                Directory.Exists(Path.Combine(root, "ventoy")) ||
+                Directory.Exists(Path.Combine(root, "EFI", "ventoy")) ||
+                Directory.Exists(Path.Combine(root, "EFI", "BOOT"));
+
+            var version = "Unknown";
+            foreach (var candidate in new[]
+            {
+                Path.Combine(root, "ventoy", "version"),
+                Path.Combine(root, "ventoy", "version.txt"),
+                Path.Combine(root, "EFI", "ventoy", "version"),
+                Path.Combine(root, "EFI", "ventoy", "version.txt")
+            })
+            {
+                if (!File.Exists(candidate))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    var content = File.ReadAllText(candidate);
+                    var match = Regex.Match(content, @"\d+\.\d+\.\d+");
+                    if (match.Success)
+                    {
+                        version = match.Value;
+                        break;
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            var labels = new List<string>();
+            var hasVentoyEfiPartition = target.HasVentoyCompanionEfiPartition;
+            var driveLetter = (Path.GetPathRoot(root) ?? root).Trim().TrimEnd('\\', ':');
+            if (driveLetter.Length == 1 && char.IsAsciiLetter(driveLetter[0]))
+            {
+                var scope = new ManagementScope(@"\\.\ROOT\Microsoft\Windows\Storage");
+                scope.Connect();
+                int? diskNumber = null;
+                using (var pSearch = new ManagementObjectSearcher(
+                    scope,
+                    new ObjectQuery($"SELECT DiskNumber FROM MSFT_Partition WHERE DriveLetter='{char.ToUpperInvariant(driveLetter[0])}'")))
+                {
+                    foreach (ManagementObject part in pSearch.Get())
+                    {
+                        using (part)
+                        {
+                            if (part["DiskNumber"] is not null &&
+                                int.TryParse(Convert.ToString(part["DiskNumber"], CultureInfo.InvariantCulture), NumberStyles.Integer, CultureInfo.InvariantCulture, out var num))
+                            {
+                                diskNumber = num;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (diskNumber.HasValue)
+                {
+                    using var diskParts = new ManagementObjectSearcher(
+                        scope,
+                        new ObjectQuery($"SELECT MbrType, GptType, AccessPaths FROM MSFT_Partition WHERE DiskNumber={diskNumber.Value}"));
+                    foreach (ManagementObject part in diskParts.Get())
+                    {
+                        using (part)
+                        {
+                            if (part["MbrType"] is not null &&
+                                int.TryParse(Convert.ToString(part["MbrType"], CultureInfo.InvariantCulture), NumberStyles.Integer, CultureInfo.InvariantCulture, out var mbr) &&
+                                mbr == 239)
+                            {
+                                hasVentoyEfiPartition = true;
+                            }
+
+                            try
+                            {
+                                foreach (ManagementObject vol in part.GetRelated("MSFT_Volume"))
+                                {
+                                    using (vol)
+                                    {
+                                        var lbl = $"{vol["FileSystemLabel"]}".Trim();
+                                        if (!string.IsNullOrWhiteSpace(lbl))
+                                        {
+                                            labels.Add(lbl);
+                                        }
+                                    }
+                                }
+                            }
+                            catch
+                            {
+                            }
+                        }
+                    }
+                }
+            }
+
+            var distinctLabels = labels.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            var hasVentoyLabel = distinctLabels.Any(l =>
+                l.Equals("Ventoy", StringComparison.OrdinalIgnoreCase) ||
+                l.Equals("VTOYEFI", StringComparison.OrdinalIgnoreCase));
+            var isInstalled = hasVentoyFolder || hasVentoyLabel || hasVentoyEfiPartition;
+            var detail = isInstalled
+                ? (distinctLabels.Length > 0
+                    ? "Detected Ventoy markers on disk labels: " + string.Join(", ", distinctLabels) + "."
+                    : hasVentoyFolder
+                        ? "Detected Ventoy-related folder structure on the selected volume."
+                        : "Detected Ventoy EFI companion partition on the selected USB.")
+                : "No Ventoy partition labels or known folder markers were detected on the selected USB.";
+
+            return new VentoyDetectionResult
+            {
+                IsInstalled = isInstalled,
+                InstalledVersion = version,
+                DetailText = detail
+            };
+        }
+        catch
+        {
+            return null;
         }
     }
 

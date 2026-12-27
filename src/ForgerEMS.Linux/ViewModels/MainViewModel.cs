@@ -28,7 +28,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             new OverviewPage(App),
             new DrivesPage(App),
+            new StorageIntelligencePage(App),
+            new BenchmarkCenterPage(App),
+            new CapacityValidatorPage(App),
             new ToolkitPage(App),
+            new BackupRecoveryPage(App),
+            new ImageInspectorPage(App),
             new DriverHubPage(App),
             new SystemPage(App),
             new SettingsPage(App)

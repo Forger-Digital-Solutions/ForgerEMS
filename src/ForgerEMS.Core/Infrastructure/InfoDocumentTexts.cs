@@ -47,9 +47,15 @@ public static class InfoDocumentTexts
 
     public static string BuildAbout(string appVersion, string displayVersion, string frontendVersion, string backendVersion)
     {
+        var baseVersion = $"ForgerEMS v{appVersion}";
+        var versionHeading = string.IsNullOrWhiteSpace(displayVersion) ||
+                             string.Equals(displayVersion.Trim(), baseVersion, StringComparison.OrdinalIgnoreCase)
+            ? baseVersion
+            : $"v{appVersion} — {displayVersion}";
+
         return $"""
             ForgerEMS — Forger Engineering Maintenance Suite
-            v{appVersion} — {displayVersion}
+            {versionHeading}
 
             Built by Forger Digital Solutions.
             {BetaSupportInfo.CopyrightNotice}

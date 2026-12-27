@@ -20,11 +20,27 @@ public static class UsbTargetSafety
             return WindowsOsDriveBlockedExplanation;
         }
 
+        if (target.BusType.Trim().ToUpperInvariant() is "NVME" or "SATA" or "ATA" or "RAID" or "SAS" or "ISCSI" or "SPACES" or "VIRTUAL" or "FILE BACKED VIRTUAL" ||
+            target.RootPath.StartsWith(@"\\", StringComparison.Ordinal) ||
+            target.DriveType.Equals("Network", StringComparison.OrdinalIgnoreCase))
+            return "Internal, virtual and network storage cannot be used as a USB target.";
+
+        // Compare Windows volume roots. A directory-backed validator has no drive-letter mapping.
+        if (target.RootPath.Length >= 2 && target.RootPath[1] == ':' &&
+            (target.RootPath.TrimEnd('\\', '/').Length == 2 || target.DriveLetter.TrimEnd(':').Length == 1))
+        {
+            var root = char.ToUpperInvariant(target.RootPath[0]);
+            if (!char.IsAsciiLetter(root) ||
+                (!string.IsNullOrWhiteSpace(target.DriveLetter) &&
+                 !target.DriveLetter.Trim().TrimEnd(':').Equals(root.ToString(), StringComparison.OrdinalIgnoreCase)))
+                return "Inconsistent USB drive letter. Refresh the device list.";
+        }
+
         var hasVentoyEfiLabel = target.Label.Contains("VTOYEFI", StringComparison.OrdinalIgnoreCase);
         var isTooSmall = target.TotalBytes > 0 && target.TotalBytes < UsbTargetInfo.MinimumTargetBytes;
-        var bootOrSystemFlagBlocks = (target.IsSystemDrive || target.IsBootDrive) &&
-                                     !target.IsLargeDataPartition &&
-                                     !target.IsPreferredUsbTarget;
+        // Storage-provider boot/system flags are authoritative. A bootable USB is not
+        // necessarily the disk currently booting Windows (see UsbDetectionService).
+        var bootOrSystemFlagBlocks = target.IsSystemDrive || target.IsBootDrive;
 
         if (hasVentoyEfiLabel || target.IsEfiSystemPartition || target.IsUndersizedPartition || isTooSmall)
         {
@@ -138,14 +154,46 @@ public static class UsbTargetSafety
 
         var expectedSerial = NormalizeSerial(target.VolumeSerialNumber);
         var actualSerial = NormalizeSerial(currentVolumeSerial);
-        var serialMatches = expectedSerial.Length == 0 ||
-                            actualSerial.Length == 0 ||
+        var serialMatches = expectedSerial.Length > 0 &&
                             string.Equals(expectedSerial, actualSerial, StringComparison.OrdinalIgnoreCase);
 
         return sameLabelAndSize && serialMatches
             ? null
             : $"The drive at {target.RootPath} is not the one that was listed, or it has been removed. " +
               "Refresh the USB targets and select the drive again.";
+    }
+
+    /// <summary>
+    /// Refuses operations when multiple mounted volumes report the same normalized volume serial/UUID
+    /// or when the target has no verifiable volume identifier.
+    /// </summary>
+    public static string? GetDuplicateVolumeIdentityReason(
+        UsbTargetInfo target,
+        System.Collections.Generic.IEnumerable<UsbTargetInfo> targets)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(targets);
+
+        var expectedSerial = NormalizeSerial(target.VolumeSerialNumber);
+        if (expectedSerial.Length == 0)
+        {
+            return $"The drive at {target.RootPath} has no verifiable volume identifier. Refresh USB targets and select a verified drive.";
+        }
+
+        foreach (var other in targets)
+        {
+            if (other is null || string.Equals(other.RootPath, target.RootPath, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (string.Equals(NormalizeSerial(other.VolumeSerialNumber), expectedSerial, StringComparison.OrdinalIgnoreCase))
+            {
+                return "Multiple volumes have this identifier. Disconnect the duplicate and refresh USB targets.";
+            }
+        }
+
+        return null;
     }
 
     private static string NormalizeSerial(string? serial) =>

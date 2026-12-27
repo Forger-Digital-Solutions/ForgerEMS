@@ -47,6 +47,12 @@ jobs:
       - name: Test
         run: dotnet test ForgerEMS.Linux.sln -c Release --no-build
 
+      - name: Experimental image inspector (500-case fuzz), virtual boot lab, and metadata signing unit tests
+        run: |
+          python3 -m unittest discover -s tools -p "test_inspect_image.py" -v
+          python3 -m unittest discover -s tools -p "test_virtual_boot_lab.py" -v
+          python3 -m unittest discover -s tools/release -p "test_sign_metadata.py" -v
+
       - name: Drive features on virtual disks, honest and fake-capacity
         run: tools/ci/test-virtual-usb.sh
 

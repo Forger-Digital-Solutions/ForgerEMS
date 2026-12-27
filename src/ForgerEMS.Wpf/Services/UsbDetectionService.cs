@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Management;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading;
@@ -34,6 +35,18 @@ public sealed class UsbDetectionService : IUsbDetectionService
 
     public async Task<UsbDetectionResult> GetUsbTargetsAsync(CancellationToken cancellationToken = default)
     {
+        if (OperatingSystem.IsWindows() &&
+            _powerShellRunnerService is PowerShellRunnerService &&
+            App.CompatibilityEnvironment is not { IsWine: true })
+        {
+            var nativeResult = await Task.Run(() => TryEnumerateViaNativeWmi(cancellationToken), cancellationToken)
+                .ConfigureAwait(false);
+            if (nativeResult is not null)
+            {
+                return nativeResult;
+            }
+        }
+
         try
         {
             var request = new PowerShellRunRequest
@@ -42,38 +55,6 @@ public sealed class UsbDetectionService : IUsbDetectionService
                 WorkingDirectory = AppContext.BaseDirectory,
                 InlineCommand = """
                     $ErrorActionPreference = 'Stop'
-                    function Escape-WmiValue {
-                        param([string]$Value)
-
-                        if ([string]::IsNullOrWhiteSpace($Value)) {
-                            return ''
-                        }
-
-                        return $Value.Replace('\', '\\').Replace("'", "''")
-                    }
-
-                    function Get-AssociatedPartitions {
-                        param([string]$LogicalDiskDeviceId)
-
-                        if ([string]::IsNullOrWhiteSpace($LogicalDiskDeviceId)) {
-                            return @()
-                        }
-
-                        $escapedDeviceId = Escape-WmiValue -Value $LogicalDiskDeviceId
-                        return @(Get-CimInstance -Query "ASSOCIATORS OF {Win32_LogicalDisk.DeviceID='$escapedDeviceId'} WHERE AssocClass=Win32_LogicalDiskToPartition" -ErrorAction SilentlyContinue)
-                    }
-
-                    function Get-AssociatedDiskDrives {
-                        param([string]$PartitionDeviceId)
-
-                        if ([string]::IsNullOrWhiteSpace($PartitionDeviceId)) {
-                            return @()
-                        }
-
-                        $escapedPartitionId = Escape-WmiValue -Value $PartitionDeviceId
-                        return @(Get-CimInstance -Query "ASSOCIATORS OF {Win32_DiskPartition.DeviceID='$escapedPartitionId'} WHERE AssocClass=Win32_DiskDriveToDiskPartition" -ErrorAction SilentlyContinue)
-                    }
-
                     function Get-LogicalDiskByLetter {
                         param(
                             [object[]]$LogicalDisks,
@@ -141,7 +122,7 @@ public sealed class UsbDetectionService : IUsbDetectionService
                         $normalizedFileSystem = if ([string]::IsNullOrWhiteSpace($FileSystem)) { '' } else { $FileSystem.ToUpperInvariant() }
                         $isUndersized = $SizeBytes -gt 0 -and $SizeBytes -lt 1GB
                         $hasVentoyEfiLabel = $normalizedLabel.Contains('VTOYEFI')
-                        $matchesEfiType = $normalizedType -match 'EFI SYSTEM PARTITION|\bEFI\b|\bESP\b|C12A7328-F81F-11D2-BA4B-00A0C93EC93B'
+                        $matchesEfiType = ($null -ne $Partition -and $Partition.MbrType -eq 239) -or ($normalizedType -match 'EFI SYSTEM PARTITION|\bEFI\b|\bESP\b|C12A7328-F81F-11D2-BA4B-00A0C93EC93B')
                         $isFatLike = $normalizedFileSystem -match '^FAT'
                         $isEfiSystemPartition = $hasVentoyEfiLabel -or $matchesEfiType -or ($isUndersized -and $isFatLike)
 
@@ -157,15 +138,34 @@ public sealed class UsbDetectionService : IUsbDetectionService
                     $items = New-Object System.Collections.Generic.List[object]
                     $diagnostics = New-Object System.Collections.Generic.List[string]
                     $logicalDisks = @(Get-CimInstance Win32_LogicalDisk -ErrorAction SilentlyContinue | Where-Object { $_.DeviceID -and $_.DriveType -in 2, 3 })
-                    $systemDriveLetter = ''
+                    $systemDriveLetter = ([string]$env:SystemDrive).TrimEnd(':')
 
-                    try {
-                        $systemDrive = [string](Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).SystemDrive
-                        if (-not [string]::IsNullOrWhiteSpace($systemDrive)) {
-                            $systemDriveLetter = $systemDrive.TrimEnd(':')
+                    # Batch-fetch disk/partition metadata ONCE up front so cloud/virtual mounts (Google DriveFS, etc.)
+                    # are skipped cleanly in memory without per-drive WMI/Storage round-trips.
+                    $diskByNumber = @{}
+                    foreach ($d in @(Get-Disk -ErrorAction SilentlyContinue)) {
+                        $diskByNumber[[int]$d.Number] = $d
+                    }
+
+                    $diskDriveByIndex = @{}
+                    foreach ($dd in @(Get-CimInstance Win32_DiskDrive -ErrorAction SilentlyContinue)) {
+                        if ($null -ne $dd.Index) {
+                            $diskDriveByIndex[[int]$dd.Index] = $dd
                         }
                     }
-                    catch {
+
+                    $partitionByLetter = @{}
+                    $partitionsByDisk = @{}
+                    foreach ($p in @(Get-Partition -ErrorAction SilentlyContinue)) {
+                        $dn = [int]$p.DiskNumber
+                        if (-not $partitionsByDisk.ContainsKey($dn)) {
+                            $partitionsByDisk[$dn] = New-Object System.Collections.Generic.List[object]
+                        }
+                        $partitionsByDisk[$dn].Add($p)
+                        $pl = ([string]$p.DriveLetter).Trim()
+                        if ($pl.Length -eq 1 -and [char]::IsLetter($pl[0])) {
+                            $partitionByLetter[$pl.ToUpperInvariant()] = $p
+                        }
                     }
 
                     foreach ($logicalDisk in $logicalDisks) {
@@ -179,6 +179,7 @@ public sealed class UsbDetectionService : IUsbDetectionService
                         $partitionType = ''
                         $isSystemDrive = ($driveLetter -ieq $systemDriveLetter)
                         $isBootDrive = $false
+                        $verifiedStorage = $false
                         $isSelectable = $true
                         $warning = ''
                         $isRemovableMedia = ($logicalDisk.DriveType -eq 2)
@@ -193,94 +194,83 @@ public sealed class UsbDetectionService : IUsbDetectionService
                         $partitionSizeBytes = if ($logicalDisk.Size) { [int64]$logicalDisk.Size } else { 0 }
                         $classificationDetails = ''
 
-                        try {
-                            $partitions = @(Get-AssociatedPartitions -LogicalDiskDeviceId $logicalDisk.DeviceID)
-                            $diskDrive = $null
-                            $wmiPartitionBoot = $false
+                        $partition = $partitionByLetter[$driveLetter.ToUpperInvariant()]
+                        $disk = if ($partition -and $diskByNumber.ContainsKey([int]$partition.DiskNumber)) { $diskByNumber[[int]$partition.DiskNumber] } else { $null }
+                        $diskDrive = if ($partition -and $diskDriveByIndex.ContainsKey([int]$partition.DiskNumber)) { $diskDriveByIndex[[int]$partition.DiskNumber] } else { $null }
 
-                            foreach ($partition in $partitions) {
-                                if (-not $wmiPartitionBoot -and ([bool]$partition.BootPartition -or [bool]$partition.Bootable)) {
-                                    $wmiPartitionBoot = $true
-                                }
-
-                                $associatedDiskDrive = @(Get-AssociatedDiskDrives -PartitionDeviceId ([string]$partition.DeviceID) | Select-Object -First 1)
-                                if ($associatedDiskDrive.Count -gt 0 -and $null -eq $diskDrive) {
-                                    $diskDrive = $associatedDiskDrive[0]
-                                }
+                        if ($diskDrive) {
+                            $deviceBrand = [string]$diskDrive.Manufacturer
+                            $deviceModel = [string]$diskDrive.Model
+                            $pnpDeviceId = [string]$diskDrive.PNPDeviceID
+                            if (-not [string]::IsNullOrWhiteSpace([string]$diskDrive.SerialNumber)) {
+                                $deviceSerialNumber = ([string]$diskDrive.SerialNumber).Trim()
                             }
 
-                            if ($diskDrive) {
-                                $deviceBrand = [string]$diskDrive.Manufacturer
-                                $deviceModel = [string]$diskDrive.Model
-                                $pnpDeviceId = [string]$diskDrive.PNPDeviceID
-                                if (-not [string]::IsNullOrWhiteSpace([string]$diskDrive.SerialNumber)) {
-                                    $deviceSerialNumber = ([string]$diskDrive.SerialNumber).Trim()
-                                }
-
-                                $interfaceType = [string]$diskDrive.InterfaceType
-                                if (-not [string]::IsNullOrWhiteSpace($interfaceType)) {
-                                    $busType = $interfaceType.Trim()
-                                }
-
-                                if ([string]::IsNullOrWhiteSpace($deviceModel) -and $diskDrive.Caption) {
-                                    $deviceModel = [string]$diskDrive.Caption
-                                }
+                            $interfaceType = [string]$diskDrive.InterfaceType
+                            if (-not [string]::IsNullOrWhiteSpace($interfaceType)) {
+                                $busType = $interfaceType.Trim()
                             }
 
-                            try {
-                                $partition = Get-Partition -DriveLetter $driveLetter -ErrorAction Stop | Select-Object -First 1
-                                $disk = $partition | Get-Disk -ErrorAction Stop | Select-Object -First 1
-                                if ($partition.Size) {
-                                    $partitionSizeBytes = [int64]$partition.Size
-                                }
-
-                                $isSystemDrive = $isSystemDrive -or [bool]$partition.IsSystem
-                                $isBootDrive = $isBootDrive -or [bool]$partition.IsBoot -or $wmiPartitionBoot
-
-                                $partitionAssessment = Test-UsbPartitionClassification -Partition $partition -VolumeLabel $volumeLabel -FileSystem $fileSystem -SizeBytes $partitionSizeBytes
-                                $partitionType = [string]$partitionAssessment.PartitionType
-                                $isUndersizedPartition = [bool]$partitionAssessment.IsUndersized
-                                $isEfiSystemPartition = [bool]$partitionAssessment.IsEfiSystemPartition
-
-                                if ($disk) {
-                                    if (-not [string]::IsNullOrWhiteSpace([string]$disk.BusType) -and [string]$disk.BusType -ne 'Unknown') {
-                                        $busType = [string]$disk.BusType
-                                    }
-
-                                    if (-not [string]::IsNullOrWhiteSpace([string]$disk.FriendlyName) -and [string]::IsNullOrWhiteSpace($deviceModel)) {
-                                        $deviceModel = [string]$disk.FriendlyName
-                                    }
-
-                                    if (-not [string]::IsNullOrWhiteSpace([string]$disk.SerialNumber)) {
-                                        $deviceSerialNumber = ([string]$disk.SerialNumber).Trim()
-                                    }
-
-                                    $diskPartitions = @(Get-Partition -DiskNumber $disk.Number -ErrorAction SilentlyContinue)
-                                    foreach ($diskPartition in $diskPartitions) {
-                                        $diskPartitionSizeBytes = if ($diskPartition.Size) { [int64]$diskPartition.Size } else { 0 }
-                                        $diskPartitionLetter = [string]$diskPartition.DriveLetter
-                                        $diskPartitionLogicalDisk = Get-LogicalDiskByLetter -LogicalDisks $logicalDisks -DriveLetter $diskPartitionLetter
-                                        $diskPartitionLabel = if ($diskPartitionLogicalDisk) { [string]$diskPartitionLogicalDisk.VolumeName } else { '' }
-                                        $diskPartitionFileSystem = if ($diskPartitionLogicalDisk) { [string]$diskPartitionLogicalDisk.FileSystem } else { '' }
-                                        $diskPartitionAssessment = Test-UsbPartitionClassification -Partition $diskPartition -VolumeLabel $diskPartitionLabel -FileSystem $diskPartitionFileSystem -SizeBytes $diskPartitionSizeBytes
-
-                                        if ([bool]$diskPartitionAssessment.IsEfiSystemPartition) {
-                                            $hasVentoyCompanionEfiPartition = $true
-                                        }
-                                        elseif ($diskPartitionSizeBytes -ge 10GB) {
-                                            $diskHasLargeDataPartition = $true
-                                        }
-                                    }
-                                }
-                            }
-                            catch {
-                                $partitionAssessment = Test-UsbPartitionClassification -Partition $null -VolumeLabel $volumeLabel -FileSystem $fileSystem -SizeBytes $partitionSizeBytes
-                                $partitionType = [string]$partitionAssessment.PartitionType
-                                $isUndersizedPartition = [bool]$partitionAssessment.IsUndersized
-                                $isEfiSystemPartition = [bool]$partitionAssessment.IsEfiSystemPartition
+                            if ([string]::IsNullOrWhiteSpace($deviceModel) -and $diskDrive.Caption) {
+                                $deviceModel = [string]$diskDrive.Caption
                             }
                         }
-                        catch {
+
+                        if ($null -ne $partition -and $null -ne $disk) {
+                            $verifiedStorage = $disk.BusType -eq 'USB' -and
+                                !$disk.IsSystem -and !$disk.IsBoot -and !$disk.IsOffline -and !$disk.IsReadOnly -and
+                                !$partition.IsSystem -and !$partition.IsBoot -and !$partition.IsReadOnly -and
+                                $partition.Type -notin 'Recovery','System','Reserved' -and $partition.MbrType -notin 39,239 -and
+                                ([string]$partition.GptType).Trim('{}') -notin 'de94bba4-06d1-4d40-a16a-bfd50179d6ac','c12a7328-f81f-11d2-ba4b-00a0c93ec93b' -and
+                                ![string]::IsNullOrWhiteSpace($volumeSerialNumber) -and
+                                ![string]::IsNullOrWhiteSpace(([string]$disk.UniqueId).Trim())
+                            if ($partition.Size) {
+                                $partitionSizeBytes = [int64]$partition.Size
+                            }
+
+                            $isSystemDrive = $isSystemDrive -or [bool]$partition.IsSystem -or [bool]$disk.IsSystem
+                            $isBootDrive = [bool]$partition.IsBoot -or [bool]$disk.IsBoot
+
+                            $partitionAssessment = Test-UsbPartitionClassification -Partition $partition -VolumeLabel $volumeLabel -FileSystem $fileSystem -SizeBytes $partitionSizeBytes
+                            $partitionType = [string]$partitionAssessment.PartitionType
+                            $isUndersizedPartition = [bool]$partitionAssessment.IsUndersized
+                            $isEfiSystemPartition = [bool]$partitionAssessment.IsEfiSystemPartition
+
+                            if (-not [string]::IsNullOrWhiteSpace([string]$disk.BusType) -and [string]$disk.BusType -ne 'Unknown') {
+                                $busType = [string]$disk.BusType
+                            }
+
+                            if (-not [string]::IsNullOrWhiteSpace([string]$disk.FriendlyName) -and [string]::IsNullOrWhiteSpace($deviceModel)) {
+                                $deviceModel = [string]$disk.FriendlyName
+                            }
+
+                            if (-not [string]::IsNullOrWhiteSpace([string]$disk.SerialNumber)) {
+                                $deviceSerialNumber = ([string]$disk.SerialNumber).Trim()
+                            }
+
+                            $diskPartitions = if ($partitionsByDisk.ContainsKey([int]$disk.Number)) { $partitionsByDisk[[int]$disk.Number] } else { @() }
+                            foreach ($diskPartition in $diskPartitions) {
+                                $diskPartitionSizeBytes = if ($diskPartition.Size) { [int64]$diskPartition.Size } else { 0 }
+                                $diskPartitionLetter = [string]$diskPartition.DriveLetter
+                                $diskPartitionLogicalDisk = Get-LogicalDiskByLetter -LogicalDisks $logicalDisks -DriveLetter $diskPartitionLetter
+                                $diskPartitionLabel = if ($diskPartitionLogicalDisk) { [string]$diskPartitionLogicalDisk.VolumeName } else { '' }
+                                $diskPartitionFileSystem = if ($diskPartitionLogicalDisk) { [string]$diskPartitionLogicalDisk.FileSystem } else { '' }
+                                $diskPartitionAssessment = Test-UsbPartitionClassification -Partition $diskPartition -VolumeLabel $diskPartitionLabel -FileSystem $diskPartitionFileSystem -SizeBytes $diskPartitionSizeBytes
+
+                                if ([bool]$diskPartitionAssessment.IsEfiSystemPartition) {
+                                    $hasVentoyCompanionEfiPartition = $true
+                                }
+                                elseif ($diskPartitionSizeBytes -ge 10GB) {
+                                    $diskHasLargeDataPartition = $true
+                                }
+                            }
+                        }
+                        else {
+                            $verifiedStorage = $false
+                            $partitionAssessment = Test-UsbPartitionClassification -Partition $null -VolumeLabel $volumeLabel -FileSystem $fileSystem -SizeBytes $partitionSizeBytes
+                            $partitionType = [string]$partitionAssessment.PartitionType
+                            $isUndersizedPartition = [bool]$partitionAssessment.IsUndersized
+                            $isEfiSystemPartition = [bool]$partitionAssessment.IsEfiSystemPartition
                         }
 
                         if ($deviceBrand -eq '(Standard disk drives)') {
@@ -315,11 +305,15 @@ public sealed class UsbDetectionService : IUsbDetectionService
                             $isSelectable = $false
                             $warning = 'Blocked EFI/boot partition excluded from targeting.'
                         }
+                        elseif (!$verifiedStorage) {
+                            $isSelectable = $false
+                            $warning = 'Protected, read-only or unverified USB storage. Reconnect the device and refresh before writing.'
+                        }
                         elseif ($isPreferredUsbTarget) {
-                            $warning = 'Preferred Ventoy data partition detected. Windows boot/system flags do not block this target.'
+                            $warning = 'Preferred Ventoy data partition detected. Storage provider checks passed.'
                         }
                         elseif ($isLargeDataPartition) {
-                            $warning = 'Large non-EFI USB data partition detected. Windows boot/system flags do not block this target.'
+                            $warning = 'Large non-EFI USB data partition detected. Storage provider checks passed.'
                         }
                         elseif ($logicalDisk.DriveType -eq 3) {
                             $warning = 'USB fixed disk detected. Double-check the drive letter before running Setup, Update, or Ventoy install actions.'
@@ -333,7 +327,7 @@ public sealed class UsbDetectionService : IUsbDetectionService
                         $fileSystemDisplay = if ([string]::IsNullOrWhiteSpace($fileSystem)) { 'Unknown' } else { $fileSystem }
                         $classificationReason =
                             if (-not $isSelectable) {
-                                'EFI/system partition'
+                                $warning
                             }
                             elseif ($isPreferredUsbTarget) {
                                 'Ventoy data partition preferred'
@@ -426,6 +420,577 @@ public sealed class UsbDetectionService : IUsbDetectionService
             return GetFallbackTargets();
         }
     }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static UsbDetectionResult? TryEnumerateViaNativeWmi(CancellationToken cancellationToken)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var logicalDisks = new List<NativeLogicalDisk>();
+            using (var ldSearcher = new ManagementObjectSearcher(
+                "SELECT DeviceID, DriveType, VolumeName, FileSystem, Size, FreeSpace, VolumeSerialNumber FROM Win32_LogicalDisk WHERE DriveType = 2 OR DriveType = 3"))
+            {
+                foreach (ManagementObject obj in ldSearcher.Get())
+                {
+                    using (obj)
+                    {
+                        var devId = $"{obj["DeviceID"]}".Trim();
+                        if (string.IsNullOrWhiteSpace(devId))
+                        {
+                            continue;
+                        }
+
+                        var letter = devId.TrimEnd(':').ToUpperInvariant();
+                        if (letter.Length != 1 || !char.IsAsciiLetter(letter[0]))
+                        {
+                            continue;
+                        }
+
+                        logicalDisks.Add(new NativeLogicalDisk(
+                            DriveLetter: letter,
+                            DriveType: TryReadInt32(obj["DriveType"]),
+                            VolumeName: $"{obj["VolumeName"]}".Trim(),
+                            FileSystem: $"{obj["FileSystem"]}".Trim(),
+                            Size: TryReadInt64(obj["Size"]),
+                            FreeSpace: TryReadInt64(obj["FreeSpace"]),
+                            VolumeSerialNumber: $"{obj["VolumeSerialNumber"]}".Trim()));
+                    }
+                }
+            }
+
+            var diskDriveByIndex = new Dictionary<int, NativeDiskDrive>();
+            using (var ddSearcher = new ManagementObjectSearcher(
+                "SELECT Index, Manufacturer, Model, Caption, PNPDeviceID, SerialNumber, InterfaceType FROM Win32_DiskDrive"))
+            {
+                foreach (ManagementObject obj in ddSearcher.Get())
+                {
+                    using (obj)
+                    {
+                        if (obj["Index"] is null)
+                        {
+                            continue;
+                        }
+
+                        var index = TryReadInt32(obj["Index"]);
+                        diskDriveByIndex[index] = new NativeDiskDrive(
+                            Manufacturer: $"{obj["Manufacturer"]}".Trim(),
+                            Model: $"{obj["Model"]}".Trim(),
+                            Caption: $"{obj["Caption"]}".Trim(),
+                            PnpDeviceId: $"{obj["PNPDeviceID"]}".Trim(),
+                            SerialNumber: $"{obj["SerialNumber"]}".Trim(),
+                            InterfaceType: $"{obj["InterfaceType"]}".Trim());
+                    }
+                }
+            }
+
+            var storageScope = new ManagementScope(@"\\.\ROOT\Microsoft\Windows\Storage");
+            storageScope.Connect();
+
+            var diskByNumber = new Dictionary<int, NativeMsftDisk>();
+            using (var diskSearcher = new ManagementObjectSearcher(
+                storageScope,
+                new ObjectQuery("SELECT Number, BusType, FriendlyName, SerialNumber, UniqueId, IsSystem, IsBoot, IsOffline, IsReadOnly FROM MSFT_Disk")))
+            {
+                foreach (ManagementObject obj in diskSearcher.Get())
+                {
+                    using (obj)
+                    {
+                        if (obj["Number"] is null)
+                        {
+                            continue;
+                        }
+
+                        var number = TryReadInt32(obj["Number"]);
+                        diskByNumber[number] = new NativeMsftDisk(
+                            Number: number,
+                            BusTypeCode: TryReadInt32(obj["BusType"]),
+                            FriendlyName: $"{obj["FriendlyName"]}".Trim(),
+                            SerialNumber: $"{obj["SerialNumber"]}".Trim(),
+                            UniqueId: $"{obj["UniqueId"]}".Trim(),
+                            IsSystem: TryReadBool(obj["IsSystem"]),
+                            IsBoot: TryReadBool(obj["IsBoot"]),
+                            IsOffline: TryReadBool(obj["IsOffline"]),
+                            IsReadOnly: TryReadBool(obj["IsReadOnly"]));
+                    }
+                }
+            }
+
+            var partitionByLetter = new Dictionary<string, NativeMsftPartition>(StringComparer.OrdinalIgnoreCase);
+            var partitionsByDisk = new Dictionary<int, List<NativeMsftPartition>>();
+            using (var partSearcher = new ManagementObjectSearcher(
+                storageScope,
+                new ObjectQuery("SELECT DiskNumber, DriveLetter, Size, MbrType, GptType, IsSystem, IsBoot, IsReadOnly FROM MSFT_Partition")))
+            {
+                foreach (ManagementObject obj in partSearcher.Get())
+                {
+                    using (obj)
+                    {
+                        if (obj["DiskNumber"] is null)
+                        {
+                            continue;
+                        }
+
+                        var diskNumber = TryReadInt32(obj["DiskNumber"]);
+                        var letterChar = ReadDriveLetterChar(obj["DriveLetter"]);
+                        var letter = char.IsAsciiLetter(letterChar) ? char.ToUpperInvariant(letterChar).ToString() : string.Empty;
+                        var part = new NativeMsftPartition(
+                            DiskNumber: diskNumber,
+                            DriveLetter: letter,
+                            Size: TryReadInt64(obj["Size"]),
+                            MbrType: obj["MbrType"] is null ? null : TryReadInt32(obj["MbrType"]),
+                            GptType: $"{obj["GptType"]}".Trim(),
+                            IsSystem: TryReadBool(obj["IsSystem"]),
+                            IsBoot: TryReadBool(obj["IsBoot"]),
+                            IsReadOnly: TryReadBool(obj["IsReadOnly"]));
+
+                        if (!partitionsByDisk.TryGetValue(diskNumber, out var list))
+                        {
+                            list = new List<NativeMsftPartition>();
+                            partitionsByDisk[diskNumber] = list;
+                        }
+
+                        list.Add(part);
+                        if (!string.IsNullOrEmpty(letter))
+                        {
+                            partitionByLetter[letter] = part;
+                        }
+                    }
+                }
+            }
+
+            var logicalByLetter = logicalDisks.ToDictionary(item => item.DriveLetter, StringComparer.OrdinalIgnoreCase);
+            var systemDriveLetter = (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:").Trim().TrimEnd(':');
+
+            var items = new List<UsbTargetInfo>();
+            var diagnostics = new List<string>();
+
+            foreach (var ld in logicalDisks)
+            {
+                var driveLetter = ld.DriveLetter;
+                var volumeLabel = ld.VolumeName;
+                var fileSystem = ld.FileSystem;
+                var volumeSerialNumber = ld.VolumeSerialNumber;
+                var partitionSizeBytes = ld.Size;
+                var isRemovableMedia = ld.DriveType == 2;
+                var isSystemDrive = driveLetter.Equals(systemDriveLetter, StringComparison.OrdinalIgnoreCase);
+                var isBootDrive = false;
+                var verifiedStorage = false;
+                var isSelectable = true;
+                var busType = "Unknown";
+                var deviceBrand = string.Empty;
+                var deviceModel = string.Empty;
+                var deviceSerialNumber = string.Empty;
+                var pnpDeviceId = string.Empty;
+                var hasVentoyCompanionEfiPartition = false;
+                var diskHasLargeDataPartition = false;
+
+                partitionByLetter.TryGetValue(driveLetter, out var partition);
+                NativeMsftDisk? disk = partition is not null && diskByNumber.TryGetValue(partition.DiskNumber, out var d) ? d : null;
+                NativeDiskDrive? diskDrive = partition is not null && diskDriveByIndex.TryGetValue(partition.DiskNumber, out var dd) ? dd : null;
+
+                if (diskDrive is not null)
+                {
+                    deviceBrand = diskDrive.Manufacturer;
+                    deviceModel = string.IsNullOrWhiteSpace(diskDrive.Model) ? diskDrive.Caption : diskDrive.Model;
+                    pnpDeviceId = diskDrive.PnpDeviceId;
+                    if (!string.IsNullOrWhiteSpace(diskDrive.SerialNumber))
+                    {
+                        deviceSerialNumber = diskDrive.SerialNumber;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(diskDrive.InterfaceType))
+                    {
+                        busType = diskDrive.InterfaceType;
+                    }
+                }
+
+                string partitionType;
+                bool isUndersizedPartition;
+                bool isEfiSystemPartition;
+
+                if (partition is not null && disk is not null)
+                {
+                    var gptNormalized = partition.GptType.Trim('{', '}');
+                    var isProtectedGpt =
+                        gptNormalized.Equals("de94bba4-06d1-4d40-a16a-bfd50179d6ac", StringComparison.OrdinalIgnoreCase) ||
+                        gptNormalized.Equals("c12a7328-f81f-11d2-ba4b-00a0c93ec93b", StringComparison.OrdinalIgnoreCase) ||
+                        gptNormalized.Equals("e3c9e316-0b5c-4db8-817d-f92df00215ae", StringComparison.OrdinalIgnoreCase);
+
+                    // BusType 7 = USB in MSFT_Disk (covers both USBSTOR and UASP SCSI\DISK USB 3.x drives).
+                    verifiedStorage =
+                        disk.BusTypeCode == 7 &&
+                        !disk.IsSystem && !disk.IsBoot && !disk.IsOffline && !disk.IsReadOnly &&
+                        !partition.IsSystem && !partition.IsBoot && !partition.IsReadOnly &&
+                        partition.MbrType is not (39 or 239) &&
+                        !isProtectedGpt &&
+                        !string.IsNullOrWhiteSpace(volumeSerialNumber) &&
+                        !string.IsNullOrWhiteSpace(disk.UniqueId);
+
+                    if (partition.Size > 0)
+                    {
+                        partitionSizeBytes = partition.Size;
+                    }
+
+                    isSystemDrive = isSystemDrive || partition.IsSystem || disk.IsSystem;
+                    isBootDrive = partition.IsBoot || disk.IsBoot;
+
+                    (partitionType, isUndersizedPartition, isEfiSystemPartition) =
+                        ClassifyPartition(partition, volumeLabel, fileSystem, partitionSizeBytes);
+
+                    var msftBusName = MapMsftBusType(disk.BusTypeCode);
+                    if (!string.IsNullOrEmpty(msftBusName))
+                    {
+                        busType = msftBusName;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(disk.FriendlyName) && string.IsNullOrWhiteSpace(deviceModel))
+                    {
+                        deviceModel = disk.FriendlyName;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(disk.SerialNumber))
+                    {
+                        deviceSerialNumber = disk.SerialNumber;
+                    }
+
+                    if (partitionsByDisk.TryGetValue(disk.Number, out var diskParts))
+                    {
+                        foreach (var dp in diskParts)
+                        {
+                            logicalByLetter.TryGetValue(dp.DriveLetter, out var dpLd);
+                            var (_, _, dpIsEfi) = ClassifyPartition(
+                                dp,
+                                dpLd?.VolumeName ?? string.Empty,
+                                dpLd?.FileSystem ?? string.Empty,
+                                dp.Size);
+                            if (dpIsEfi)
+                            {
+                                hasVentoyCompanionEfiPartition = true;
+                            }
+                            else if (dp.Size >= 10L * 1024L * 1024L * 1024L)
+                            {
+                                diskHasLargeDataPartition = true;
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    (partitionType, isUndersizedPartition, isEfiSystemPartition) =
+                        ClassifyPartition(null, volumeLabel, fileSystem, partitionSizeBytes);
+                }
+
+                if (string.Equals(deviceBrand, "(Standard disk drives)", StringComparison.OrdinalIgnoreCase))
+                {
+                    deviceBrand = string.Empty;
+                }
+
+                if ((string.IsNullOrWhiteSpace(busType) || busType.Equals("Unknown", StringComparison.OrdinalIgnoreCase)) &&
+                    (pnpDeviceId.Contains("USBSTOR", StringComparison.OrdinalIgnoreCase) || pnpDeviceId.Contains("VID_", StringComparison.OrdinalIgnoreCase)))
+                {
+                    busType = "USB";
+                }
+
+                if (!string.IsNullOrWhiteSpace(deviceModel) &&
+                    deviceModel.EndsWith("USB Device", StringComparison.OrdinalIgnoreCase))
+                {
+                    deviceModel = deviceModel[..^"USB Device".Length].Trim();
+                }
+
+                var isLikelyUsb =
+                    ld.DriveType == 2 ||
+                    busType.Equals("USB", StringComparison.OrdinalIgnoreCase) ||
+                    pnpDeviceId.Contains("USBSTOR", StringComparison.OrdinalIgnoreCase) ||
+                    pnpDeviceId.Contains("VID_", StringComparison.OrdinalIgnoreCase);
+
+                if (!isLikelyUsb)
+                {
+                    continue;
+                }
+
+                var isSupportedDataFileSystem =
+                    fileSystem.Equals("exFAT", StringComparison.OrdinalIgnoreCase) ||
+                    fileSystem.Equals("NTFS", StringComparison.OrdinalIgnoreCase);
+                var isLargeDataPartition =
+                    !isEfiSystemPartition &&
+                    partitionSizeBytes >= UsbTargetInfo.LargeDataPartitionBytes &&
+                    isSupportedDataFileSystem;
+                var isPreferredUsbTarget =
+                    hasVentoyCompanionEfiPartition &&
+                    diskHasLargeDataPartition &&
+                    !isEfiSystemPartition &&
+                    partitionSizeBytes >= 10L * 1024L * 1024L * 1024L;
+
+                var isProtectedSystemDrive =
+                    driveLetter.Equals("C", StringComparison.OrdinalIgnoreCase) ||
+                    driveLetter.Equals(systemDriveLetter, StringComparison.OrdinalIgnoreCase);
+
+                string warning;
+                if (isProtectedSystemDrive)
+                {
+                    isSelectable = false;
+                    warning = "Blocked protected Windows system drive. It can never be used by ForgerEMS.";
+                }
+                else if (isEfiSystemPartition || isUndersizedPartition)
+                {
+                    isSelectable = false;
+                    warning = "Blocked EFI/boot partition excluded from targeting.";
+                }
+                else if (!verifiedStorage)
+                {
+                    isSelectable = false;
+                    warning = "Protected, read-only or unverified USB storage. Reconnect the device and refresh before writing.";
+                }
+                else if (isPreferredUsbTarget)
+                {
+                    warning = "Preferred Ventoy data partition detected. Storage provider checks passed.";
+                }
+                else if (isLargeDataPartition)
+                {
+                    warning = "Large non-EFI USB data partition detected. Storage provider checks passed.";
+                }
+                else if (ld.DriveType == 3)
+                {
+                    warning = "USB fixed disk detected. Double-check the drive letter before running Setup, Update, or Ventoy install actions.";
+                }
+                else
+                {
+                    warning = "USB target detected from live device metadata. Confirm the drive letter before destructive actions.";
+                }
+
+                var labelForDiagnostics = string.IsNullOrWhiteSpace(volumeLabel) ? "(no label)" : volumeLabel;
+                var partitionTypeDisplay = string.IsNullOrWhiteSpace(partitionType) ? "Unknown" : partitionType;
+                var fileSystemDisplay = string.IsNullOrWhiteSpace(fileSystem) ? "Unknown" : fileSystem;
+                var classificationReason = !isSelectable
+                    ? warning
+                    : isPreferredUsbTarget
+                        ? "Ventoy data partition preferred"
+                        : isLargeDataPartition
+                            ? "large non-EFI data partition"
+                            : ld.DriveType == 3
+                                ? "USB fixed disk allowed with caution"
+                                : "USB target allowed";
+
+                var classificationDetails =
+                    $"size={UsbTargetInfo.FormatBytes(partitionSizeBytes)}; filesystem={fileSystemDisplay}; IsBoot={isBootDrive}; IsSystem={isSystemDrive}; partitionType={partitionTypeDisplay}; companionEfi={hasVentoyCompanionEfiPartition}";
+
+                diagnostics.Add(
+                    $"USB target {(isSelectable ? "allowed" : "excluded")}: {driveLetter}:\\ ({labelForDiagnostics}) -> {classificationReason}; {classificationDetails}");
+
+                if (isSelectable)
+                {
+                    items.Add(new UsbTargetInfo
+                    {
+                        DriveLetter = driveLetter,
+                        RootPath = driveLetter + ":\\",
+                        Label = volumeLabel,
+                        FileSystem = fileSystem,
+                        TotalBytes = ld.Size,
+                        FreeBytes = ld.FreeSpace,
+                        DriveType = ld.DriveType == 2 ? "Removable USB" : "Fixed USB",
+                        BusType = string.IsNullOrWhiteSpace(busType) ? "Unknown" : busType,
+                        IsLikelyUsb = true,
+                        DeviceBrand = deviceBrand,
+                        DeviceModel = deviceModel,
+                        VolumeSerialNumber = volumeSerialNumber,
+                        DeviceSerialNumber = deviceSerialNumber,
+                        ReadSpeedDisplay = "Not tested",
+                        WriteSpeedDisplay = "Not tested",
+                        BenchmarkStatus = "Queued",
+                        BenchmarkTestSizeMb = 0,
+                        BenchmarkLastTestedAt = null,
+                        PartitionType = partitionType,
+                        IsSystemDrive = isSystemDrive,
+                        IsBootDrive = isBootDrive,
+                        IsRemovableMedia = isRemovableMedia,
+                        IsEfiSystemPartition = isEfiSystemPartition,
+                        IsUndersizedPartition = isUndersizedPartition,
+                        HasVentoyCompanionEfiPartition = hasVentoyCompanionEfiPartition,
+                        IsLargeDataPartition = isLargeDataPartition,
+                        IsPreferredUsbTarget = isPreferredUsbTarget,
+                        IsSelectable = isSelectable,
+                        SelectionWarning = warning,
+                        ClassificationDetails = classificationDetails
+                    });
+                }
+            }
+
+            return new UsbDetectionResult
+            {
+                Targets = items
+                    .OrderByDescending(item => item.IsSelectable)
+                    .ThenByDescending(item => item.IsPreferredUsbTarget)
+                    .ThenByDescending(item => item.HasVentoyCompanionEfiPartition)
+                    .ThenByDescending(item => item.IsRemovableMedia)
+                    .ThenByDescending(item => item.TotalBytes)
+                    .ThenBy(item => item.RootPath, StringComparer.OrdinalIgnoreCase)
+                    .ToArray(),
+                Diagnostics = diagnostics.ToArray()
+            };
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static (string PartitionType, bool IsUndersized, bool IsEfiSystemPartition) ClassifyPartition(
+        NativeMsftPartition? partition,
+        string volumeLabel,
+        string fileSystem,
+        long sizeBytes)
+    {
+        var typeParts = new List<string>();
+        if (partition is not null)
+        {
+            var friendly = MapPartitionFriendlyType(partition.MbrType, partition.GptType);
+            if (!string.IsNullOrEmpty(friendly))
+            {
+                typeParts.Add(friendly);
+            }
+
+            if (!string.IsNullOrWhiteSpace(partition.GptType))
+            {
+                typeParts.Add(partition.GptType);
+            }
+
+            if (partition.MbrType.HasValue)
+            {
+                typeParts.Add(partition.MbrType.Value.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        var partitionType = string.Join(" | ", typeParts);
+        var normalizedType = partitionType.ToUpperInvariant();
+        var normalizedLabel = volumeLabel.ToUpperInvariant();
+        var normalizedFs = fileSystem.ToUpperInvariant();
+        var isUndersized = sizeBytes > 0 && sizeBytes < UsbTargetInfo.MinimumTargetBytes;
+        var hasVentoyEfiLabel = normalizedLabel.Contains("VTOYEFI", StringComparison.Ordinal);
+        var matchesEfiType =
+            (partition?.MbrType == 239) ||
+            normalizedType.Contains("C12A7328-F81F-11D2-BA4B-00A0C93EC93B", StringComparison.Ordinal) ||
+            normalizedType.Contains("EFI SYSTEM PARTITION", StringComparison.Ordinal);
+        var isFatLike = normalizedFs.StartsWith("FAT", StringComparison.Ordinal);
+        var isEfi = hasVentoyEfiLabel || matchesEfiType || (isUndersized && isFatLike);
+        return (partitionType, isUndersized, isEfi);
+    }
+
+    private static string MapPartitionFriendlyType(int? mbrType, string gptType)
+    {
+        var g = gptType.Trim('{', '}');
+        if (g.Equals("c12a7328-f81f-11d2-ba4b-00a0c93ec93b", StringComparison.OrdinalIgnoreCase))
+        {
+            return "System";
+        }
+
+        if (g.Equals("de94bba4-06d1-4d40-a16a-bfd50179d6ac", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Recovery";
+        }
+
+        if (g.Equals("e3c9e316-0b5c-4db8-817d-f92df00215ae", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Reserved";
+        }
+
+        if (g.Equals("ebd0a0a2-b9e5-4433-87c0-68b6b72699c7", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Basic";
+        }
+
+        return mbrType switch
+        {
+            7 => "IFS",
+            11 or 12 => "FAT32",
+            239 => "Unknown",
+            39 => "Recovery",
+            _ => string.Empty
+        };
+    }
+
+    private static string MapMsftBusType(int busTypeCode) =>
+        busTypeCode switch
+        {
+            1 => "SCSI",
+            2 => "ATAPI",
+            3 => "ATA",
+            4 => "1394",
+            5 => "SSA",
+            6 => "Fibre Channel",
+            7 => "USB",
+            8 => "RAID",
+            9 => "iSCSI",
+            10 => "SAS",
+            11 => "SATA",
+            12 => "SD",
+            13 => "MMC",
+            15 => "File Backed Virtual",
+            16 => "Storage Spaces",
+            17 => "NVMe",
+            _ => string.Empty
+        };
+
+    private static char ReadDriveLetterChar(object? raw) =>
+        raw switch
+        {
+            char c => c,
+            ushort u => (char)u,
+            string s when s.Length > 0 => s[0],
+            _ => '\0'
+        };
+
+    private static int TryReadInt32(object? raw) =>
+        raw is null ? 0 : (int.TryParse(Convert.ToString(raw, CultureInfo.InvariantCulture), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0);
+
+    private static long TryReadInt64(object? raw) =>
+        raw is null ? 0L : (long.TryParse(Convert.ToString(raw, CultureInfo.InvariantCulture), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0L);
+
+    private static bool TryReadBool(object? raw) =>
+        raw is bool b ? b : (raw is not null && bool.TryParse(Convert.ToString(raw, CultureInfo.InvariantCulture), out var parsed) && parsed);
+
+    private sealed record NativeLogicalDisk(
+        string DriveLetter,
+        int DriveType,
+        string VolumeName,
+        string FileSystem,
+        long Size,
+        long FreeSpace,
+        string VolumeSerialNumber);
+
+    private sealed record NativeDiskDrive(
+        string Manufacturer,
+        string Model,
+        string Caption,
+        string PnpDeviceId,
+        string SerialNumber,
+        string InterfaceType);
+
+    private sealed record NativeMsftDisk(
+        int Number,
+        int BusTypeCode,
+        string FriendlyName,
+        string SerialNumber,
+        string UniqueId,
+        bool IsSystem,
+        bool IsBoot,
+        bool IsOffline,
+        bool IsReadOnly);
+
+    private sealed record NativeMsftPartition(
+        int DiskNumber,
+        string DriveLetter,
+        long Size,
+        int? MbrType,
+        string GptType,
+        bool IsSystem,
+        bool IsBoot,
+        bool IsReadOnly);
 
     /// <summary>
     /// Reads the live filesystem volume serial number on Windows via GetVolumeInformationW
@@ -595,7 +1160,7 @@ public sealed class UsbDetectionService : IUsbDetectionService
                 $"size={UsbTargetInfo.FormatBytes(drive.TotalSize)}; filesystem={drive.DriveFormat}; IsBoot=False; IsSystem=False; partitionType=Unknown; companionEfi=Unknown";
 
             diagnostics.Add(
-                $"USB target {(isSelectable ? "allowed" : "excluded")}: {drive.Name} ({(string.IsNullOrWhiteSpace(drive.VolumeLabel) ? "(no label)" : drive.VolumeLabel)}) -> " +
+                $"USB target {(isSelectable ? "read-only fallback" : "excluded")}: {drive.Name} ({(string.IsNullOrWhiteSpace(drive.VolumeLabel) ? "(no label)" : drive.VolumeLabel)}) -> " +
                 $"{(isSelectable ? (isLargeDataPartition ? "large non-EFI data partition" : "USB target allowed") : "EFI/system partition")}; {classificationDetails}");
 
             if (!isSelectable)
@@ -632,8 +1197,8 @@ public sealed class UsbDetectionService : IUsbDetectionService
                 HasVentoyCompanionEfiPartition = false,
                 IsLargeDataPartition = isLargeDataPartition,
                 IsPreferredUsbTarget = false,
-                IsSelectable = true,
-                SelectionWarning = "Fallback detection is active. Live USB metadata could not be fully resolved, so verify the drive letter before destructive actions.",
+                IsSelectable = false,
+                SelectionWarning = "Read-only fallback. Physical USB identity could not be verified. Reconnect the drive and refresh.",
                 ClassificationDetails = classificationDetails
             });
         }

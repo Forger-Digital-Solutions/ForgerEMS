@@ -37,7 +37,11 @@ public class UpdatePathTests
     private static string Sha256(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
     private static byte[] Manifest(string version) =>
-        Encoding.UTF8.GetBytes($$"""{"version":"{{version}}","runtime":"win-x64"}""");
+        System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            product = "ForgerEMS", version, runtime = "win-x64",
+            channel = version.Contains('-') ? "preview" : "stable", signed = false
+        });
 
     /// <summary>A release shaped like the pipeline's output, with its release.json.</summary>
     private static (JsonObject Release, string ManifestUrl, byte[] Manifest) Release(string tag, string manifestVersion)

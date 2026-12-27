@@ -81,4 +81,16 @@ public sealed class UsbBuilderProfileTriStateTests
         option.ApplyItemSelection(_ => false);
         Assert.False(option.IsIncluded);
     }
+
+    [Fact]
+    public void RequiredCategoryWithNoOptionalItemsSelected_IsNotLabeledNoneSelected()
+    {
+        var def = UsbBuilderProfileCatalog.GetRequired("core");
+        var option = UsbBuilderProfileOption.FromDefinition(def, included: true);
+        option.LoadItems(UsbBuilderProfileItemCatalog.ForCategory("core"), preselectedItemIds: null);
+
+        Assert.True(option.SelectedItemCount > 0);
+        Assert.NotEqual(UsbBuilderProfileCategorySelectionState.None, option.SelectionState);
+        Assert.NotEqual("None selected", option.SelectionStateLabel);
+    }
 }

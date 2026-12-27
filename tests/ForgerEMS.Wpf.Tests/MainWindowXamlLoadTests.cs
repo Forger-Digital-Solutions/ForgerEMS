@@ -338,6 +338,22 @@ public sealed class MainWindowXamlLoadTests
                 var pageHost = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(pages);
                 Assert.Contains(Descendants(pageHost), peer => peer.GetName() == "Open USB Builder");
 
+                // The Full Rebuild window loads with its own resources, and offers nothing until asked.
+                Assert.NotNull(mainViewModel.FullRebuildCommand);
+                var rebuild = new VentoyToolkitSetup.Wpf.FullRebuildWindow(
+                    new VentoyToolkitSetup.Wpf.ViewModels.FullRebuildViewModel(
+                        new FullRebuildViewModelTests.Fake(), targetRoot: null, targetName: string.Empty));
+                rebuild.Measure(new Size(760, 720));
+                rebuild.Arrange(new Rect(0, 0, 760, 720));
+                rebuild.UpdateLayout();
+                foreach (var name in new[] { "ToolkitModeButton", "EraseModeButton", "DiskList", "ConfirmationBox", "EraseButton" })
+                {
+                    Assert.NotNull(rebuild.FindName(name));
+                }
+
+                Assert.False(((RadioButton)rebuild.FindName("EraseModeButton")).IsChecked);
+                rebuild.Close();
+
                 mainWindow.Close();
                 app.Shutdown();
             }
@@ -779,5 +795,35 @@ public sealed class MainWindowXamlLoadTests
         var projectDir = Path.GetDirectoryName(FindRepoFile("src", "ForgerEMS.Wpf", "ForgerEMS.Wpf.csproj"));
         Assert.NotNull(projectDir);
         Assert.False(File.Exists(Path.Combine(projectDir, "KyraAdvancedSettingsWindow.xaml")));
+    }
+
+    [Fact]
+    public void MainWindow_StandaloneImageLabAndExternalBenchmarkImport_StayVisibleWithoutSelectedUsb()
+    {
+        var builder = ExtractTab(LoadMainWindowXaml(), "USB Builder");
+        var collapseTriggerIdx = builder.IndexOf("Binding=\"{Binding SelectedUsbTarget}\" Value=\"{x:Null}\"", StringComparison.Ordinal);
+        Assert.True(collapseTriggerIdx >= 0);
+
+        var collapsePanelCloseIdx = builder.IndexOf("</StackPanel>", collapseTriggerIdx, StringComparison.Ordinal);
+        Assert.True(collapsePanelCloseIdx > collapseTriggerIdx);
+
+        // Move past the nested Drive Details StackPanel close to the standalone tools WrapPanel.
+        var afterCollapsedPanel = builder[collapsePanelCloseIdx..];
+        Assert.Contains("Click=\"OpenExperimentalImageInspector\"", afterCollapsedPanel, StringComparison.Ordinal);
+        Assert.Contains("Click=\"ImportExternalBenchmark\"", afterCollapsedPanel, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MainViewModel_AppUpdateSettingsVersionSummary_DoesNotDuplicateIdenticalDisplayVersion()
+    {
+        var expectedBase = $"ForgerEMS v{VentoyToolkitSetup.Wpf.Infrastructure.AppReleaseInfo.Version}";
+        if (string.Equals(VentoyToolkitSetup.Wpf.Infrastructure.AppReleaseInfo.DisplayVersion, expectedBase, StringComparison.OrdinalIgnoreCase))
+        {
+            var xaml = LoadMainWindowXaml();
+            Assert.Contains("AppUpdateSettingsVersionSummary", xaml, StringComparison.Ordinal);
+            var vmSource = File.ReadAllText(FindRepoFile("src", "ForgerEMS.Wpf", "ViewModels", "MainViewModel.cs"));
+            Assert.Contains("string.Equals(AppReleaseInfo.DisplayVersion, baseLabel, StringComparison.OrdinalIgnoreCase)", vmSource, StringComparison.Ordinal);
+            Assert.DoesNotContain("$\"Installed version: ForgerEMS v{AppReleaseInfo.Version} ({AppReleaseInfo.DisplayVersion})\"", vmSource, StringComparison.Ordinal);
+        }
     }
 }

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using ForgerEMS.Core.Rebuild;
 using ForgerEMS.Core.Toolkit;
 using ForgerEMS.Wpf.Services.Resources;
 using VentoyToolkitSetup.Wpf.Models;
@@ -59,12 +60,33 @@ public sealed class ToolkitTests
     [InlineData("/etc/passwd")]
     [InlineData(@"C:\Windows\x")]
     [InlineData("")]
+    [InlineData("ISO/.. /outside.txt")]
+    [InlineData("ISO/file.")]
+    [InlineData("ISO/file ")]
+    [InlineData("ISO/CON.txt")]
+    [InlineData("ISO/nul")]
+    [InlineData("ISO/COM\u00b9.log")]
+    [InlineData("ISO/lpt9.txt")]
+    [InlineData("ISO/CONOUT$")]
+    [InlineData("ISO/file?.txt")]
     public void UnsafeDestinations_AreRefused(string destination)
     {
         using var folder = new TempFolder();
 
         Assert.False(ToolkitPaths.TryResolve(folder.Path, destination, out _, out var error));
         Assert.NotEmpty(error);
+    }
+
+    [LinuxFact]
+    public void LinkInRootAncestors_IsNotWrittenThrough()
+    {
+        using var drive = new TempFolder();
+        using var elsewhere = new TempFolder();
+        Directory.CreateDirectory(Path.Combine(elsewhere.Path, "nested"));
+        Directory.CreateSymbolicLink(Path.Combine(drive.Path, "link"), elsewhere.Path);
+        var root = Path.Combine(drive.Path, "link", "nested");
+        Assert.False(ToolkitPaths.TryResolve(root, "README.html", out _, out var error));
+        Assert.Contains("symbolic link", error);
     }
 
     [LinuxFact]
@@ -130,9 +152,10 @@ public sealed class ToolkitTests
     }
 
     [Theory]
-    [InlineData(true, ManagedDownloadOutcome.Downloaded)]
-    [InlineData(false, ManagedDownloadOutcome.Failed)]
-    public async Task ManagedDownload_KeepsAFileOnlyWhenItsHashMatches(bool honest, ManagedDownloadOutcome expected)
+    [InlineData(true, ManagedDownloadOutcome.Downloaded, false)]
+    [InlineData(true, ManagedDownloadOutcome.Failed, true)]
+    [InlineData(false, ManagedDownloadOutcome.Failed, false)]
+    public async Task ManagedDownload_KeepsAFileOnlyWhenItsHashMatches(bool honest, ManagedDownloadOutcome expected, bool swapped)
     {
         using var drive = new TempFolder();
         using var data = new TempFolder();
@@ -159,14 +182,27 @@ public sealed class ToolkitTests
             records);
         var item = ToolkitManifest.Parse(Manifest).Items.Single(i => i.Kind == ToolkitItemKind.ManagedFile);
 
-        var report = await downloader.DownloadAsync(item, drive.Path);
+        var checks = 0;
+        var report = await downloader.DownloadAsync(item, drive.Path, false, default,
+            _ => Task.FromResult(!swapped || ++checks == 1));
+        if (swapped)
+        {
+            Assert.Equal(ManagedDownloadOutcome.Failed, report.Outcome);
+            Assert.False(File.Exists(Path.Combine(drive.Path, item.Destination.Replace('\\','/'))));
+            Assert.Null(records.Find(drive.Path,item.Destination));
+            return;
+        }
 
         Assert.True(expected == report.Outcome, report.Detail);
         var destination = Path.Combine(drive.Path, "ISO", "Tools", "tool.iso");
         Assert.Equal(honest, File.Exists(destination));
         Assert.Equal(honest, records.Find(drive.Path, item.Destination) is not null);
-        var leftovers = Directory.EnumerateFiles(drive.Path, "*", SearchOption.AllDirectories).Where(f => f != destination);
-        Assert.Empty(leftovers);
+        // The drive remembers what ForgerEMS put on it, and nothing else is left behind.
+        var ledger = OwnedFileLedger.Load(drive.Path);
+        Assert.Equal(honest, honest && ledger.Owns(item.Destination, new FileInfo(destination)));
+        Assert.Equal(honest, ledger.Paths.Count == 1);
+        var record = Path.Combine(drive.Path, "_forgerems", "metadata", "owned-files.json");
+        Assert.DoesNotContain(Directory.EnumerateFiles(drive.Path, "*", SearchOption.AllDirectories), f => f != destination && f != record);
     }
 
     [Fact]
