@@ -39,11 +39,12 @@ public partial class MainWindow : Window
         }
 
         StorageTelemetrySnapshot snapshot;
+        IReadOnlyList<StorageTelemetrySnapshot> allSnapshots;
         try
         {
             snapshot = await _telemetryProvider.CollectAsync(device);
             var history = new StorageTelemetryHistoryStore(Path.Combine(PhaseThreeDataDir, "storage-telemetry-history.json"));
-            history.Append(snapshot);
+            allSnapshots = history.Append(snapshot);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -54,14 +55,14 @@ public partial class MainWindow : Window
         var save = new Microsoft.Win32.SaveFileDialog
         {
             FileName = $"ForgerEMS-telemetry-{DateTime.Now:yyyyMMdd-HHmmss}.json",
-            Filter = "JSON report|*.json|CSV table|*.csv"
+            Filter = "JSON report (latest)|*.json|CSV history table (all saved runs)|*.csv"
         };
         if (save.ShowDialog(this) != true) return;
         try
         {
             if (save.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
             {
-                StorageTelemetryHistoryStore.ExportCsv([snapshot], save.FileName);
+                StorageTelemetryHistoryStore.ExportCsv(allSnapshots, save.FileName);
             }
             else
             {
@@ -70,7 +71,7 @@ public partial class MainWindow : Window
 
             MessageBox.Show(
                 this,
-                $"Health: {snapshot.OverallHealth}\nSMART: {snapshot.SmartStatus.SummaryText}\nTemperature: {snapshot.TemperatureCelsius.SummaryText}\nProviders: {string.Join(", ", snapshot.ActiveProviders)}\n\nSaved to {save.FileName}",
+                $"Health: {snapshot.OverallHealth}\nSMART: {snapshot.SmartStatus.SummaryText}\nNVMe: {snapshot.NvmeTelemetry.SummaryText}\nTemperature: {snapshot.TemperatureCelsius.SummaryText}\nUSB controller: {snapshot.UsbController.SummaryText}\nProviders: {string.Join(", ", snapshot.ActiveProviders)}\nSaved history entries: {allSnapshots.Count}\n\nSaved to {save.FileName}",
                 "Storage Intelligence");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -104,15 +105,85 @@ public partial class MainWindow : Window
         }
 
         var historyStore = new BenchmarkHistoryStore(Path.Combine(PhaseThreeDataDir, "benchmark-history.json"));
+        var priorRuns = historyStore.LoadAll();
+        var baselineNote = BuildBenchmarkBaselineSummary(priorRuns, result);
         var allRuns = historyStore.Append(result);
         var exportChoice = MessageBox.Show(
             this,
-            $"{result.Summary}\nIntegrity: {(result.Integrity.Passed ? "PASSED" : "WARNING")}\n\nExport benchmark history as CSV or JSON?",
+            $"{result.Summary}\nIntegrity: {(result.Integrity.Passed ? "PASSED" : "WARNING")}\n{baselineNote}\nSaved history runs: {allRuns.Count}\n\nExport benchmark history as CSV or JSON?",
             "Benchmark Center",
             MessageBoxButton.YesNo,
             MessageBoxImage.Information);
         if (exportChoice != MessageBoxResult.Yes) return;
 
+        SaveBenchmarkHistoryDialog(allRuns);
+    }
+
+    private async void ImportExternalBenchmark(object sender, RoutedEventArgs args)
+    {
+        var open = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Import fio JSON or Microsoft DiskSpd XML report",
+            Filter = "fio JSON or DiskSpd XML|*.json;*.xml|fio JSON|*.json|DiskSpd XML|*.xml"
+        };
+        if (open.ShowDialog(this) != true || string.IsNullOrWhiteSpace(open.FileName)) return;
+
+        if (UsbTargetSafety.IsLinkOrReparsePoint(open.FileName))
+        {
+            MessageBox.Show(this, "Refused to import from a symbolic link or reparse point.", "Benchmark Center", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        try
+        {
+            var content = await File.ReadAllTextAsync(open.FileName);
+            var label = Path.GetFileNameWithoutExtension(open.FileName);
+            var idHash = StorageTelemetrySnapshot.ComputeIdentityHash(open.FileName);
+            var imported = open.FileName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)
+                ? ExternalBenchmarkParser.ParseDiskSpdXml(content, label, idHash)
+                : ExternalBenchmarkParser.ParseFioJson(content, label, idHash);
+
+            var historyStore = new BenchmarkHistoryStore(Path.Combine(PhaseThreeDataDir, "benchmark-history.json"));
+            var priorRuns = historyStore.LoadAll();
+            var baselineNote = BuildBenchmarkBaselineSummary(priorRuns, imported);
+            var allRuns = historyStore.Append(imported);
+
+            var exportChoice = MessageBox.Show(
+                this,
+                $"Imported external report:\n{imported.Summary}\n{baselineNote}\nSaved history runs: {allRuns.Count}\n\nExport combined benchmark history as CSV or JSON?",
+                "Benchmark Center",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Information);
+            if (exportChoice == MessageBoxResult.Yes)
+            {
+                SaveBenchmarkHistoryDialog(allRuns);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"Could not import benchmark report: {ex.Message}", "Benchmark Center", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private static string BuildBenchmarkBaselineSummary(IReadOnlyList<BenchmarkRunRecord> priorRuns, BenchmarkRunRecord current)
+    {
+        for (var i = 0; i < priorRuns.Count; i++)
+        {
+            var cmp = BenchmarkSuiteEngine.Compare(priorRuns[i], current);
+            if (cmp.Comparable)
+            {
+                var wDelta = cmp.WriteThroughputDeltaPercent is double wd ? $"Write {wd:+0.0;-0.0;0.0}%" : "Write n/a";
+                var rDelta = cmp.ReadThroughputDeltaPercent is double rd ? $"Read {rd:+0.0;-0.0;0.0}%" : "Read n/a";
+                var lDelta = cmp.WriteP95LatencyDeltaMs is double ld ? $" · Write P95 {ld:+0.00;-0.00;0.00} ms" : string.Empty;
+                return $"Baseline vs {priorRuns[i].RunId}: {wDelta} · {rDelta}{lDelta}";
+            }
+        }
+
+        return "Baseline: no prior matching workload/block-size run in history yet.";
+    }
+
+    private void SaveBenchmarkHistoryDialog(IReadOnlyList<BenchmarkRunRecord> allRuns)
+    {
         var save = new Microsoft.Win32.SaveFileDialog
         {
             FileName = $"ForgerEMS-benchmarks-{DateTime.Now:yyyyMMdd-HHmmss}.csv",
@@ -295,6 +366,68 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             MessageBox.Show(this, $"Restore stopped: {ex.Message}", "Backup & Recovery");
+        }
+    }
+
+    private async void MigrateToolkitToAnotherUsb(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is not MainViewModel { SelectedUsbTarget: { } source } vm)
+        {
+            MessageBox.Show(this, "Select the source USB volume first.", "Backup & Recovery");
+            return;
+        }
+
+        var destinationCandidates = vm.UsbTargets
+            .Where(t => !string.Equals(t.RootPath, source.RootPath, StringComparison.OrdinalIgnoreCase) &&
+                        string.IsNullOrWhiteSpace(UsbTargetSafety.GetExecutionBlockReason(t)))
+            .ToList();
+        if (destinationCandidates.Count == 0)
+        {
+            MessageBox.Show(
+                this,
+                "No second eligible non-system USB drive is connected. Connect the destination USB drive, click Refresh USB Targets, and try again.",
+                "Backup & Recovery");
+            return;
+        }
+
+        var destination = destinationCandidates[0];
+        if (destinationCandidates.Count > 1)
+        {
+            MessageBox.Show(
+                this,
+                $"Multiple candidate destination USB drives detected ({string.Join(", ", destinationCandidates.Select(d => d.RootPath))}). For device safety, keep only the source and single intended destination USB connected before migrating.",
+                "Backup & Recovery",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            this,
+            $"Migrate ForgerEMS toolkit configuration and verified owned files:\n\nFrom: {source.RootPath} ({source.DisplayName})\nTo:   {destination.RootPath} ({destination.DisplayName})\n\nPrivate user files on the destination drive are preserved and never overwritten. Proceed?",
+            "Backup & Recovery",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        try
+        {
+            var manifestPath = Path.Combine(AppContext.BaseDirectory, "manifests", "ForgerEMS.updates.json");
+            if (!File.Exists(manifestPath))
+            {
+                MessageBox.Show(this, "Toolkit catalog manifest was not found next to the application.", "Backup & Recovery");
+                return;
+            }
+
+            var catalog = ToolkitManifest.Load(manifestPath);
+            var categories = vm.UsbBuilderProfileOptions.Where(o => o.IsIncluded).Select(o => o.CategoryId).ToArray();
+            var center = new ToolkitBackupCenter(Path.Combine(PhaseThreeDataDir, "backups"));
+            var result = await center.MigrateToolkitAsync(source.RootPath, destination.RootPath, catalog, "windows-active", categories, preferZstd: true);
+            MessageBox.Show(this, result.Summary, "Backup & Recovery");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            MessageBox.Show(this, $"Migration stopped: {ex.Message}", "Backup & Recovery");
         }
     }
 

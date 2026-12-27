@@ -51,6 +51,22 @@ public static partial class ToolkitRebuild
     [GeneratedRegex(@"^(setup|update)_\d{8}_\d{6}\.log$", RegexOptions.IgnoreCase)]
     private static partial Regex OwnLogName();
 
+    private static bool HasLinkInAncestors(string root, out string linkPath)
+    {
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        for (var ancestor = new DirectoryInfo(full); ancestor is not null; ancestor = ancestor.Parent)
+        {
+            if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(ancestor.FullName))
+            {
+                linkPath = ancestor.FullName;
+                return true;
+            }
+        }
+
+        linkPath = string.Empty;
+        return false;
+    }
+
     public static RebuildPlan Plan(string root, ToolkitManifest manifest, bool includeDownloads = false,
         CancellationToken cancellationToken = default)
     {
@@ -59,11 +75,11 @@ public static partial class ToolkitRebuild
             throw new DirectoryNotFoundException($"The drive folder does not exist: {root}");
         }
 
-        if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(root))
+        if (HasLinkInAncestors(root, out var linkPath))
         {
             return new RebuildPlan(
                 Array.Empty<RebuildItem>(),
-                new[] { $"'{root}' is a symbolic link. ForgerEMS does not rebuild through links." });
+                new[] { $"'{linkPath}' is a symbolic link. ForgerEMS does not rebuild through links." });
         }
 
         if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsProtectedSystemDrive(
@@ -122,11 +138,18 @@ public static partial class ToolkitRebuild
     /// Deletes what the plan lists. A file that changed since the plan was made is left alone, and
     /// a drive that goes away ends the run; running it again finishes the job.
     /// </summary>
-    public static RebuildResult Apply(string root, RebuildPlan plan, CancellationToken cancellationToken = default)
+    public static RebuildResult Apply(string root, RebuildPlan plan, CancellationToken cancellationToken = default) =>
+        Apply(root, plan, beforeDelete: null, cancellationToken);
+
+    internal static RebuildResult Apply(
+        string root,
+        RebuildPlan plan,
+        Action<RebuildItem>? beforeDelete,
+        CancellationToken cancellationToken = default)
     {
-        if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(root))
+        if (HasLinkInAncestors(root, out var linkPath))
         {
-            return new RebuildResult(0, new[] { $"'{root}' is a symbolic link. ForgerEMS does not rebuild through links." }, DriveLost: false);
+            return new RebuildResult(0, new[] { $"'{linkPath}' is a symbolic link. ForgerEMS does not rebuild through links." }, DriveLost: false);
         }
 
         if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsProtectedSystemDrive(
@@ -144,63 +167,72 @@ public static partial class ToolkitRebuild
         var removed = 0;
         var forgotten = false;
         var failed = new List<string>();
+        var driveLost = false;
 
-        foreach (var item in plan.Items)
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!Directory.Exists(root))
+            foreach (var item in plan.Items)
             {
-                return new RebuildResult(removed, failed, DriveLost: true);
-            }
-
-            if (!ToolkitPaths.TryResolve(root, item.RelativePath, out var path, out var error))
-            {
-                failed.Add(error);
-                continue;
-            }
-
-            try
-            {
-                var file = new FileInfo(path);
-                if (!file.Exists)
-                {
-                    continue;
-                }
-
-                if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(path) ||
-                    file.Length != item.SizeBytes ||
-                    file.LastWriteTimeUtc != item.LastWriteUtc ||
-                    !string.Equals(item.Digest, OwnedFileLedger.Hash(path), StringComparison.OrdinalIgnoreCase))
-                {
-                    failed.Add($"{item.RelativePath}: changed since it was listed, so it was left alone.");
-                    continue;
-                }
-
                 cancellationToken.ThrowIfCancellationRequested();
-                file.Delete();
-                removed++;
-                ledger.Forget(item.RelativePath);
-                forgotten |= item.IsDownload;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                failed.Add($"{item.RelativePath}: {ex.Message}");
+                if (!Directory.Exists(root))
+                {
+                    driveLost = true;
+                    break;
+                }
+
+                if (!ToolkitPaths.TryResolve(root, item.RelativePath, out var path, out var error))
+                {
+                    failed.Add(error);
+                    continue;
+                }
+
+                try
+                {
+                    beforeDelete?.Invoke(item);
+                    var file = new FileInfo(path);
+                    if (!file.Exists)
+                    {
+                        continue;
+                    }
+
+                    if (VentoyToolkitSetup.Wpf.Models.UsbTargetSafety.IsLinkOrReparsePoint(path) ||
+                        file.Length != item.SizeBytes ||
+                        file.LastWriteTimeUtc != item.LastWriteUtc ||
+                        !string.Equals(item.Digest, OwnedFileLedger.Hash(path), StringComparison.OrdinalIgnoreCase))
+                    {
+                        failed.Add($"{item.RelativePath}: changed since it was listed, so it was left alone.");
+                        continue;
+                    }
+
+                    cancellationToken.ThrowIfCancellationRequested();
+                    file.Delete();
+                    removed++;
+                    ledger.Forget(item.RelativePath);
+                    forgotten |= item.IsDownload;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    failed.Add($"{item.RelativePath}: {ex.Message}");
+                }
             }
         }
-
-        if (forgotten)
+        finally
         {
-            try
+            // Persist ownership removals even when cancelled mid-rebuild so the ledger stays truthful.
+            if (forgotten && Directory.Exists(root))
             {
-                ledger.Save();
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                failed.Add($"{OwnedFileLedger.RelativePath}: {ex.Message}");
+                try
+                {
+                    ledger.Save();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    failed.Add($"{OwnedFileLedger.RelativePath}: {ex.Message}");
+                }
             }
         }
 
-        return new RebuildResult(removed, failed, DriveLost: !Directory.Exists(root));
+        return new RebuildResult(removed, failed, DriveLost: driveLost || !Directory.Exists(root));
     }
 
     private static IEnumerable<(string Relative, Func<FileInfo, string?> Why, bool IsDownload)> Candidates(
