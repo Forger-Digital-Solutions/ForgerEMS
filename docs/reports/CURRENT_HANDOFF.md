@@ -1,5 +1,73 @@
 # ForgerEMS — Current Engineering & Launch Handoff
 
+## Operation Next Generation · v1.4.x Phase III Takeover Status · 27 December 2026 UTC
+
+This section is the single authoritative repository status for Operation Next Generation (`v1.4.x`), superseding the earlier `v1.3.1-preview.2` handoff section below while preserving full historical context.
+
+- **Current public release (unchanged):** [v1.3.1-preview.2](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.1-preview.2) (`69647663e26983ee311f661ed362685b75f44f15`, pre-release, unsigned Windows + Linux, live at `https://forgerdigitalsolutions.com/forgerems/`).
+- **Current development version:** `1.4.0` (`VERSION`), consolidated in **Draft PR [#26](https://github.com/Forger-Digital-Solutions/ForgerEMS/pull/26)** (`antigravity/v1.4.0-phase-iii-integration` → `main`).
+- **Additional spending:** `$0.00`. **Physical disk writes executed:** `NONE`. **Unapproved merges/releases/deploys:** `NONE`.
+
+### Active Branches, Open PRs & Dependency Chain
+
+```text
+ForgerEMS
+main (6964766 · v1.3.1-preview.2 public preview unchanged)
+ └── PR #20 (codex/stable-131 @ b454469 — v1.3.1 stabilization, kept separate)
+      └── PR #21 (codex/integration-140 @ 9d7f2e6 — v1.4.0 Full Rebuild integration)
+           └── PR #22 (codex/independent-audit-140 @ 6f0bffd — independent technical audit)
+                └── PR #23 (codex/phase-ii-140 @ 5f8a1dd — Phase II implementation)
+                     └── PR #24 (antigravity/phase-ii-continuation @ f09e3fe — Phase II hardening)
+                          ├── PR #26 [DRAFT -> main] (antigravity/v1.4.0-phase-iii-integration)
+                          │     Consolidated v1.4.0 production-intended Phase III branch
+                          └── PR #27 [DRAFT -> PR #26] (antigravity/v1.4.0-image-lab-phase-iii)
+                                Isolated experimental P2 Read-Only Image Inspector UI + 500/500 fuzz + QEMU BIOS/UEFI lab
+                                (supersedes/extends Draft PR #25 antigravity/image-lab-140 @ 7242b85)
+
+forger-digital-solutions.github.io
+main (626421f · v1.3.1-preview.2 live site unchanged)
+ └── PR #29 (codex/ems-channel-guard @ 043acbc)
+      └── PR #30 (codex/ems-phase-ii @ 31de450)
+           └── PR #31 (antigravity/ems-phase-ii-verification @ 7ed80f1)
+                └── Local verified branch antigravity/ems-phase-iii-docs @ b019f16
+                    (1,114/1,114 tests + 385/385 Kayla golden checks PASS; push blocked by scoped GitHub token HTTP 403)
+```
+
+*(Historical superseded Draft PRs `#8`, `#10`, `#12`, `#14` remain open only as historical audit trail and must not be merged into `main`.)*
+
+### Feature Completion Matrix (Verified Against Actual Code & Tests)
+
+| Feature Area | Status | Verified Implementation & Evidence |
+|---|---|---|
+| **Storage Intelligence 2.0 (SMART, NVMe, Temp, USB link)** | **COMPLETE (SW/Virtual)** | `SmartctlJsonParser` (rejects unidentifiable `/dev/pmem` false positives), `LinuxSysfsTelemetryReader` + `LinuxStorageTelemetryProvider` (`-d sat` fallback, `mmcblk0p1` fix), `WindowsStorageTelemetryProvider` (WMI + `MSFT_PhysicalDisk` + `MSFT_StorageReliabilityCounter` + `smartctl` bounded async drain + WMI disposal), JSON/CSV export with formula neutralization, Linux UI + WPF export. |
+| **Professional Benchmarking (IOPS, P50/P95/P99, History, fio/DiskSpd)** | **COMPLETE (SW/Virtual)** | `BenchmarkSuiteEngine` (Seq/Rand, 4–4096 KiB, SplitMix64 3-point integrity check, cache-bypass awareness, baseline comparison), `ExternalBenchmarkParser` (`fio` JSON + Microsoft `DiskSpd -Rxml` with `DtdProcessing.Prohibit`), Linux `BenchmarkCenterView` (incl. `Import fio / DiskSpd…` & protected-root guard) + WPF `Benchmark suite…`. |
+| **Counterfeit USB Capacity Validation** | **COMPLETE (SW/Virtual)** | `CapacityValidationEngine` (F3-style run-unique LBA chunks + GCD wraparound modulus), `FileSystemCapacityMedium` (leak-free chunk recording before open + `Dispose` sweep, ancestor symlink checks, locale-independent `ENOSPC`/Windows disk-full HRESULTs, exact `ReadMBps`), Linux `CapacityValidatorView` + WPF `Capacity check…`. Honest partial-vs-full disclosure enforced. |
+| **Toolkit Manager 3.0 (10 Curated Profiles & Resumable Cache)** | **COMPLETE (SW/Virtual)** | `CuratedToolkitProfiles` (10 profiles resolved against 206-entry `manifests/ForgerEMS.updates.json`), live space calculator, `ToolkitDownloadCache` (HTTP `206` resumable `Range`/`If-Range`, constant-time SHA-256, `OwnedFileLedger` user-file overwrite refusal, symlink refusal), Linux `ToolkitView` + WPF `USB Builder Profile`. |
+| **Toolkit Backup, Restore & Migration** | **COMPLETE (SW/Virtual)** | `ToolkitBackupCenter` (SHA-256 manifest requiring `toolkit-profile.json`, constant-time verify, optional external `zstd` with bounded timeouts + ZIP fallback, partial-backup cleanup on cancel, protected Unix/Windows system-root refusal, preserves private user files), Linux `BackupRecoveryView` + WPF `Backup toolkit…` & `Restore backup…`. Raw-sector restore intentionally disabled. |
+| **Production Update Trust (TUF-aligned Metadata Verification)** | **PARTIALLY COMPLETE (Engine Complete / Keys Owner-Gated)** | `ProductionUpdateTrustEngine` (M-of-N ECDSA P-256, cryptographic dual-quorum `RootChain` replay anchored at bundled root on `Initialize()`, symlink-safe state path, monotonic revocation, cross-restart per-channel watermarks, SemVer/commit/SHA-256 checks; Windows Authenticode preserved; unattended unsigned installs refused; surfaced in Linux & WPF Settings). Offline production key ceremony remains owner-gated. |
+| **Open-Source Integrations, SBOM & Licensing Clearance** | **COMPLETE** | 18 upstream technologies evaluated (`open-source-library-evaluation.md`), CycloneDX 1.5 SBOM (`sbom-v1.4.0.cdx.json`), `verify-notices.py` passes (`10` Windows, `17` Linux, `0` missing, `0` bundled GPL binaries). Proprietary FDS license preserved. |
+| **Windows & Linux Parity, UI, Accessibility & Shortcuts** | **COMPLETE (CI/Xvfb Verified)** | Fixed Linux `Ctrl+A` shortcut hijack (`MapPageShortcutIndex` supports `Ctrl+1..9` & `Ctrl+0`), Xvfb 1280×820 screenshots visually verified, Windows WPF expanded with Capacity check, Backup restore, 10 curated profiles, and Update Trust policy while preserving `FullRebuildWindow` 14 Tab stops and UI Automation names across 3 Windows runners. |
+| **Read-Only ISO/IMG Inspection & Virtual Boot Validation** | **EXPERIMENTAL (Isolated in PR #27)** | Native C# `ImageInspectorService` + Linux `Image Lab (Exp.)` UI + hardened `tools/inspect_image.py` (`500` Python + `500` C# fuzz cases) + headless QEMU SeaBIOS MBR (`FORGEREMS_BIOS_BOOT_OK`) and OVMF UEFI GPT (`tools/virtual_boot_lab.py`) with explicit non-physical disclaimer. |
+| **Microsoft Store MSIX Packaging** | **EXPERIMENTAL / BLOCKED ON OWNER REVIEW** | Unsigned MakeAppx prototype verified (`build-msix-poc.ps1`, 98 entries, 14.7 MB); Store signing, UAC elevation/restricted capabilities, and runtime lifecycle remain uncertified. |
+| **Website & Kayla Synchronization** | **VERIFIED LOCALLY (Push Token-Scoped)** | Local commit `b019f16` on `antigravity/ems-phase-iii-docs` (extending PR `#31`) passes `1,114/1,114` Vitest tests, `385/385` Kayla golden checks, `0` drift errors, and `astro build`; requires owner push or repo attachment because this VM's GitHub App token is scoped to `ForgerEMS` / `ForgerEMS-Private`. |
+
+### P0/P1 Defects Resolved During Takeover
+- **CI Reliability:** Fixed `ResourceCheckServiceTests.CancelledCaller_DoesNotPoisonSecondCaller` (first removed timing flake that failed `stable-release` run `52035351231`; then forwarded `CancellationToken` in `ResourceCheckServiceTests.Handler` so `release.Task.WaitAsync(ct)` cancels cleanly without deadlocking).
+- **Security & Data Safety (`2306f05`):** Enforced TUF `RootChain` cryptographic replay from bundled root; eliminated temp chunk leaks on cancel/disk-full and added locale-independent `ENOSPC`/`ERROR_DISK_FULL` handling; blocked `ToolkitDownloadCache.TryCopyVerifiedTo` from overwriting unowned user files; enforced symlink/protected-root refusal, partial-backup cleanup, mandatory `toolkit-profile.json` verification, and bounded `zstd` timeouts in `ToolkitBackupCenter`.
+- **Telemetry, Benchmarking & UI (`2306f05`):** Fixed `SmartctlJsonParser` false positive on `/dev/pmem`, Windows `smartctl` pipe deadlock & WMI disposal, Linux `mmcblk0p1` & `-d sat` fallback, `Ctrl+A` shortcut hijacking in Linux `MainWindow`, `BenchmarkCenter` protected-root guard & `DiskSpd -Rxml` import, and Windows WPF Phase III parity.
+
+### Remaining Certification Blockers & Owner-Required Decisions
+1. **Production Signing & Offline TUF Root Key Ceremony (Owner Action):** Select Windows Authenticode signing path (Azure Artifact Signing / commercial cert / Store MSIX review) and execute offline ECDSA P-256 root/release key ceremony before enabling live remote update feeds or promoting a stable release.
+2. **Physical Hardware Certification (Owner-Gated):** Execute `docs/production/PHYSICAL_USB_TEST.md` on owner-authorized physical USB drives and bare-metal machines (e.g., Dell Precision 5540) covering physical SMART/NVMe/USB-bridge telemetry, full physical counterfeit/capacity testing, destructive whole-drive rebuild, and real UEFI/Secure Boot/Legacy BIOS boot tests.
+3. **Website Sync Push & PR Review Authorization (Owner Action):** Push local verified `antigravity/ems-phase-iii-docs` (`b019f16`) to `forger-digital-solutions.github.io` (or attach the website repository to this workspace), and review/approve Draft PRs `#20` (v1.3.1), `#26` (consolidated v1.4.0), and `#27` (experimental Image Lab).
+4. **Google Drive Handoff Mirror:** Google Drive (`gdrive`/`gdocs`) is not connected in this remote VM; if an external Drive copy (`07_CURRENT_HANDOFF.md` / `CURRENT_HANDOFFS.md`) is maintained, mirror this section after owner review.
+
+### Next Executable Development Tasks
+1. Confirm all four workflows (`build`, `linux`, `package`, `stable-release`) complete green on PR `#26` HEAD and all PR `#27` checks pass after cherry-picking the `ResourceCheckServiceTests` fix.
+2. When authorized by the owner, port the read-only `ImageInspectorService` dialog to Windows WPF inside PR `#27` (strictly experimental) and run bare-metal Dell Precision 5540 performance/hardware certification.
+
+---
+
 ## Public preview · 26 December 2026 UTC
 
 [v1.3.1-preview.2](https://github.com/Forger-Digital-Solutions/ForgerEMS/releases/tag/v1.3.1-preview.2) · source `69647663e26983ee311f661ed362685b75f44f15` · [release workflow](https://github.com/Forger-Digital-Solutions/ForgerEMS/actions/runs/51969245446).
