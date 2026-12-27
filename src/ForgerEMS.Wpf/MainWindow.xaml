@@ -915,6 +915,9 @@
                                 <Button Margin="0,0,8,6" Padding="12,6"
                                         Content="Migrate USB…" Click="MigrateToolkitToAnotherUsb"
                                         AutomationProperties.Name="Migrate verified ForgerEMS toolkit files and categories to another connected USB drive" />
+                                <Button Margin="0,0,8,6" Padding="12,6"
+                                        Content="Image Lab (Exp.)…" Click="OpenExperimentalImageInspector"
+                                        AutomationProperties.Name="Open experimental strictly read-only ISO and IMG structural inspector" />
                             </WrapPanel>
                             </StackPanel>
 

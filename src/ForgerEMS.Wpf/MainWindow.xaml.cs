@@ -431,6 +431,12 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OpenExperimentalImageInspector(object sender, RoutedEventArgs args)
+    {
+        var dialog = new ImageInspectorWindow { Owner = this };
+        dialog.ShowDialog();
+    }
+
     private void InitializePhaseThreeControls()
     {
         if (CuratedProfileSelector is not null)

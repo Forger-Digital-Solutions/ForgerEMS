@@ -19,6 +19,7 @@
     <DataTemplate DataType="vm:CapacityValidatorPage"><views:CapacityValidatorView /></DataTemplate>
     <DataTemplate DataType="vm:ToolkitPage"><views:ToolkitView /></DataTemplate>
     <DataTemplate DataType="vm:BackupRecoveryPage"><views:BackupRecoveryView /></DataTemplate>
+    <DataTemplate DataType="vm:ImageInspectorPage"><views:ImageInspectorView /></DataTemplate>
     <DataTemplate DataType="vm:DriverHubPage"><views:DriverHubView /></DataTemplate>
     <DataTemplate DataType="vm:SystemPage"><views:SystemView /></DataTemplate>
     <DataTemplate DataType="vm:SettingsPage"><views:SettingsView /></DataTemplate>
