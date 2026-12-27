@@ -131,7 +131,7 @@ function Build-MsixBaseStage([string]$StageDir) {
     & dotnet publish (Join-Path $repo 'src\ForgerEMS.Wpf\ForgerEMS.Wpf.csproj') `
         -c Release -r win-x64 --self-contained true `
         -p:PublishSingleFile=false `
-        -o $StageDir
+        -o $StageDir | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed for MSIX stage.' }
 
     $exe = Get-ChildItem -LiteralPath $StageDir -Filter 'ForgerEMS.exe' | Select-Object -First 1
@@ -139,7 +139,7 @@ function Build-MsixBaseStage([string]$StageDir) {
 
     # Run backend build & staging in clean child Windows PowerShell processes so no strict-mode state leaks.
     $releaseFamily = Join-Path $outRoot 'backend-release'
-    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $repo 'tools\build-backend-release.ps1') -ReleaseFamilyRoot $releaseFamily
+    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $repo 'tools\build-backend-release.ps1') -ReleaseFamilyRoot $releaseFamily | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "build-backend-release.ps1 failed (exit $LASTEXITCODE)." }
 
     $backendVersion = (Get-Content -LiteralPath (Join-Path $repo 'manifests\ForgerEMS.updates.json') -Raw | ConvertFrom-Json).coreVersion
@@ -147,7 +147,7 @@ function Build-MsixBaseStage([string]$StageDir) {
         -FrontendVersion $version `
         -ReleaseBundleRoot (Join-Path $releaseFamily $backendVersion) `
         -OutputRoot (Join-Path $StageDir 'backend') `
-        -StageFamilyRoot $StageDir
+        -StageFamilyRoot $StageDir | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "stage-bundled-backend.ps1 failed (exit $LASTEXITCODE)." }
 
     Copy-Item -LiteralPath (Join-Path $repo 'manifests') -Destination (Join-Path $StageDir 'manifests') -Recurse -Force
@@ -167,7 +167,6 @@ function Build-MsixBaseStage([string]$StageDir) {
     }
 
     Write-AppxManifest -StageDir $StageDir -PkgVersion $msixVersionV1
-    return $StageDir
 }
 
 $cert = $null
@@ -186,7 +185,8 @@ $persistedAcrossUpgrade = $false
 $fatalError = $null
 
 try {
-    $stageV1 = Build-MsixBaseStage (Join-Path $outRoot 'stage-v1')
+    $stageV1 = Join-Path $outRoot 'stage-v1'
+    Build-MsixBaseStage -StageDir $stageV1
     $stageV2 = Join-Path $outRoot 'stage-v2'
     Copy-Item -LiteralPath $stageV1 -Destination $stageV2 -Recurse -Force
     Write-AppxManifest -StageDir $stageV2 -PkgVersion $msixVersionV2
