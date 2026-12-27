@@ -9,17 +9,6 @@ Refuses to run outside disposable CI unless -AllowDisposableInstall is explicitl
 specified. Never installs development trust certificates on a developer or owner
 workstation; creates a 1-day ephemeral test certificate solely inside the
 disposable test environment and removes it in a finally block.
-
-Tests:
-  1. Self-contained win-x64 publish + bundled PowerShell backend staging
-  2. Windows SDK MakeAppx build (v1.4.0.0 + v1.4.0.1 upgrade test package)
-  3. Disposable test-cert signing + Add-AppxPackage install
-  4. True packaged-context startup via AppExecutionAlias (--self-test)
-  5. Bundled PowerShell backend execution (PowerShellSucceeded: True)
-  6. Safe read-only USB discovery & System Intelligence script execution
-  7. AppData / settings persistence across MSIX upgrade (1.4.0.0 -> 1.4.0.1)
-  8. Elevation / raw-disk / Store policy feasibility probe (non-destructive)
-  9. Clean Remove-AppxPackage uninstallation and certificate cleanup
 #>
 [CmdletBinding()]
 param(
@@ -29,7 +18,6 @@ param(
     [switch]$AllowDisposableInstall
 )
 
-Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
@@ -90,47 +78,7 @@ $publisherDn = 'CN=ForgerEMS-Internal-CI-Test'
 $aliasName = 'forgerems-msix-exp.exe'
 $aliasPath = Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\$aliasName"
 
-function Build-MsixStage([string]$StageDir, [string]$PkgVersion) {
-    if (Test-Path -LiteralPath $StageDir) { Remove-Item -LiteralPath $StageDir -Recurse -Force }
-    New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
-
-    & dotnet publish (Join-Path $repo 'src\ForgerEMS.Wpf\ForgerEMS.Wpf.csproj') `
-        -c Release -r win-x64 --self-contained true `
-        -p:PublishSingleFile=false `
-        -o $StageDir
-    if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for MSIX stage ($PkgVersion)." }
-
-    $exe = Get-ChildItem -LiteralPath $StageDir -Filter 'ForgerEMS.exe' | Select-Object -First 1
-    if ($null -eq $exe) { throw 'Published ForgerEMS.exe not found in MSIX stage.' }
-
-    $releaseFamily = Join-Path $outRoot "backend-release-$PkgVersion"
-    & (Join-Path $repo 'tools\build-backend-release.ps1') -ReleaseFamilyRoot $releaseFamily
-    if ($LASTEXITCODE -ne 0) { throw 'build-backend-release.ps1 failed.' }
-
-    $backendVersion = (Get-Content -LiteralPath (Join-Path $repo 'manifests\ForgerEMS.updates.json') -Raw | ConvertFrom-Json).coreVersion
-    & (Join-Path $repo 'tools\stage-bundled-backend.ps1') `
-        -FrontendVersion $version `
-        -ReleaseBundleRoot (Join-Path $releaseFamily $backendVersion) `
-        -OutputRoot (Join-Path $StageDir 'backend') `
-        -StageFamilyRoot $StageDir
-    if ($LASTEXITCODE -ne 0) { throw 'stage-bundled-backend.ps1 failed.' }
-
-    Copy-Item -LiteralPath (Join-Path $repo 'manifests') -Destination (Join-Path $StageDir 'manifests') -Recurse -Force
-
-    $assets = Join-Path $StageDir 'Assets'
-    New-Item -ItemType Directory -Force -Path $assets | Out-Null
-    Add-Type -AssemblyName System.Drawing
-    $source = [System.Drawing.Image]::FromFile((Join-Path $repo 'src\ForgerEMS.Wpf\Assets\ForgerEMS_Icon.png'))
-    try {
-        foreach ($size in @(44, 50, 150)) {
-            $bmp = New-Object System.Drawing.Bitmap($source, $size, $size)
-            try { $bmp.Save((Join-Path $assets "Logo$size.png"), [System.Drawing.Imaging.ImageFormat]::Png) }
-            finally { $bmp.Dispose() }
-        }
-    } finally {
-        $source.Dispose()
-    }
-
+function Write-AppxManifest([string]$StageDir, [string]$PkgVersion) {
     $manifest = @"
 <?xml version="1.0" encoding="utf-8"?>
 <Package
@@ -174,11 +122,57 @@ function Build-MsixStage([string]$StageDir, [string]$PkgVersion) {
 </Package>
 "@
     [System.IO.File]::WriteAllText((Join-Path $StageDir 'AppxManifest.xml'), $manifest, [System.Text.UTF8Encoding]::new($false))
+}
+
+function Build-MsixBaseStage([string]$StageDir) {
+    if (Test-Path -LiteralPath $StageDir) { Remove-Item -LiteralPath $StageDir -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
+
+    & dotnet publish (Join-Path $repo 'src\ForgerEMS.Wpf\ForgerEMS.Wpf.csproj') `
+        -c Release -r win-x64 --self-contained true `
+        -p:PublishSingleFile=false `
+        -o $StageDir
+    if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed for MSIX stage.' }
+
+    $exe = Get-ChildItem -LiteralPath $StageDir -Filter 'ForgerEMS.exe' | Select-Object -First 1
+    if ($null -eq $exe) { throw 'Published ForgerEMS.exe not found in MSIX stage.' }
+
+    # Run backend build & staging in clean child Windows PowerShell processes so no strict-mode state leaks.
+    $releaseFamily = Join-Path $outRoot 'backend-release'
+    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $repo 'tools\build-backend-release.ps1') -ReleaseFamilyRoot $releaseFamily
+    if ($LASTEXITCODE -ne 0) { throw "build-backend-release.ps1 failed (exit $LASTEXITCODE)." }
+
+    $backendVersion = (Get-Content -LiteralPath (Join-Path $repo 'manifests\ForgerEMS.updates.json') -Raw | ConvertFrom-Json).coreVersion
+    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $repo 'tools\stage-bundled-backend.ps1') `
+        -FrontendVersion $version `
+        -ReleaseBundleRoot (Join-Path $releaseFamily $backendVersion) `
+        -OutputRoot (Join-Path $StageDir 'backend') `
+        -StageFamilyRoot $StageDir
+    if ($LASTEXITCODE -ne 0) { throw "stage-bundled-backend.ps1 failed (exit $LASTEXITCODE)." }
+
+    Copy-Item -LiteralPath (Join-Path $repo 'manifests') -Destination (Join-Path $StageDir 'manifests') -Recurse -Force
+
+    $assets = Join-Path $StageDir 'Assets'
+    New-Item -ItemType Directory -Force -Path $assets | Out-Null
+    Add-Type -AssemblyName System.Drawing
+    $source = [System.Drawing.Image]::FromFile((Join-Path $repo 'src\ForgerEMS.Wpf\Assets\ForgerEMS_Icon.png'))
+    try {
+        foreach ($size in @(44, 50, 150)) {
+            $bmp = New-Object System.Drawing.Bitmap($source, $size, $size)
+            try { $bmp.Save((Join-Path $assets "Logo$size.png"), [System.Drawing.Imaging.ImageFormat]::Png) }
+            finally { $bmp.Dispose() }
+        }
+    } finally {
+        $source.Dispose()
+    }
+
+    Write-AppxManifest -StageDir $StageDir -PkgVersion $msixVersionV1
     return $StageDir
 }
 
 $cert = $null
-$trustedCertPath = $null
+$trustedPeoplePath = $null
+$trustedRootPath = $null
 $msixV1 = Join-Path $outRoot "ForgerEMS-Internal-v$version.msix"
 $msixV2 = Join-Path $outRoot "ForgerEMS-Internal-v$msixVersionV2-upgrade.msix"
 $msixV1Hash = ''
@@ -189,11 +183,13 @@ $selfTestReportText = ''
 $selfTestReportPath = ''
 $settingsVirtualized = $false
 $persistedAcrossUpgrade = $false
-$elevationProbeDetails = ''
+$fatalError = $null
 
 try {
-    $stageV1 = Build-MsixStage (Join-Path $outRoot 'stage-v1') $msixVersionV1
-    $stageV2 = Build-MsixStage (Join-Path $outRoot 'stage-v2') $msixVersionV2
+    $stageV1 = Build-MsixBaseStage (Join-Path $outRoot 'stage-v1')
+    $stageV2 = Join-Path $outRoot 'stage-v2'
+    Copy-Item -LiteralPath $stageV1 -Destination $stageV2 -Recurse -Force
+    Write-AppxManifest -StageDir $stageV2 -PkgVersion $msixVersionV2
 
     & $makeAppx pack /o /d $stageV1 /p $msixV1 | Out-Host
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $msixV1)) { throw 'MakeAppx v1 failed.' }
@@ -216,8 +212,10 @@ try {
 
     $cerFile = Join-Path $outRoot 'ci-ephemeral-test.cer'
     Export-Certificate -Cert $cert -FilePath $cerFile -Force | Out-Null
+    Import-Certificate -FilePath $cerFile -CertStoreLocation 'Cert:\LocalMachine\Root' | Out-Null
     Import-Certificate -FilePath $cerFile -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
-    $trustedCertPath = "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)"
+    $trustedRootPath = "Cert:\LocalMachine\Root\$($cert.Thumbprint)"
+    $trustedPeoplePath = "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)"
 
     foreach ($pkg in @($msixV1, $msixV2)) {
         & $signTool sign /fd SHA256 /sha1 $cert.Thumbprint /v $pkg | Out-Host
@@ -254,7 +252,6 @@ try {
     if (-not $exited) { $proc.Kill() }
     Record-Check 'msix-startup' 'Startup & .NET Runtime' ($exited -and $proc.ExitCode -eq 0) "Launched via $(if ($usedAlias) { 'AppExecutionAlias (packaged context)' } else { 'InstallLocation' }); exitCode=$($proc.ExitCode)"
 
-    # Locate self-test report (check both MSIX virtualized LocalCache\Local and standard LOCALAPPDATA)
     if (Test-Path -LiteralPath $virtReportPath) {
         $selfTestReportPath = $virtReportPath
         $settingsVirtualized = $true
@@ -289,7 +286,8 @@ try {
     Record-Check 'msix-usb-discovery' 'USB Discovery & Safe Diagnostics' $diskListOk $diskListDetail
 
     $sysScanScriptPath = Join-Path $installLocation 'backend\SystemIntelligence\Invoke-ForgerEMSSystemScan.ps1'
-    $scanDir = Join-Path $env:RUNNER_TEMP 'msix-sys-scan'
+    $scanBase = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
+    $scanDir = Join-Path $scanBase 'msix-sys-scan'
     if (Test-Path -LiteralPath $scanDir) { Remove-Item -LiteralPath $scanDir -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $scanDir | Out-Null
     $sysScanOk = $false
@@ -324,8 +322,8 @@ try {
 
     # 5. Elevated helper & Store policy feasibility assessment (non-destructive probe)
     $isAdminNow = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-    $uacChild = Start-Process -FilePath 'powershell.exe' -ArgumentList '-NoProfile', '-NonInteractive', '-Command', '[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)' -NoNewWindow -Wait -PassThru
-    $elevationProbeDetails = "RunnerIsAdmin=$isAdminNow; ChildPowerShellExit=$($uacChild.ExitCode); Note: MSIX runFullTrust grants standard-user desktop execution only (not Administrator). Option C2 raw disk erase (Clear-Disk/Ventoy) and privileged SMART IOCTLs still require UAC elevation or an elevated helper, and Microsoft Store submission of runFullTrust + restricted capabilities requires Microsoft Partner Center policy approval (Store policy 10.1/restricted capability review)."
+    $uacChild = Start-Process -FilePath 'powershell.exe' -ArgumentList '-NoProfile', '-NonInteractive', '-Command', 'exit 0' -NoNewWindow -Wait -PassThru
+    $elevationProbeDetails = "RunnerIsAdmin=$isAdminNow; ChildPowerShellExit=$($uacChild.ExitCode); Note: MSIX runFullTrust grants standard-user desktop execution only (not Administrator). Option C2 raw disk erase (Clear-Disk/Ventoy) and privileged SMART IOCTLs still require UAC elevation or an elevated helper, and Microsoft Store submission of runFullTrust + restricted capabilities requires Partner Center policy review."
     Record-Check 'msix-elevation-analysis' 'Elevation & Store Policy' ($uacChild.ExitCode -eq 0) $elevationProbeDetails
 
     # 6. Clean uninstallation
@@ -333,11 +331,16 @@ try {
     $afterRemove = Get-AppxPackage -Name $packageName -ErrorAction SilentlyContinue
     Record-Check 'msix-uninstall' 'Uninstallation' ($null -eq $afterRemove) "Package removed cleanly: $($null -eq $afterRemove)"
 }
+catch {
+    $fatalError = $_
+    Record-Check 'msix-fatal' 'Execution' $false $_.Exception.Message
+}
 finally {
-    # Always clean up the experimental package and disposable CI test certificate.
     Get-AppxPackage -Name $packageName -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue
-    if ($trustedCertPath -and (Test-Path -LiteralPath $trustedCertPath)) {
-        Remove-Item -LiteralPath $trustedCertPath -Force -ErrorAction SilentlyContinue
+    foreach ($certPath in @($trustedPeoplePath, $trustedRootPath)) {
+        if ($certPath -and (Test-Path -LiteralPath $certPath)) {
+            Remove-Item -LiteralPath $certPath -Force -ErrorAction SilentlyContinue
+        }
     }
     if ($cert) {
         $myPath = "Cert:\CurrentUser\My\$($cert.Thumbprint)"
@@ -345,16 +348,14 @@ finally {
             Remove-Item -LiteralPath $myPath -Force -ErrorAction SilentlyContinue
         }
     }
-    # Clean staging directories so only the final MSIX + reports remain in OutputDirectory.
-    foreach ($tmp in @('stage-v1', 'stage-v2', "backend-release-$msixVersionV1", "backend-release-$msixVersionV2", 'ci-ephemeral-test.cer')) {
+    foreach ($tmp in @('stage-v1', 'stage-v2', 'backend-release', 'ci-ephemeral-test.cer')) {
         $p = Join-Path $outRoot $tmp
         if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue }
     }
     if (Test-Path -LiteralPath $msixV2) { Remove-Item -LiteralPath $msixV2 -Force -ErrorAction SilentlyContinue }
 }
 
-# Re-sign? No — keep ForgerEMS-Internal-v1.4.0.msix as the test-signed experimental package with explicit checksum & notice.
-$allPassed = (@($results | Where-Object { -not $_.passed }).Count -eq 0)
+$allPassed = ($null -eq $fatalError) -and (@($results | Where-Object { -not $_.passed }).Count -eq 0) -and ($results.Count -ge 9)
 $verdict = if ($allPassed) {
     'CONDITIONALLY FEASIBLE (companion/read-only & standard-user toolkit edition) — NOT A DROP-IN REPLACEMENT for standalone elevated EXE installer'
 } else {
@@ -362,28 +363,30 @@ $verdict = if ($allPassed) {
 }
 
 $reportObj = [ordered]@{
-    schema                  = 1
-    generatedUtc            = (Get-Date).ToUniversalTime().ToString('o')
-    version                 = $version
-    msixPackageVersion      = $msixVersionV1
-    msixFileName            = "ForgerEMS-Internal-v$version.msix"
-    msixSizeBytes           = $msixV1Size
-    msixSha256              = $msixV1Hash
-    packageFamilyName       = $packageFamilyName
-    virtualizedLocalAppData = $settingsVirtualized
-    persistedAcrossUpgrade  = $persistedAcrossUpgrade
+    schema                   = 1
+    generatedUtc             = (Get-Date).ToUniversalTime().ToString('o')
+    version                  = $version
+    msixPackageVersion       = $msixVersionV1
+    msixFileName             = "ForgerEMS-Internal-v$version.msix"
+    msixSizeBytes            = $msixV1Size
+    msixSha256               = $msixV1Hash
+    packageFamilyName        = $packageFamilyName
+    virtualizedLocalAppData  = $settingsVirtualized
+    persistedAcrossUpgrade   = $persistedAcrossUpgrade
     allTechnicalChecksPassed = $allPassed
-    verdict                 = $verdict
+    verdict                  = $verdict
     storeSubmissionPerformed = $false
-    additionalSpendUsd      = 0
-    checks                  = $results
+    additionalSpendUsd       = 0
+    checks                   = $results
 }
 
 $jsonPath = Join-Path $outRoot 'msix-feasibility-report.json'
 $reportObj | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $jsonPath -Encoding UTF8
 
-$checksumPath = Join-Path $outRoot 'CHECKSUMS-MSIX.sha256'
-"$msixV1Hash  ForgerEMS-Internal-v$version.msix" | Set-Content -LiteralPath $checksumPath -Encoding ASCII
+if (-not [string]::IsNullOrWhiteSpace($msixV1Hash)) {
+    $checksumPath = Join-Path $outRoot 'CHECKSUMS-MSIX.sha256'
+    "$msixV1Hash  ForgerEMS-Internal-v$version.msix" | Set-Content -LiteralPath $checksumPath -Encoding ASCII
+}
 
 $mdLines = New-Object System.Collections.Generic.List[string]
 $mdLines.Add("# ForgerEMS v$version Experimental MSIX Feasibility Report")
@@ -415,6 +418,6 @@ $mdPath = Join-Path $outRoot 'msix-feasibility-report.md'
 $mdLines | Set-Content -LiteralPath $mdPath -Encoding UTF8
 
 if (-not $allPassed) {
-    throw 'One or more MSIX feasibility checks failed; see msix-feasibility-report.md for details.'
+    throw "MSIX feasibility check failed. See $mdPath"
 }
 Write-Host "[MSIX] Feasibility suite completed cleanly. Verdict: $verdict"

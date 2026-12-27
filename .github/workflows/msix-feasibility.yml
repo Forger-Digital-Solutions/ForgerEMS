@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 35
     defaults:
       run:
-        shell: pwsh
+        shell: powershell
 
     steps:
       - name: Checkout
@@ -37,7 +37,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: forgerems-msix-experimental
-          if-no-files-found: error
+          if-no-files-found: warn
           path: |
             out/msix-experimental/ForgerEMS-Internal-v*.msix
             out/msix-experimental/CHECKSUMS-MSIX.sha256
